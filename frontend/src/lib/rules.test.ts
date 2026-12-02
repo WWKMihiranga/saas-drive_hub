@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { buildSeed } from "./seed";
-import { FRESH_START, checkPackage, checkSlot, checkStartPoint, checkVehicle, computeLicenceDates, deadlinesFor, isTrialReady, medicalDateKnown, normalizeReg, skillScore, startFields, startOutlook } from "./rules";
+import { FRESH_START, checkPackage, checkSlot, checkStartPoint, checkVehicle, computeLicenceDates, deadlinesFor, isTrialReady, medicalDateKnown, nextStep, normalizeReg, skillScore, startFields, startOutlook } from "./rules";
 import { addDays, atTime, overlaps } from "./dates";
+import type { CalEvent, Enrolment, Student } from "./types";
 
 const today = new Date("2026-11-16T09:00:00");
 const data = buildSeed(today);
@@ -149,5 +150,42 @@ describe("stage-wise registration", () => {
     expect(o.earliestTrial!.toDateString()).toBe(new Date("2027-01-01T00:00:00").toDateString());
     // Under 18: the trial waits for the birthday.
     expect(startOutlook(start({ startStage: "training", permitDate: "2026-10-01" }), "2009-03-10")!.earliestTrial!.toDateString()).toBe(new Date("2027-03-10T00:00:00").toDateString());
+  });
+});
+
+describe("licence journey: next step", () => {
+  const now = new Date("2026-11-16T09:00:00");
+  const student = { id: "s", dob: "2000-01-01" } as Student;
+  const enr = (over: Partial<Enrolment>) => ({ id: "e", status: "active", stage: "medical", medicalDate: "2026-11-01", writtenAttempts: 0, trialAttempts: 0, ...over }) as Enrolment;
+  const exam = (type: CalEvent["type"], start: string, status: CalEvent["status"] = "scheduled") => ({ id: `${type}-${start}`, enrolmentId: "e", type, start, end: start, status }) as CalEvent;
+
+  it("a booked medical can be recorded only from its day", () => {
+    const future = nextStep(enr({}), student, [exam("medical", "2026-11-20T08:30:00")], now)!;
+    expect(future).toMatchObject({ action: "medical", ready: false });
+    expect(future.note).toMatch(/from that day/);
+    expect(nextStep(enr({}), student, [exam("medical", "2026-11-16T08:30:00")], now)!.ready).toBe(true);
+  });
+
+  it("with nothing booked the office records it with a date, or books one", () => {
+    expect(nextStep(enr({}), student, [], now)).toMatchObject({ action: "medical", ready: true, unbooked: true });
+    expect(nextStep(enr({ stage: "written" }), student, [exam("written", "2026-11-01T09:00:00", "completed")], now)).toMatchObject({ action: "written", ready: true, unbooked: true, minDate: "2026-11-01" });
+  });
+
+  it("the written test result waits for the test day", () => {
+    const s = nextStep(enr({ stage: "written" }), student, [exam("written", "2026-11-24T09:00:00")], now)!;
+    expect(s).toMatchObject({ action: "written", ready: false, label: "Record written test result" });
+    expect(s.exam?.id).toBe("written-2026-11-24T09:00:00");
+  });
+
+  it("move to trial waits for the earliest trial date", () => {
+    expect(nextStep(enr({ stage: "training", permitDate: "2026-10-01" }), student, [], now)).toMatchObject({ action: "toTrial", ready: false });
+    expect(nextStep(enr({ stage: "training", permitDate: "2026-08-01" }), student, [], now)).toMatchObject({ action: "toTrial", ready: true });
+    // Under 18: waits for the birthday even after the 3 months.
+    expect(nextStep(enr({ stage: "training", permitDate: "2026-06-01" }), { ...student, dob: "2009-03-10" }, [], now)!.note).toMatch(/turn 18/);
+  });
+
+  it("nothing to do once licensed or cancelled", () => {
+    expect(nextStep(enr({ stage: "licensed", status: "completed" }), student, [], now)).toBeNull();
+    expect(nextStep(enr({ status: "cancelled" }), student, [], now)).toBeNull();
   });
 });

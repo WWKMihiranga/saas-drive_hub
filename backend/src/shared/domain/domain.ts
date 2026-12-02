@@ -89,3 +89,10 @@ export function floorMod(x: number, y: number): number {
 export function javaRound(x: number): number {
   return Math.floor(x + 0.5);
 }
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "17 Dec 2026", as the frontend shows dates (for messages people read). */
+export function dayLabel(d: { dayOfMonth(): number; monthValue(): number; year(): number }): string {
+  return `${d.dayOfMonth()} ${MONTHS[d.monthValue() - 1]} ${d.year()}`;
+}

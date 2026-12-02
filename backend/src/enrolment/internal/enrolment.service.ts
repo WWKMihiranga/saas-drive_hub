@@ -6,7 +6,7 @@ import { AppClock, BusinessZone } from '../../shared/time/time.js';
 import { AuditTrail } from '../../shared/audit/audit-trail.js';
 import { Events } from '../../shared/events.js';
 import { BusinessRuleException, ConflictException, InvalidParameterException, NotFoundException, UnauthorizedException } from '../../shared/error/errors.js';
-import { isBlank, javaRound, JS, Money, PhoneNumbers, strip, type VehicleClass } from '../../shared/domain/domain.js';
+import { dayLabel, isBlank, javaRound, JS, Money, PhoneNumbers, strip, type VehicleClass } from '../../shared/domain/domain.js';
 import { Roles, type CurrentUser } from '../../shared/security/current-user.js';
 import { uuid4 } from '../../shared/persistence/uuid.js';
 import { writeJson } from '../../shared/json.js';
@@ -216,20 +216,71 @@ export class EnrolmentService extends Enrolments implements OnModuleInit {
 
   /* ------------------------------- licence journey ------------------------------- */
 
-  async advanceStage(user: CurrentUser, schoolId: string, enrolmentId: string, to: string): Promise<EnrolmentView> {
+  /**
+   * Student file "Record medical", "Start training", "Move to trial". Each step is recorded on the day
+   * it really happened: the medical with its date (`on`, default today), the trial stage only once the
+   * student may sit it. A written test or trial pass comes with its result (recordResult), so the
+   * permit and licence dates are the exam days.
+   */
+  async advanceStage(user: CurrentUser, schoolId: string, enrolmentId: string, to: string, on: LocalDate | null = null): Promise<EnrolmentView> {
     return this.tx(async () => {
       user.requireSchool(schoolId, Roles.OFFICE);
       const e = await this.find(enrolmentId);
       if (!e || e.schoolId !== schoolId) throw new NotFoundException('enrolment', enrolmentId);
+      if (to === 'permit') throw new BusinessRuleException('record-exam-result', 'Record the written test result instead: a pass issues the permit on the exam day.');
+      if (to === 'licensed') throw new BusinessRuleException('record-exam-result', 'Record the trial result instead: a pass records the licence on the trial day.');
       const at = STAGES.indexOf(e.stage);
       if (at < 0 || at === STAGES.length - 1 || STAGES[at + 1] !== to) {
         throw new BusinessRuleException('stage-out-of-order', `A student moves one stage at a time (${e.stage} to ${at + 1 < STAGES.length ? STAGES[at + 1] : 'done'}).`);
       }
+      const today = this.today();
+      const day = on ?? today;
+      if (to === 'written') await this.checkMedicalDate(e, day, today);
+      if (to === 'trial') {
+        const from = await this.earliestTrial(e, today);
+        if (from != null && from.isAfter(today)) throw new BusinessRuleException('trial-not-yet', `The student can sit the trial from ${dayLabel(from)}.`, { from: from.toString() });
+      }
       const from = e.stage;
-      const patch = e.advance(to, this.today());
+      const patch = e.advance(to, to === 'written' ? day : today);
       await this.transition(enrolmentId, from, to, patch, user.userId);
       return e.toView();
     });
+  }
+
+  async recordMedical(enrolmentId: string, on: LocalDate, byUser: string | null): Promise<EnrolmentView> {
+    return this.tx(async () => {
+      const e = await this.find(enrolmentId);
+      if (!e) throw new NotFoundException('enrolment', enrolmentId);
+      if (e.stage !== 'medical') throw new BusinessRuleException('stage-out-of-order', `This student isn't at the medical stage (they are at ${e.stage}).`);
+      await this.checkMedicalDate(e, on, this.today());
+      const patch = e.advance('written', on);
+      await this.transition(enrolmentId, 'medical', 'written', patch, byUser);
+      return e.toView();
+    });
+  }
+
+  /** A medical date: not in the future, and still valid today. */
+  private async checkMedicalDate(e: Enrolment, on: LocalDate, today: LocalDate) {
+    if (on.isAfter(today)) throw new InvalidParameterException('on', "The medical date can't be in the future.");
+    const valid = await this.rules.intValue(LicenceRules.MEDICAL_VALID_MONTHS, e.schoolId, await this.classOf(e), today);
+    if (on.plusMonths(valid).isBefore(today)) throw new InvalidParameterException('on', `A medical is valid for ${valid} months, so that one has expired. Book a new medical.`);
+  }
+
+  /** The first day the student may sit the DMT trial: the wait after the permit, and the minimum age. Null before a permit. */
+  private async earliestTrial(e: Enrolment, today: LocalDate): Promise<LocalDate | null> {
+    if (e.permitDate == null) return null;
+    const cls = await this.classOf(e);
+    let from = e.permitDate.plusMonths(await this.rules.intValue(LicenceRules.MIN_WAIT_AFTER_PERMIT_MONTHS, e.schoolId, cls, today));
+    const dob = (await this.learners.byId(e.studentId))?.dob ?? null;
+    if (dob != null) {
+      const ofAge = dob.plusYears(await this.rules.intValue(LicenceRules.MIN_AGE_TRIAL, e.schoolId, cls, today));
+      if (ofAge.isAfter(from)) from = ofAge;
+    }
+    return from;
+  }
+
+  private async classOf(e: Enrolment): Promise<VehicleClass | null> {
+    return (await this.packages.byId(e.packageId))?.cls ?? null;
   }
 
   private async transition(enrolmentId: string, from: string, to: string, patch: Map<string, unknown>, byUser: string | null) {
@@ -323,6 +374,13 @@ export class EnrolmentService extends Enrolments implements OnModuleInit {
           throw new InvalidParameterException('test', 'test must be written or trial.');
       }
       if (need !== e.stage) throw new BusinessRuleException('stage-out-of-order', `This student isn't at the ${need} stage (they are at ${e.stage}).`);
+      // A result is recorded on or after the exam day, and the exam can't come before what it needs.
+      if (on.isAfter(this.today())) throw new BusinessRuleException('exam-not-yet', `The ${need === 'written' ? 'written test' : 'trial'} is on ${dayLabel(on)}. Record the result from that day.`, { on: on.toString() });
+      if (need === 'written' && on.isBefore(e.medicalDate)) throw new InvalidParameterException('on', `The written test can't be before the medical (${dayLabel(e.medicalDate)}).`);
+      if (need === 'trial') {
+        const earliest = await this.earliestTrial(e, this.today());
+        if (earliest != null && on.isBefore(earliest)) throw new InvalidParameterException('on', `The trial can't be before ${dayLabel(earliest)}, the earliest trial date.`);
+      }
       const from = e.stage;
       let patch: Map<string, unknown>;
       if (passed) {
@@ -358,11 +416,11 @@ export class EnrolmentService extends Enrolments implements OnModuleInit {
   }
 
   /** Student file "Record written test fail" / "Record trial fail" (and passes), without a calendar entry. */
-  async result(user: CurrentUser, schoolId: string, enrolmentId: string, test: string | null, passed: boolean): Promise<EnrolmentView> {
+  async result(user: CurrentUser, schoolId: string, enrolmentId: string, test: string | null, passed: boolean, on: LocalDate | null = null): Promise<EnrolmentView> {
     return this.tx(async () => {
       user.requireSchool(schoolId, Roles.OFFICE);
       await this.open(schoolId, enrolmentId);
-      return this.recordResult(enrolmentId, test, passed, this.today(), user.userId);
+      return this.recordResult(enrolmentId, test, passed, on ?? this.today(), user.userId);
     });
   }
 

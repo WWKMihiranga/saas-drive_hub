@@ -2,14 +2,12 @@
 import { useState } from "react";
 import { CalendarClock, CheckCircle2, MapPin, ThumbsDown, ThumbsUp, UserX, XCircle } from "lucide-react";
 import { attempt } from "@/lib/data/attempt";
-import { recordEventResult } from "@/lib/data/owner";
-import { USE_API } from "@/lib/data/config";
 import { isoDay } from "@/lib/dates";
 import { Dialog } from "@/components/ui/Dialog";
 import { useDemo } from "@/lib/store";
 import { toast } from "@/components/ui/Toast";
 import type { CalEvent } from "@/lib/types";
-import { EVENT_LABEL, SKILL_LABEL, cn, fmtDay, fmtRange } from "@/lib/format";
+import { EVENT_LABEL, SKILL_LABEL, cn, fmtDate, fmtDay, fmtRange } from "@/lib/format";
 import { EventIcon, eventStyle } from "./portal";
 
 const CUTOFF_H = 12;
@@ -20,6 +18,7 @@ export function EventDetails({ ev, onClose, audience }: { ev: CalEvent | null; o
   const cancel = useDemo((s) => s.cancelEvent);
   const setAttendance = useDemo((s) => s.setAttendance);
   const reschedule = useDemo((s) => s.rescheduleEvent);
+  const recordResult = useDemo((s) => s.recordExamResult);
   const [confirm, setConfirm] = useState(false);
   const [moving, setMoving] = useState<{ date: string; time: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -36,8 +35,9 @@ export function EventDetails({ ev, onClose, audience }: { ev: CalEvent | null; o
   const canCancel = ev.status === "scheduled" && !isPast && (audience === "owner" || (ev.type === "lesson" && audience === "student" && hoursAway > CUTOFF_H));
   const canMove = ev.status === "scheduled" && !isPast && (audience === "owner" || (audience === "student" && ev.type === "lesson" && hoursAway > CUTOFF_H));
   const canMark = audience !== "student" && ev.type === "lesson" && ev.status === "scheduled";
-  // DMT written test or trial: the office records the result once it has started.
-  const canResult = USE_API && audience === "owner" && (ev.type === "written" || ev.type === "trial") && ev.status === "scheduled" && hoursAway <= 0;
+  // DMT written test, trial or NTMI medical: the office records the result from that day (dated that day).
+  const exam = ev.type === "written" || ev.type === "trial" || ev.type === "medical";
+  const canResult = audience === "owner" && exam && !!ev.enrolmentId && ev.status === "scheduled" && isoDay(ev.start) <= isoDay(new Date(now));
   const what = ev.type === "lesson" ? "lesson" : EVENT_LABEL[ev.type].toLowerCase();
 
   const status =
@@ -90,10 +90,13 @@ export function EventDetails({ ev, onClose, audience }: { ev: CalEvent | null; o
 
   const result = async (passed: boolean) => {
     setBusy(true);
-    const ok = await attempt(() => recordEventResult(ev.id, passed), "Couldn't record the result");
+    const ok = await attempt(() => recordResult(ev.id, passed), "Couldn't record the result");
     setBusy(false);
     if (!ok) return;
-    toast(passed ? "Pass recorded" : "Fail recorded", passed ? (ev.type === "trial" ? "The student is now licensed." : "Learner's permit issued today.") : "The attempt is counted. Book a retake when they're ready.", passed ? "success" : "info");
+    const day = fmtDate(ev.start);
+    if (ev.type === "medical") toast(passed ? "Medical recorded" : "Not fit yet", passed ? `Done on ${day}. Next: the DMT written test.` : "Book another medical when they're ready.", passed ? "success" : "info");
+    else if (passed) toast("Pass recorded", ev.type === "trial" ? `Licensed on ${day}.` : `Learner's permit from ${day}.`);
+    else toast("Fail recorded", "The attempt is counted. Book a retake when they're ready.", "info");
     close();
   };
 
@@ -124,10 +127,10 @@ export function EventDetails({ ev, onClose, audience }: { ev: CalEvent | null; o
       <p className="text-sm font-semibold sm:mr-auto">Result</p>
       <div className="grid grid-cols-2 gap-2 sm:flex">
         <button className="btn h-11 rounded-xl border-base-300 bg-base-100" disabled={busy} onClick={() => result(false)}>
-          <ThumbsDown className="size-4" aria-hidden /> Failed
+          <ThumbsDown className="size-4" aria-hidden /> {ev.type === "medical" ? "Not fit" : "Failed"}
         </button>
         <button className="btn btn-secondary h-11 rounded-xl" disabled={busy} onClick={() => result(true)}>
-          <ThumbsUp className="size-4" aria-hidden /> Passed
+          <ThumbsUp className="size-4" aria-hidden /> {ev.type === "medical" ? "Medical done" : "Passed"}
         </button>
       </div>
     </div>

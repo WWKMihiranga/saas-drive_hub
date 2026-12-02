@@ -80,7 +80,7 @@ export class SchedulingController {
     return this.booking.reschedule(currentUser(), eventId, b.start);
   }
 
-  /** Record a written test or trial result (school office) */
+  /** Record a written test, trial or medical result from its day (school office) */
   @Post('events/:eventId/result')
   async result(@Req() req: Request) {
     const eventId = pathUuid(req, 'eventId');

@@ -91,7 +91,9 @@ describe('enrolment flow', () => {
     expect(skip.status).toBe(422);
     expect(skip.body.code).toBe('stage-out-of-order');
     expect((await stage('written')).body.stage).toBe('written');
-    const permit = (await stage('permit')).body;
+    // The permit only comes with a written test pass (dated the exam day), never by moving the stage.
+    expect((await stage('permit').expect(422)).body.code).toBe('record-exam-result');
+    const permit = (await t.http.post(`/api/v1/schools/${LDA}/enrolments/${e}/result`).set(owner.auth).send({ test: 'written', passed: true }).expect(200)).body;
     expect(permit.stage).toBe('permit');
     expect(permit.writtenResult).toBe('pass');
     expect(permit.writtenAttempts).toBe(1);
@@ -169,7 +171,8 @@ describe('enrolment changes', () => {
   it('cancelling an enrolment clears the balance and upcoming lessons', async () => {
     const owner = await t.signIn(OWNER);
     const e = await walkIn('077 666 0802', CAR_MANUAL, 20000);
-    for (const to of ['written', 'permit']) await t.http.post(`/api/v1/schools/${LDA}/enrolments/${e}/stage`).set(owner.auth).send({ to }).expect(200);
+    await t.http.post(`/api/v1/schools/${LDA}/enrolments/${e}/stage`).set(owner.auth).send({ to: 'written' }).expect(200);
+    await t.http.post(`/api/v1/schools/${LDA}/enrolments/${e}/result`).set(owner.auth).send({ test: 'written', passed: true }).expect(200);
     const day = today().plusWeeks(9).with(TemporalAdjusters.nextOrSame(DayOfWeek.TUESDAY));
     const start = day.atTime(LocalTime.of(15, 0)).atZone(COLOMBO).toInstant().toString();
     await t.http.post(`/api/v1/schools/${LDA}/lessons`).set(owner.auth).send({ enrolmentId: e, start, vehicleId: id('veh-01') }).expect(201);
@@ -291,5 +294,63 @@ describe('stage-wise registration', () => {
     const e = portal.enrolments.find((x: { id: string }) => x.id === r.body.enrolmentId);
     expect(e).toMatchObject({ stage: 'training', startStage: 'training' });
     expect(portal.enrolments.find((x: { id: string }) => x.id === id('enr-09')).startStage).toBe('medical');
+  });
+});
+
+describe('stage dates', () => {
+  const desk = async (phone: string, extra: Record<string, unknown> = {}) => {
+    const owner = await t.signIn(OWNER);
+    const r = await t.http.post(`/api/v1/schools/${LDA}/enrolments`).set(owner.auth).send({ name: 'Dated Learner', phone, packageId: CAR_AUTO, deposit: 20000, method: 'cash', ...extra }).expect(201);
+    return r.body.enrolmentId as string;
+  };
+  const post = async (path: string, body: object) => t.http.post(`/api/v1/schools/${LDA}/enrolments/${path}`).set((await t.signIn(OWNER)).auth).send(body);
+  const col = (e: string, c: string) => scalar(`SELECT ${c}::text FROM enrolment WHERE id = $1`, [e]);
+
+  it('the medical is recorded with the day it was done, never a future or expired one', async () => {
+    const e = await desk('077 666 0401');
+    expect((await post(`${e}/stage`, { to: 'written', on: today().plusDays(1).toString() })).body.parameter).toBe('on');
+    expect((await post(`${e}/stage`, { to: 'written', on: today().minusMonths(7).toString() })).body.parameter).toBe('on');
+    const done = today().minusDays(10);
+    expect((await post(`${e}/stage`, { to: 'written', on: done.toString() })).status).toBe(200);
+    expect(await col(e, 'medical_date')).toBe(done.toString());
+  });
+
+  it('a written result is dated the exam day: not before it, and not before the medical', async () => {
+    const e = await desk('077 666 0402');
+    await post(`${e}/stage`, { to: 'written', on: today().minusDays(20).toString() });
+    const future = await post(`${e}/result`, { test: 'written', passed: true, on: today().plusDays(3).toString() });
+    expect(future.status).toBe(422);
+    expect(future.body.code).toBe('exam-not-yet');
+    expect((await post(`${e}/result`, { test: 'written', passed: true, on: today().minusDays(30).toString() })).body.parameter).toBe('on');
+    const exam = today().minusDays(2);
+    expect((await post(`${e}/result`, { test: 'written', passed: true, on: exam.toString() })).body).toMatchObject({ stage: 'permit', writtenDate: exam.toString(), permitDate: exam.toString() });
+    expect((await post(`${e}/stage`, { to: 'training' })).status).toBe(200);
+    // Permit two days old: the trial is three months away.
+    const early = await post(`${e}/stage`, { to: 'trial' });
+    expect(early.status).toBe(422);
+    expect(early.body).toMatchObject({ code: 'trial-not-yet', from: exam.plusMonths(3).toString() });
+  });
+
+  it('moves to the trial once eligible, and the trial result is dated the trial day', async () => {
+    const permit = today().minusMonths(4);
+    const e = await desk('077 666 0403', { startStage: 'training', permitDate: permit.toString(), dob: today().minusYears(30).toString() });
+    expect((await post(`${e}/stage`, { to: 'trial' })).body.stage).toBe('trial');
+    expect((await post(`${e}/stage`, { to: 'licensed' })).body.code).toBe('record-exam-result');
+    expect((await post(`${e}/result`, { test: 'trial', passed: true, on: permit.plusMonths(2).toString() })).body.parameter).toBe('on');
+    const trial = today().minusDays(1);
+    expect((await post(`${e}/result`, { test: 'trial', passed: true, on: trial.toString() })).body).toMatchObject({ stage: 'licensed', licensedDate: trial.toString(), trialDate: trial.toString(), status: 'completed' });
+  });
+
+  it('a medical on the calendar is marked done from its day, with its date', async () => {
+    const owner = await t.signIn(OWNER);
+    const e = await desk('077 666 0404');
+    const start = LocalDate.now(COLOMBO).plusWeeks(11).with(TemporalAdjusters.nextOrSame(DayOfWeek.THURSDAY)).atTime(LocalTime.of(8, 30)).atZone(COLOMBO).toInstant().toString();
+    const ev = (await t.http.post(`/api/v1/schools/${LDA}/appointments`).set(owner.auth).send({ type: 'medical', enrolmentId: e, start }).expect(201)).body.id;
+    expect((await t.http.post(`/api/v1/events/${ev}/result`).set(owner.auth).send({ passed: true }).expect(422)).body.code).toBe('exam-not-yet');
+    expect(await col(e, 'stage')).toBe('medical');
+    await t.db.query("UPDATE calendar_event SET start_at = now() - interval '1 minute', end_at = now() + interval '59 minutes' WHERE id = $1", [ev]);
+    expect((await t.http.post(`/api/v1/events/${ev}/result`).set(owner.auth).send({ passed: true }).expect(200)).body.status).toBe('completed');
+    expect(await col(e, 'stage')).toBe('written');
+    expect(await col(e, 'medical_date')).toBe(today().toString());
   });
 });

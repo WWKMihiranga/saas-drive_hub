@@ -63,6 +63,11 @@ export abstract class Enrolments {
    * first-try pass rate. The caller has checked the school.
    */
   abstract recordResult(enrolmentId: string, test: string | null, passed: boolean, on: LocalDate, byUser: string | null): Promise<EnrolmentView>;
+  /**
+   * The NTMI medical was done on `on` (its calendar entry, on or after that day): the student moves on
+   * to the written test. The caller has checked the school.
+   */
+  abstract recordMedical(enrolmentId: string, on: LocalDate, byUser: string | null): Promise<EnrolmentView>;
   /** The school booked the DMT trial for this date. */
   abstract trialBooked(enrolmentId: string, on: LocalDate): Promise<void>;
 }

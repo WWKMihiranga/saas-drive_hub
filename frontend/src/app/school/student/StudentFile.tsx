@@ -1,14 +1,15 @@
 "use client";
-import { recordResult, sendReminder } from "@/lib/data/owner";
+import { sendReminder } from "@/lib/data/owner";
 import { USE_API } from "@/lib/data/config";
 import { attempt } from "@/lib/data/attempt";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { ArrowLeft, Banknote, CalendarPlus, Flag, MessageSquareText, MoreHorizontal, Package as PackageIcon, Pencil, Phone, RotateCcw, UserRoundCog, XCircle } from "lucide-react";
+import { ArrowLeft, Banknote, CalendarClock, CalendarPlus, Flag, MessageSquareText, MoreHorizontal, Package as PackageIcon, Pencil, Phone, UserRoundCog, XCircle } from "lucide-react";
 import { Menu, MenuAction } from "@/components/ui/Popover";
 import { AppointmentDialog } from "@/components/domain/AppointmentDialog";
 import { CancelEnrolmentDialog, ChangeInstructorDialog, ChangePackageDialog, EditStudentDialog, RefundDialog } from "./StudentDialogs";
+import { RecordMedicalDialog, RecordResultDialog } from "./StageDialogs";
 import { useSchoolView } from "@/lib/hooks";
 import { useDemo } from "@/lib/store";
 import { Card, EventRow, PageHeader, ReadinessBadge, SkillBars, StatusBadge } from "@/components/domain/portal";
@@ -16,15 +17,14 @@ import { StageTracker } from "@/components/domain/StageTracker";
 import { PersonAvatar } from "@/components/ui/Brand";
 import { Dialog } from "@/components/ui/Dialog";
 import { toast } from "@/components/ui/Toast";
-import { balance, computeLicenceDates, medicalDateKnown } from "@/lib/rules";
-import { isoDay } from "@/lib/dates";
+import { balance, computeLicenceDates, medicalDateKnown, nextStep } from "@/lib/rules";
 import { CLASS_LABEL, METHOD_LABEL, fmtDate, rs } from "@/lib/format";
-import type { Payment, PaymentMethod, Stage, StartStage } from "@/lib/types";
+import type { Payment, PaymentMethod, StartStage } from "@/lib/types";
 
 /** Header note for students who registered at a later stage ("joined at practical lessons"). */
 const STAGE_NAME: Record<StartStage, string> = { medical: "the medical", written: "the written test", training: "practical lessons", trial: "the trial" };
 
-type Open = "edit" | "instructor" | "package" | "cancel" | "exam" | "refund" | null;
+type Open = "edit" | "instructor" | "package" | "cancel" | "exam" | "refund" | "medical" | "result" | null;
 
 export function StudentFile() {
   const id = useSearchParams().get("id");
@@ -54,18 +54,16 @@ export function StudentFile() {
   const d = computeLicenceDates(e, s);
   const evs = events.filter((x) => x.enrolmentId === e.id || x.studentId === e.studentId).filter((x) => x.status !== "cancelled");
   const pays = payments.filter((x) => x.enrolmentId === e.id);
-  const today = isoDay(new Date());
-
-  const NEXT: Partial<Record<Stage, { label: string; to: Stage; patch: object; msg: string }>> = {
-    medical: { label: "Record medical done", to: "written", patch: { medicalDate: today }, msg: "Medical recorded. Next: written test." },
-    written: { label: "Record written test pass", to: "permit", patch: { writtenDate: today, writtenResult: "pass", writtenAttempts: e.writtenAttempts + 1, permitDate: today }, msg: "Written test passed — learner's permit issued today." },
-    permit: { label: "Start training", to: "training", patch: {}, msg: "Student moved to training." },
-    training: { label: "Move to trial", to: "trial", patch: {}, msg: "Trial stage — book the DMT trial." },
-    trial: { label: "Record trial pass", to: "licensed", patch: { licensedDate: today, trialAttempts: e.trialAttempts + 1, status: "completed" }, msg: "Congratulations — licence recorded." },
-  };
-  const next = NEXT[e.stage];
+  // What the office records next, and from when (each step is dated the day it really happened).
+  const next = nextStep(e, s, events);
   const closed = e.status === "cancelled" || e.status === "completed";
-  const fail = e.stage === "written" ? ("written" as const) : e.stage === "trial" ? ("trial" as const) : null;
+  const takeStep = async () => {
+    if (!next?.ready) return;
+    if (next.action === "medical") return show("medical");
+    if (next.action === "written" || next.action === "trial") return show("result");
+    const to = next.action === "training" ? "training" : "trial";
+    if (await attempt(() => setStage(e.id, to), "Couldn't update the stage")) toast(to === "training" ? "Student moved to training" : "Trial stage", to === "training" ? "Book their practical lessons." : "Book the DMT trial.");
+  };
 
   return (
     <>
@@ -98,18 +96,6 @@ export function StudentFile() {
                       <MenuAction icon={<CalendarPlus className="size-4" />} onClick={() => (done(), show("exam"))}>
                         Book exam or medical
                       </MenuAction>
-                      {fail && (
-                        <MenuAction
-                          icon={<RotateCcw className="size-4" />}
-                          onClick={async () => {
-                            done();
-                            if (await attempt(() => recordResult(e.id, fail, false), "Couldn't record the result"))
-                              toast(fail === "written" ? "Written test fail recorded" : "Trial fail recorded", "The attempt is counted. Book a retake when they're ready.", "info");
-                          }}
-                        >
-                          {fail === "written" ? "Record written test fail" : "Record trial fail"}
-                        </MenuAction>
-                      )}
                       <MenuAction icon={<UserRoundCog className="size-4" />} onClick={() => (done(), show("instructor"))}>
                         Change instructor
                       </MenuAction>
@@ -124,13 +110,8 @@ export function StudentFile() {
                 </>
               )}
             </Menu>
-            {next && !closed && (
-              <button
-                className="btn btn-primary h-11 rounded-xl"
-                onClick={async () => {
-                  if (await attempt(() => setStage(e.id, next.to, next.patch), "Couldn't update the stage")) toast(next.msg);
-                }}
-              >
+            {next && (
+              <button className="btn btn-primary h-11 rounded-xl" disabled={!next.ready} title={next.ready ? undefined : next.note} aria-describedby="next-step-note" onClick={takeStep}>
                 <Flag className="size-4" aria-hidden /> {next.label}
               </button>
             )}
@@ -140,7 +121,23 @@ export function StudentFile() {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <StageTracker stage={e.stage} startStage={e.startStage} dates={{ medical: e.medicalDate, written: e.writtenDate, permit: e.permitDate, trial: e.trialDate, licensed: e.licensedDate }} />
-          <dl className="mt-6 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+          {next && (
+            <div id="next-step-note" className="mt-6 flex flex-col gap-3 rounded-xl bg-base-200 px-4 py-3.5 text-sm text-base-content sm:flex-row sm:items-center">
+              <span className="flex min-w-0 flex-1 items-start gap-2.5">
+                <CalendarClock className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden />
+                <span>
+                  <span className="font-semibold">{next.ready ? "Next: " : "Not yet: "}</span>
+                  {next.note}
+                </span>
+              </span>
+              {next.unbooked && (
+                <button className="btn btn-sm h-9 shrink-0 self-start rounded-lg border-base-300 bg-base-100 sm:self-auto" onClick={() => show("exam")}>
+                  <CalendarPlus className="size-4" aria-hidden /> Book
+                </button>
+              )}
+            </div>
+          )}
+          <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
             {[
               ["Medical valid to", medicalDateKnown(e) ? fmtDate(d.medicalExpiry) : "—"],
               ["Permit expires", d.permitExpiry ? fmtDate(d.permitExpiry) : "—"],
@@ -221,6 +218,10 @@ export function StudentFile() {
       <ChangePackageDialog key={`p${open.n}`} open={open.what === "package"} onClose={close} enrolment={e} />
       <CancelEnrolmentDialog key={`c${open.n}`} open={open.what === "cancel"} onClose={close} enrolment={e} studentName={s.name} />
       <RefundDialog key={`r${open.n}`} open={open.what === "refund"} onClose={close} payment={open.payment ?? null} enrolmentCancelled={e.status === "cancelled"} />
+      {next?.action === "medical" && <RecordMedicalDialog key={`m${open.n}`} open={open.what === "medical"} onClose={close} enrolment={e} exam={next.exam} onBook={() => show("exam")} />}
+      {(next?.action === "written" || next?.action === "trial") && (
+        <RecordResultDialog key={`t${open.n}`} open={open.what === "result"} onClose={close} enrolment={e} test={next.action} exam={next.exam} minDate={next.minDate} onBook={() => show("exam")} />
+      )}
       <AppointmentDialog key={`a${open.n}`} open={open.what === "exam"} onClose={close} enrolmentId={e.id} type={e.stage === "trial" ? "trial" : e.stage === "medical" ? "medical" : "written"} />
       <Dialog
         open={payOpen}

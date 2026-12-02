@@ -68,14 +68,14 @@ export class EnrolmentController {
     return this.service.enrolWalkIn(currentUser(), schoolId, { ...b, name: b.name!, phone: b.phone!, packageId: b.packageId! });
   }
 
-  /** Record the next licence stage (medical done, written pass, start training, move to trial, licensed) */
+  /** Record the next licence stage: medical done (with its date), start training, move to trial */
   @Post('schools/:schoolId/enrolments/:enrolmentId/stage')
   async stage(@Req() req: Request) {
     const schoolId = pathUuid(req, 'schoolId');
     const enrolmentId = pathUuid(req, 'enrolmentId');
-    const b = readBody(req, { to: F.string() });
+    const b = readBody(req, { to: F.string(), on: F.localDate() });
     validate(b, { to: [V.notBlank()] });
-    return enrolmentJson(await this.service.advanceStage(currentUser(), schoolId, enrolmentId, b.to!));
+    return enrolmentJson(await this.service.advanceStage(currentUser(), schoolId, enrolmentId, b.to!, b.on));
   }
 
   /** Change the instructor new lessons are booked with */
@@ -105,13 +105,13 @@ export class EnrolmentController {
     return enrolmentJson(await this.service.cancel(currentUser(), schoolId, enrolmentId, b.reason));
   }
 
-  /** Record a DMT written test or trial result (pass moves the stage on, fail counts the attempt) */
+  /** Record a DMT written test or trial result on its date (pass moves the stage on, fail counts the attempt) */
   @Post('schools/:schoolId/enrolments/:enrolmentId/result')
   async result(@Req() req: Request) {
     const schoolId = pathUuid(req, 'schoolId');
     const enrolmentId = pathUuid(req, 'enrolmentId');
-    const b = readBody(req, { test: F.string(), passed: F.booleanObj() });
-    return enrolmentJson(await this.service.result(currentUser(), schoolId, enrolmentId, b.test, b.passed === true));
+    const b = readBody(req, { test: F.string(), passed: F.booleanObj(), on: F.localDate() });
+    return enrolmentJson(await this.service.result(currentUser(), schoolId, enrolmentId, b.test, b.passed === true, b.on));
   }
 }
 

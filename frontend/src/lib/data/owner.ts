@@ -98,13 +98,6 @@ export async function cancelEnrolment(enrolmentId: string, reason: string) {
   await reload();
 }
 
-/** A DMT written test or trial result without a calendar entry (pass moves the stage on, fail counts the attempt). */
-export async function recordResult(enrolmentId: string, test: "written" | "trial", passed: boolean) {
-  needsApi();
-  await apiFetch(`/schools/${school()}/enrolments/${enrolmentId}/result`, { method: "POST", body: JSON.stringify({ test, passed }) });
-  await reload();
-}
-
 /** Owner or accountant. `reopen` (default): the student owes the amount again. */
 export async function refundPayment(paymentId: string, reason: string, reopen = true): Promise<Payment> {
   needsApi();
@@ -118,13 +111,6 @@ export async function createAppointment(input: AppointmentInput): Promise<CalEve
   const r = await apiFetch<CalEvent>(`/schools/${school()}/appointments`, { method: "POST", body: JSON.stringify(input) });
   await reload();
   return r;
-}
-
-/** Office: record a written test or trial result on its calendar entry. */
-export async function recordEventResult(eventId: string, passed: boolean) {
-  needsApi();
-  await apiFetch(`/events/${eventId}/result`, { method: "POST", body: JSON.stringify({ passed }) });
-  await reload();
 }
 
 export interface StudentDetails {

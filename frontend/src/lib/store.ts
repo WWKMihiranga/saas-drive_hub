@@ -55,6 +55,12 @@ interface Actions {
     start?: StartPoint;
   }) => MaybePromise<{ enrolmentId: string; studentId: string; ref?: string }>;
   setStage: (enrolmentId: string, stage: Stage, patch?: Partial<Enrolment>) => void;
+  /** NTMI medical done on `on` (yyyy-mm-dd); with `eventId`, on its calendar entry. Moves to the written test. */
+  recordMedical: (enrolmentId: string, on: string, eventId?: string) => MaybePromise<void>;
+  /** A result on a booked written test, trial or medical, dated that entry's day. */
+  recordExamResult: (eventId: string, passed: boolean) => MaybePromise<void>;
+  /** A written test or trial result without a calendar entry, dated `on`. */
+  recordTestResult: (enrolmentId: string, test: "written" | "trial", passed: boolean, on: string) => MaybePromise<void>;
   setSchoolStatus: (schoolId: string, status: "active" | "pending" | "suspended") => void;
   toggleVehicleMaintenance: (vehicleId: string) => void;
   /** Vehicles page: add (no id) or edit a vehicle of the signed-in school. */
@@ -179,6 +185,41 @@ export const useDemo = create<State & Actions>()(
       },
       setStage: (enrolmentId, stage, patch) =>
         set(({ data }) => ({ data: { ...data, enrolments: data.enrolments.map((e) => (e.id === enrolmentId ? { ...e, ...patch, stage } : e)) } })),
+      recordMedical: (enrolmentId, on, eventId) => {
+        set(({ data }) => ({
+          data: {
+            ...data,
+            enrolments: data.enrolments.map((e) => (e.id === enrolmentId ? { ...e, stage: "written", medicalDate: on } : e)),
+            events: eventId ? data.events.map((ev) => (ev.id === eventId ? { ...ev, status: "completed" } : ev)) : data.events,
+          },
+        }));
+      },
+      recordExamResult: (eventId, passed) => {
+        const ev = get().data.events.find((x) => x.id === eventId);
+        if (!ev?.enrolmentId) return;
+        const on = isoDay(ev.start);
+        set(({ data }) => ({ data: { ...data, events: data.events.map((x) => (x.id === eventId ? { ...x, status: "completed" } : x)) } }));
+        if (ev.type === "medical") {
+          if (passed) get().recordMedical(ev.enrolmentId, on);
+        } else if (ev.type === "written" || ev.type === "trial") get().recordTestResult(ev.enrolmentId, ev.type, passed, on);
+      },
+      recordTestResult: (enrolmentId, test, passed, on) => {
+        set(({ data }) => ({
+          data: {
+            ...data,
+            enrolments: data.enrolments.map((e) => {
+              if (e.id !== enrolmentId) return e;
+              if (test === "written")
+                return passed
+                  ? { ...e, stage: "permit", writtenDate: on, writtenResult: "pass", writtenAttempts: e.writtenAttempts + 1, permitDate: on }
+                  : { ...e, writtenDate: on, writtenResult: "fail", writtenAttempts: e.writtenAttempts + 1 };
+              return passed
+                ? { ...e, stage: "licensed", status: "completed", licensedDate: on, trialDate: on, trialAttempts: e.trialAttempts + 1 }
+                : { ...e, trialDate: on, trialAttempts: e.trialAttempts + 1 };
+            }),
+          },
+        }));
+      },
       setSchoolStatus: (schoolId, status) =>
         set(({ data }) => ({ data: { ...data, schools: data.schools.map((s) => (s.id === schoolId ? { ...s, status, verified: status === "active" ? true : s.verified } : s)) } })),
       toggleVehicleMaintenance: (vehicleId) =>

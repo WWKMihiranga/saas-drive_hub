@@ -152,6 +152,9 @@ describe('appointments', () => {
     expect(Number(await scalar("SELECT COUNT(*) FROM notification_outbox WHERE phone = '+94776660901' AND template_key = 'exam.booked'"))).toBe(1);
     const clash = await expectStatus(appointment({ type: 'medical', enrolmentId: e, start: at(20, DayOfWeek.WEDNESDAY, 9) }), 422);
     expect(clash.body.problems).toContain('student_busy');
+    // No result before the exam day.
+    expect((await t.http.post(`/api/v1/events/${r.body.id}/result`).set(owner.auth).send({ passed: false }).expect(422)).body.code).toBe('exam-not-yet');
+    await t.db.query("UPDATE calendar_event SET start_at = now() - interval '1 minute', end_at = now() + interval '59 minutes' WHERE id = $1", [r.body.id]);
     expect((await t.http.post(`/api/v1/events/${r.body.id}/result`).set(owner.auth).send({ passed: false }).expect(200)).body.status).toBe('completed');
     expect(await stage(e)).toBe('written');
     expect((await t.http.post(`/api/v1/schools/${LDA}/enrolments/${e}/result`).set(owner.auth).send({ test: 'written', passed: true }).expect(200)).body.writtenAttempts).toBe(2);
@@ -172,7 +175,8 @@ describe('appointments', () => {
   it('lessons are moved with the same checks as a new booking', async () => {
     const owner = await t.signIn(OWNER);
     const { enrolmentId: e } = await walkIn('Appointment Test', '077 666 0904');
-    for (const s of ['written', 'permit']) await toStage(e, s);
+    await toStage(e, 'written');
+    await t.http.post(`/api/v1/schools/${LDA}/enrolments/${e}/result`).set(owner.auth).send({ test: 'written', passed: true }).expect(200);
     const lesson = (await t.http.post(`/api/v1/schools/${LDA}/lessons`).set(owner.auth).send({ enrolmentId: e, start: at(7, DayOfWeek.THURSDAY, 8), vehicleId: id('veh-01') }).expect(201)).body.id;
     const later = at(7, DayOfWeek.THURSDAY, 10);
     expect((await t.http.post(`/api/v1/events/${lesson}/reschedule`).set(owner.auth).send({ start: later }).expect(200)).body.start).toBe(later);

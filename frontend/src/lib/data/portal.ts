@@ -129,6 +129,19 @@ export function apiActions(set: Set, get: Get) {
       await apiFetch(`/schools/${school()}/enrolments/${enrolmentId}/stage`, { method: "POST", body: JSON.stringify({ to: stage }) });
       await reload();
     },
+    async recordMedical(enrolmentId: string, on: string, eventId?: string) {
+      if (eventId) await apiFetch(`/events/${eventId}/result`, { method: "POST", body: JSON.stringify({ passed: true }) });
+      else await apiFetch(`/schools/${school()}/enrolments/${enrolmentId}/stage`, { method: "POST", body: JSON.stringify({ to: "written", on }) });
+      await reload();
+    },
+    async recordExamResult(eventId: string, passed: boolean) {
+      await apiFetch(`/events/${eventId}/result`, { method: "POST", body: JSON.stringify({ passed }) });
+      await reload();
+    },
+    async recordTestResult(enrolmentId: string, test: "written" | "trial", passed: boolean, on: string) {
+      await apiFetch(`/schools/${school()}/enrolments/${enrolmentId}/result`, { method: "POST", body: JSON.stringify({ test, passed, on }) });
+      await reload();
+    },
     async setSchoolStatus(schoolId: string, status: "active" | "pending" | "suspended") {
       // The admin pages "reject" an application by suspending it; the API records that as "rejected".
       const current = get().data.schools.find((s) => s.id === schoolId)?.status;

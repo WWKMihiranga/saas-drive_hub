@@ -296,3 +296,71 @@ export function startFields(p: StartPoint): Partial<Enrolment> {
 export function medicalDateKnown(e: Pick<Enrolment, "startStage" | "medicalDate" | "permitDate">): boolean {
   return !((e.startStage === "training" || e.startStage === "trial") && e.medicalDate === e.permitDate);
 }
+
+/* ------------------------------------------------------------------ */
+/* Licence journey: the next step for the school office, and when it may be taken. Each step is
+   recorded on the day it really happened (same rules as drivehub-api, EnrolmentService). */
+
+export type StepAction = "medical" | "written" | "training" | "toTrial" | "trial";
+
+export interface NextStep {
+  action: StepAction;
+  /** Student file button. */
+  label: string;
+  /** False until the day it may be recorded: the booked exam or medical, or the earliest trial date. */
+  ready: boolean;
+  /** Why, in a sentence (shown under the journey, since phones have no hover tooltips). */
+  note: string;
+  /** The booked calendar entry the result goes on. */
+  exam?: CalEvent;
+  /** Nothing booked yet: the result is recorded with a date, or the office books one. */
+  unbooked?: boolean;
+  /** Earliest date a result may carry (yyyy-mm-dd). */
+  minDate?: string;
+}
+
+const EXAM_NAME = { medical: "NTMI medical", written: "written test", trial: "trial" } as const;
+const dayOf = (d: Date | string) => new Date(d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+
+/** The next booked (still scheduled) entry of a type for this enrolment. */
+export function bookedExam(events: CalEvent[], enrolmentId: string, type: "medical" | "written" | "trial"): CalEvent | undefined {
+  return events.filter((ev) => ev.enrolmentId === enrolmentId && ev.type === type && ev.status === "scheduled").sort((a, b) => a.start.localeCompare(b.start))[0];
+}
+
+/** What the office records next for an enrolment, and whether today it may. Null once licensed or closed. */
+export function nextStep(e: Enrolment, student: Student, events: CalEvent[], now = new Date()): NextStep | null {
+  if (e.status === "cancelled" || e.status === "completed" || e.stage === "licensed") return null;
+  const today = isoDay(now);
+  const exam = (type: "medical" | "written" | "trial", label: string, after: string) => {
+    const ev = bookedExam(events, e.id, type);
+    const name = EXAM_NAME[type];
+    const cap = name[0].toUpperCase() + name.slice(1);
+    if (!ev) return { label, ready: true, unbooked: true, note: `No ${name} booked. Book one, or record ${type === "medical" ? "it" : "the result"} with the date it happened.` };
+    if (isoDay(ev.start) > today) return { label, ready: false, exam: ev, note: `${cap} on ${dayOf(ev.start)}. You can record ${type === "medical" ? "it" : "the result"} from that day.` };
+    return { label, ready: true, exam: ev, note: `${cap} was on ${dayOf(ev.start)}. Record ${type === "medical" ? "it" : "the result"} ${after}.` };
+  };
+  const d = computeLicenceDates(e, student);
+  switch (e.stage) {
+    case "medical":
+      return { action: "medical", ...exam("medical", "Record medical", "to move on to the written test") };
+    case "written":
+      return { action: "written", minDate: e.medicalDate, ...exam("written", "Record written test result", "— a pass issues the learner's permit on that day") };
+    case "permit":
+      return { action: "training", label: "Start training", ready: true, note: `Learner's permit from ${e.permitDate ? fmtShort(e.permitDate) : "the written test"}. Practical lessons can start.` };
+    case "training": {
+      const from = d.earliestTrial;
+      const ok = !from || isoDay(from) <= today;
+      const why = d.trialEligibleReason === "age" ? `when they turn ${LICENCE_RULES.minAgeTrial}` : `${LICENCE_RULES.minWaitAfterPermitMonths} months after the permit`;
+      return {
+        action: "toTrial",
+        label: "Move to trial",
+        ready: ok,
+        note: from ? (ok ? `Eligible for the trial since ${fmtShort(from)}.` : `Eligible for the trial from ${fmtShort(from)} (${why}).`) : "Eligible for the trial.",
+      };
+    }
+    case "trial":
+      return { action: "trial", minDate: d.earliestTrial ? isoDay(d.earliestTrial) : e.permitDate, ...exam("trial", "Record trial result", "— a pass records the licence on that day") };
+  }
+}
+
+const fmtShort = (d: Date | string) => new Date(typeof d === "string" && d.length === 10 ? `${d}T00:00:00` : d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });

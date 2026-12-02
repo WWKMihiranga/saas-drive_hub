@@ -9,7 +9,7 @@ import { Db } from '../../shared/persistence/db.js';
 import { AppClock, BusinessZone } from '../../shared/time/time.js';
 import { Events } from '../../shared/events.js';
 import { BusinessRuleException, ForbiddenException, InvalidParameterException, NotFoundException } from '../../shared/error/errors.js';
-import { isBlank, PhoneNumbers, strip, type VehicleClass } from '../../shared/domain/domain.js';
+import { dayLabel, isBlank, PhoneNumbers, strip, type VehicleClass } from '../../shared/domain/domain.js';
 import { Roles, type CurrentUser } from '../../shared/security/current-user.js';
 import { SchoolDirectory } from '../../tenancy/api.js';
 import { PackageDirectory, type PackageView } from '../../catalogue/api.js';
@@ -337,14 +337,24 @@ export class BookingService implements OnModuleInit {
     }
   }
 
-  /** The office records a written test or trial result on its calendar entry; the licence stage follows. */
+  /**
+   * The office records a written test, trial or medical result on its calendar entry, from that day on;
+   * the licence stage follows with the entry's date. A medical "not passed" only closes the entry.
+   */
   async result(user: CurrentUser, eventId: string, passed: boolean): Promise<EventView> {
     return this.tx(async () => {
       const ev = await this.event(eventId);
       if (this.access(user, ev) !== 'OFFICE') throw new ForbiddenException('The school office records results.');
-      if (!['written', 'trial'].includes(ev.type) || ev.enrolmentId == null) throw new BusinessRuleException('not-an-exam', 'Results are recorded on written tests and trials.');
-      if (ev.status !== 'scheduled') throw new BusinessRuleException('not-markable', `This ${ev.type === 'trial' ? 'trial' : 'test'} was already ${ev.status}.`);
-      await this.enrolments.recordResult(ev.enrolmentId, ev.type, passed, ev.startAt.atZone(this.zone.id).toLocalDate(), user.userId);
+      if (!['written', 'trial', 'medical'].includes(ev.type) || ev.enrolmentId == null) throw new BusinessRuleException('not-an-exam', 'Results are recorded on written tests, trials and medicals.');
+      const what = ev.type === 'trial' ? 'trial' : ev.type === 'medical' ? 'medical' : 'test';
+      if (ev.status !== 'scheduled') throw new BusinessRuleException('not-markable', `This ${what} was already ${ev.status}.`);
+      const day = ev.startAt.atZone(this.zone.id).toLocalDate();
+      if (day.isAfter(this.zone.dateOf(this.clock.instant()))) throw new BusinessRuleException('exam-not-yet', `This ${what} is on ${dayLabel(day)}. Record the result from that day.`, { on: day.toString() });
+      if (ev.type === 'medical') {
+        if (passed) await this.enrolments.recordMedical(ev.enrolmentId, day, user.userId);
+      } else {
+        await this.enrolments.recordResult(ev.enrolmentId, ev.type, passed, day, user.userId);
+      }
       ev.status = 'completed';
       return ev.toView();
     });
