@@ -9,6 +9,7 @@ import { SchoolDirectory, type BranchView, type SchoolView } from '../../tenancy
 import { InstructorDirectory } from '../../instructors/api.js';
 import { PlanDirectory } from '../../platform/api.js';
 import { PackageDirectory, Reviews, type PackageView, type ReviewView } from '../api.js';
+import { categoriesOf, isLicenceCategory, LICENCE_CATEGORIES, mainClass } from '../../shared/domain/licence.js';
 import { Review, Town, TrainingPackage, type PackageDetails, ReviewSchema, TownSchema, TrainingPackageSchema } from './entities.js';
 
 const OWNER = new Set<Role>(['SCHOOL_OWNER']);
@@ -121,14 +122,21 @@ export class PackageService {
 function checked(d: PackageDetails): PackageDetails {
   const name = d.name == null ? '' : squash(d.name);
   if (name === '' || name.length > 120) throw new InvalidParameterException('name', 'Enter a package name (up to 120 characters).');
-  if (d.cls == null) throw new InvalidParameterException('cls', 'Choose the vehicle class.');
+  // Categories decide the main vehicle; a client sending only a class gets that class's categories.
+  const picked: string[] = d.categories.length ? d.categories : d.cls != null ? categoriesOf({ cls: d.cls }) : [];
+  if (picked.length === 0) throw new InvalidParameterException('categories', 'Choose the licence categories this course is for.');
+  if (picked.some((c) => !isLicenceCategory(c))) throw new InvalidParameterException('categories', 'Choose categories from the licence card (A1, A, B1, B, C1, C, CE, D1, D, DE, G1, G, J).');
+  const categories = LICENCE_CATEGORIES.filter((c) => picked.includes(c));
+  if (categories.length > 6) throw new InvalidParameterException('categories', 'Choose up to 6 categories for one course.');
+  const cls = mainClass(categories);
+  if (cls == null) throw new InvalidParameterException('categories', 'Add a category taught on the road: motorcycle, three-wheeler, car or a heavy vehicle.');
   if (!['manual', 'auto'].includes(String(d.transmission))) throw new InvalidParameterException('transmission', 'Choose manual or automatic.');
   if (d.lessons < 1 || d.lessons > 100) throw new InvalidParameterException('lessons', 'Choose 1 to 100 practical lessons.');
   if (d.theoryHours < 0 || d.theoryHours > 100) throw new InvalidParameterException('theoryHours', 'Choose 0 to 100 theory hours.');
   if (d.durationWeeks < 1 || d.durationWeeks > 104) throw new InvalidParameterException('durationWeeks', 'Choose 1 to 104 weeks.');
   const price = d.price;
   if (price == null || price.lte(0) || price.gt(MAX_PRICE) || !price.isInteger()) throw new InvalidParameterException('price', 'Enter a price from Rs 1 to Rs 1,000,000, in whole rupees.');
-  return { ...d, name };
+  return { ...d, name, cls, categories };
 }
 
 export type Sort = 'FEATURED' | 'RATING' | 'PASS' | 'PRICE';
@@ -389,6 +397,7 @@ function publicPackage(p: TrainingPackage) {
     id: p.id,
     schoolId: p.schoolId,
     cls: p.cls,
+    categories: categoriesOf(p),
     name: p.name,
     transmission: p.transmission,
     lessons: p.lessons,

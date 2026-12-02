@@ -100,6 +100,7 @@ export class PublicMarketplaceController {
 
 const PACKAGE_BODY = {
   cls: F.enumOf(VEHICLE_CLASSES),
+  categories: F.list(F.string()),
   name: F.string(),
   transmission: F.string(),
   lessons: F.integer(),
@@ -111,9 +112,10 @@ const PACKAGE_BODY = {
   popular: F.booleanObj(),
 };
 
-function details(b: { cls: VehicleClass | null; name: string | null; transmission: string | null; lessons: number | null; theoryHours: number | null; durationWeeks: number | null; price: import('decimal.js').Decimal | null; instalments: boolean | null; trialVehicle: boolean | null; popular: boolean | null }) {
+function details(b: { cls: VehicleClass | null; categories: (string | null)[] | null; name: string | null; transmission: string | null; lessons: number | null; theoryHours: number | null; durationWeeks: number | null; price: import('decimal.js').Decimal | null; instalments: boolean | null; trialVehicle: boolean | null; popular: boolean | null }) {
   return {
     cls: b.cls,
+    categories: (b.categories ?? []).filter((c): c is string => c != null),
     name: b.name,
     transmission: b.transmission,
     lessons: b.lessons ?? 0,

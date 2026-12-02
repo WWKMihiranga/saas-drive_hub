@@ -1,10 +1,11 @@
 "use client";
+import { isHeavy, packageTitle } from "@/lib/licence";
 import { CheckCircle2, Circle, FileText } from "lucide-react";
 import { useStudentView } from "@/lib/hooks";
 import { Card, PageHeader } from "@/components/domain/portal";
 import { StageTracker } from "@/components/domain/StageTracker";
 import { computeLicenceDates, medicalDateKnown, stageIndex } from "@/lib/rules";
-import { CLASS_LABEL, cn, fmtDate } from "@/lib/format";
+import { cn, fmtDate } from "@/lib/format";
 import type { Stage } from "@/lib/types";
 
 const CHECKLIST: Record<Stage, string[]> = {
@@ -25,7 +26,7 @@ export default function JourneyPage() {
         {enrolments.map((e) => {
           const s = data.schools.find((x) => x.id === e.schoolId)!;
           const p = data.packages.find((x) => x.id === e.packageId)!;
-          const d = computeLicenceDates(e, student);
+          const d = computeLicenceDates(e, student, isHeavy(data.packages.find((x) => x.id === e.packageId) ?? { cls: "B" }));
           const idx = stageIndex(e.stage);
           // Registered at a later stage: those dates are from before enrolling. Without a medical date
           // the permit date stands in for it, so it isn't shown as the medical.
@@ -42,7 +43,7 @@ export default function JourneyPage() {
             ["Trial booked", e.trialDate, "DMT practical trial"],
           ];
           return (
-            <Card key={e.id} title={`${CLASS_LABEL[p.cls]} · ${s.name}`}>
+            <Card key={e.id} title={`${packageTitle(p)} · ${s.name}`}>
               <StageTracker stage={e.stage} startStage={e.startStage} dates={{ medical: e.medicalDate, written: e.writtenDate, permit: e.permitDate, trial: e.trialDate, licensed: e.licensedDate }} />
               <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
                 <div>

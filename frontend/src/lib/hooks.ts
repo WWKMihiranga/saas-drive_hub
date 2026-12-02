@@ -2,6 +2,7 @@
 import { useMemo } from "react";
 import { useDemo } from "./store";
 import { computeLicenceDates, deadlinesFor } from "./rules";
+import { isHeavy } from "./licence";
 import type { CalEvent, EventType } from "./types";
 
 /** Everything the signed-in demo student needs, across all their schools. */
@@ -19,7 +20,8 @@ export function useStudentView() {
     const payments = data.payments.filter((p) => ids.has(p.enrolmentId));
     const deadlines = deadlinesFor(data, (e) => e.studentId === student.id);
     const primary = enrolments.find((e) => e.status === "active") ?? enrolments[0];
-    const dates = primary ? computeLicenceDates(primary, student) : undefined;
+    const pkg = primary && data.packages.find((p) => p.id === primary.packageId);
+    const dates = primary ? computeLicenceDates(primary, student, !!pkg && isHeavy(pkg)) : undefined;
     return { data, student, enrolments, events, payments, deadlines, primary, dates };
   }, [data, studentId]);
 }

@@ -161,6 +161,8 @@ model Enrolment {
   updatedAt            DateTime          @map("updated_at") @db.Timestamptz(6)
   version              BigInt            @default(0)
   startStage           String            @default("medical") @map("start_stage") @db.VarChar(20)
+  priorCategory        String?           @map("prior_category") @db.VarChar(3)
+  priorLicenceDate     DateTime?         @map("prior_licence_date") @db.Date
   calendarEvent        CalendarEvent[]
   branch               Branch            @relation(fields: [branchId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_enrolment_branch")
   instructor           Instructor        @relation(fields: [instructorId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_enrolment_instructor")
@@ -883,6 +885,7 @@ model TrainingPackage {
   createdAt     DateTime    @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime    @map("updated_at") @db.Timestamptz(6)
   version       BigInt      @default(0)
+  categories    String[]    @default([]) @db.VarChar(3)
   enrolment     Enrolment[]
   school        School      @relation(fields: [schoolId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_training_package_school")
 

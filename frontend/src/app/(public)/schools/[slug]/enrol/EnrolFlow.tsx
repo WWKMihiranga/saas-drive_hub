@@ -12,9 +12,11 @@ import { successAnimation } from "@/components/lottie/animations";
 import { SchoolMark } from "@/components/ui/Brand";
 import { Select } from "@/components/ui/Select";
 import { ageOn } from "@/lib/dates";
-import { FRESH_START, LICENCE_RULES, checkStartPoint, type FieldErrors } from "@/lib/rules";
-import { CLASS_LABEL, cn, rs } from "@/lib/format";
-import type { Locale, Package, PaymentMethod, School, StartPoint, StartStage } from "@/lib/types";
+import { FRESH_START, LICENCE_RULES, checkPriorLicence, checkStartPoint, type FieldErrors } from "@/lib/rules";
+import { isHeavy, packageTitle } from "@/lib/licence";
+import { PriorLicenceFields } from "@/components/domain/PriorLicenceFields";
+import { cn, rs } from "@/lib/format";
+import type { Locale, Package, PaymentMethod, PriorLicence, School, StartPoint, StartStage } from "@/lib/types";
 import { USE_API } from "@/lib/data/config";
 import { ApiError } from "@/lib/data/api";
 import { requestCode, verifyCode } from "@/lib/data/auth";
@@ -54,10 +56,17 @@ export function EnrolFlow({ school, packages }: { school: School; packages: Pack
     return packages.some((p) => p.id === wanted) ? wanted! : (packages.find((p) => p.popular)?.id ?? packages[0].id);
   });
   const pkg = packages.find((p) => p.id === pkgId)!;
+  const heavy = isHeavy(pkg);
   const deposit = Math.round((pkg.price * 0.3) / 500) * 500;
   const [d, setD] = useState<Details>({ name: "", nic: "", dob: "", phone: "", language: "si", gender: "female", town: "", guardianName: "", guardianPhone: "", consent: false });
   const [errors, setErrors] = useState<Partial<Record<keyof Details, string>>>({});
   const [start, setStart] = useState<StartPoint>(FRESH_START);
+  const [prior, setPrior] = useState<PriorLicence>({ category: "", date: "" });
+  const [priorErr, setPriorErr] = useState<FieldErrors<PriorLicence>>({});
+  const changePrior = (patch: Partial<PriorLicence>) => {
+    setPrior((x) => ({ ...x, ...patch }));
+    setPriorErr((e) => ({ ...e, ...Object.fromEntries(Object.keys(patch).map((k) => [k, undefined])) }));
+  };
   const [startErr, setStartErr] = useState<FieldErrors<StartPoint>>({});
   const changeStart = (patch: Partial<StartPoint>) => {
     setStart((x) => ({ ...x, ...patch }));
@@ -79,7 +88,9 @@ export function EnrolFlow({ school, packages }: { school: School; packages: Pack
     if (!/^(\d{9}[vVxX]|\d{12})$/.test(d.nic.replace(/\s/g, ""))) e.nic = "Use 9 digits + V/X, or the new 12-digit NIC.";
     if (!d.dob) e.dob = "Enter your date of birth.";
     else if (ageOn(d.dob, new Date()) < 17) e.dob = "You must be 17 or older to register for the written test.";
-    else if (start.startStage === "trial" && ageOn(d.dob, new Date()) < LICENCE_RULES.minAgeTrial) e.dob = `The DMT trial is from age ${LICENCE_RULES.minAgeTrial}. Go back and choose "I have my learner's permit".`;
+    else if (heavy && checkPriorLicence(prior, d.dob).dob) e.dob = checkPriorLicence(prior, d.dob).dob;
+    else if (start.startStage === "trial" && ageOn(d.dob, new Date()) < (heavy ? LICENCE_RULES.minAgeHeavy : LICENCE_RULES.minAgeTrial))
+      e.dob = `The DMT trial is from age ${heavy ? LICENCE_RULES.minAgeHeavy : LICENCE_RULES.minAgeTrial}. Go back and choose "I have my learner's permit".`;
     if (!/^0?7\d{8}$/.test(d.phone.replace(/\s/g, ""))) e.phone = "Enter a Sri Lankan mobile number, e.g. 077 123 4567.";
     if (minor && !d.guardianName) e.guardianName = "A parent or guardian is required for students under 18.";
     if (minor && !/^0?7\d{8}$/.test(d.guardianPhone.replace(/\s/g, ""))) e.guardianPhone = "Enter the guardian's mobile number.";
@@ -129,7 +140,12 @@ export function EnrolFlow({ school, packages }: { school: School; packages: Pack
 
         {step === 1 && (
           <div className="card-surface p-5 sm:p-6">
-            <StartingPoint legend="Where are you in the licence process?" value={start} onChange={changeStart} errors={startErr} idPrefix="enrol-start" />
+            <StartingPoint legend="Where are you in the licence process?" value={start} onChange={changeStart} errors={startErr} idPrefix="enrol-start" heavy={heavy} />
+            {heavy && (
+              <div className="mt-6 border-t border-base-300 pt-6">
+                <PriorLicenceFields value={prior} onChange={changePrior} errors={priorErr} idPrefix="enrol-prior" />
+              </div>
+            )}
             <p className="mt-4 text-xs text-muted">Already done some steps elsewhere? {school.name} checks your medical or permit at your first visit.</p>
           </div>
         )}
@@ -272,7 +288,7 @@ export function EnrolFlow({ school, packages }: { school: School; packages: Pack
             <div className="card-surface h-fit p-5">
               <p className="t-eyebrow text-muted">Summary</p>
               <p className="mt-2 font-heading text-lg font-bold">
-                {CLASS_LABEL[pkg.cls]} — {pkg.transmission === "auto" ? "automatic" : "manual"}
+                {packageTitle(pkg)} — {pkg.transmission === "auto" ? "automatic" : "manual"}
               </p>
               <dl className="mt-4 space-y-2 text-sm">
                 <Row k="Starting at" v={START_LABEL[start.startStage]} />
@@ -298,6 +314,7 @@ export function EnrolFlow({ school, packages }: { school: School; packages: Pack
                     instructorPreference: d.gender === "female" ? "female" : "any",
                     consent: d.consent,
                     start,
+                    prior: heavy ? prior : undefined,
                   });
                   setSession({ studentId: r.studentId, role: "student" });
                   setResult({ ref: r.ref ?? `PH-${Math.floor(100000 + Math.random() * 899999)}`, method });
@@ -308,6 +325,16 @@ export function EnrolFlow({ school, packages }: { school: School; packages: Pack
                   if (field === "startStage" || field === "medicalDate" || field === "permitDate") {
                     setStep(1);
                     setStartErr({ [field]: (err as ApiError).message });
+                    return;
+                  }
+                  if (field === "priorCategory" || field === "priorLicenceDate") {
+                    setStep(1);
+                    setPriorErr({ [field === "priorCategory" ? "category" : "date"]: (err as ApiError).message });
+                    return;
+                  }
+                  if (field === "dob") {
+                    setStep(2);
+                    setErrors({ dob: (err as ApiError).message });
                     return;
                   }
                   setStep(2);
@@ -361,9 +388,13 @@ export function EnrolFlow({ school, packages }: { school: School; packages: Pack
               onClick={async () => {
                 if (step === 0) setStep(1);
                 if (step === 1) {
-                  const found = checkStartPoint(start);
+                  const found = checkStartPoint(start, undefined, new Date(), heavy);
                   setStartErr(found);
-                  if (Object.keys(found).length === 0) setStep(2);
+                  // Heavy vehicle course: the light licence, held long enough (age is checked with the details).
+                  const pe = heavy ? checkPriorLicence(prior) : {};
+                  const priorFound: FieldErrors<PriorLicence> = { category: pe.category, date: pe.date };
+                  setPriorErr(priorFound);
+                  if (Object.keys(found).length === 0 && !pe.category && !pe.date) setStep(2);
                   return;
                 }
                 if (step === 3) {

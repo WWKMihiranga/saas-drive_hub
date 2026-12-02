@@ -56,6 +56,10 @@ export abstract class LicenceRules {
   static readonly WRITTEN_RETAKE_FEE = 'writtenRetakeFee';
   static readonly MAX_WRITTEN_ATTEMPTS = 'maxWrittenAttempts';
   static readonly NOVICE_MONTHLY_CAP = 'noviceMonthlyCap';
+  /** Heavy vehicles (lorries, buses): minimum age for the licence (the learner's permit a year earlier). */
+  static readonly MIN_AGE_HEAVY = 'minAgeHeavy';
+  /** Heavy vehicles: years a light licence (B or B1) must be held first. */
+  static readonly HEAVY_PRIOR_LICENCE_YEARS = 'heavyPriorLicenceYears';
 
   abstract intValue(key: string, schoolId: string | null, cls: VehicleClass | null, on: LocalDate): Promise<number>;
   /** All platform defaults in effect on a date (admin page, frontend rule hints). */

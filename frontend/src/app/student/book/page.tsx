@@ -1,4 +1,5 @@
 "use client";
+import { packageTitle } from "@/lib/licence";
 import { GuardianGate } from "@/components/domain/GuardianGate";
 import { useMemo, useState } from "react";
 import Link from "next/link";
@@ -12,7 +13,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { Lottie } from "@/components/lottie/Lottie";
 import { successAnimation } from "@/components/lottie/animations";
 import { PersonAvatar, SchoolMark } from "@/components/ui/Brand";
-import { CLASS_LABEL, cn, fmtDay, fmtTime } from "@/lib/format";
+import { cn, fmtDay, fmtTime } from "@/lib/format";
 import type { CalEvent } from "@/lib/types";
 import { USE_API } from "@/lib/data/config";
 import { useServerSlots } from "@/lib/data/useServerSlots";
@@ -105,7 +106,7 @@ function BookPageInner() {
                 <SchoolMark monogram={s.monogram} hue={s.hue} size="sm" />
                 <span>
                   <span className="block text-sm font-semibold">{s.name}</span>
-                  <span className="block text-xs text-muted">{CLASS_LABEL[p.cls]}</span>
+                  <span className="block text-xs text-muted">{packageTitle(p)}</span>
                 </span>
               </button>
             );

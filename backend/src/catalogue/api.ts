@@ -2,11 +2,15 @@
 import type { Instant } from '@js-joda/core';
 import type { Decimal } from 'decimal.js';
 import type { VehicleClass } from '../shared/domain/domain.js';
+import type { LicenceCategory } from '../shared/domain/licence.js';
 
 export interface PackageView {
   id: string;
   schoolId: string;
+  /** The main vehicle lessons are booked in (worked out from `categories`). */
   cls: VehicleClass;
+  /** DMT licence categories the course prepares for, in card order. */
+  categories: LicenceCategory[];
   name: string;
   transmission: string;
   lessons: number;

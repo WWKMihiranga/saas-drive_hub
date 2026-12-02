@@ -27,6 +27,9 @@ export class Enrolment extends BaseEntity implements CollectionOwner {
   trialDate: LocalDate | null = null;
   trialAttempts = 0;
   licensedDate: LocalDate | null = null;
+  /** Heavy vehicle courses: the light licence held (B or B1) and its issue date. */
+  priorCategory: string | null = null;
+  priorLicenceDate: LocalDate | null = null;
   total!: Decimal;
   paid!: Decimal;
   lessonsTotal!: number;
@@ -75,6 +78,11 @@ export class Enrolment extends BaseEntity implements CollectionOwner {
       patch.set('permitDate', permitDate.toString());
     }
     return patch;
+  }
+
+  recordPriorLicence(category: string, date: LocalDate) {
+    this.priorCategory = category;
+    this.priorLicenceDate = date;
   }
 
   addPaid(amount: Decimal) {
@@ -188,6 +196,8 @@ export class Enrolment extends BaseEntity implements CollectionOwner {
       trialDate: this.trialDate,
       trialAttempts: this.trialAttempts,
       licensedDate: this.licensedDate,
+      priorCategory: this.priorCategory,
+      priorLicenceDate: this.priorLicenceDate,
       total: Money.forJson(this.total)!,
       paid: Money.forJson(this.paid)!,
       lessonsTotal: this.lessonsTotal,
@@ -218,6 +228,8 @@ export const EnrolmentSchema = defineEntity(Enrolment, 'enrolment', {
   trialDate: Col.date,
   trialAttempts: Col.plain,
   licensedDate: Col.date,
+  priorCategory: Col.plain,
+  priorLicenceDate: Col.date,
   total: Col.decimal,
   paid: Col.decimal,
   lessonsTotal: Col.plain,

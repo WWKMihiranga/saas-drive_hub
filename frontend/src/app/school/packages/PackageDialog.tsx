@@ -1,6 +1,5 @@
 "use client";
-import { Select } from "@/components/ui/Select";
-import { ClassIcon } from "@/components/domain/bits";
+import { CategoryPicker } from "@/components/domain/CategoryPicker";
 import { useState } from "react";
 import { Dialog } from "@/components/ui/Dialog";
 import { Field, Segmented, describedBy } from "@/components/ui/Field";
@@ -10,10 +9,8 @@ import { attemptForm } from "@/lib/data/attempt";
 import { useSchoolView } from "@/lib/hooks";
 import { checkPackage, type FieldErrors } from "@/lib/rules";
 import { useDemo } from "@/lib/store";
-import { CLASS_LABEL } from "@/lib/format";
-import type { Package, PackageInput, Transmission, VehicleClass } from "@/lib/types";
-
-const CLASSES = Object.keys(CLASS_LABEL) as VehicleClass[];
+import { categoriesOf, mainClass } from "@/lib/licence";
+import type { LicenceCategory, Package, PackageInput, Transmission } from "@/lib/types";
 
 const NUMBERS = [
   ["lessons", "Practical lessons", "60 min each"],
@@ -36,8 +33,8 @@ export function PackageDialog({ open, onClose, pkg }: { open: boolean; onClose: 
   const save = useDemo((s) => s.savePackage);
   const [form, setForm] = useState<PackageInput>(() =>
     pkg
-      ? { cls: pkg.cls, name: pkg.name, transmission: pkg.transmission, lessons: pkg.lessons, theoryHours: pkg.theoryHours, durationWeeks: pkg.durationWeeks, price: pkg.price, instalments: pkg.instalments, trialVehicle: pkg.trialVehicle, popular: !!pkg.popular }
-      : { cls: "B", name: "", transmission: "manual", lessons: 15, theoryHours: 8, durationWeeks: 12, price: 0, instalments: true, trialVehicle: true, popular: false },
+      ? { cls: pkg.cls, categories: categoriesOf(pkg), name: pkg.name, transmission: pkg.transmission, lessons: pkg.lessons, theoryHours: pkg.theoryHours, durationWeeks: pkg.durationWeeks, price: pkg.price, instalments: pkg.instalments, trialVehicle: pkg.trialVehicle, popular: !!pkg.popular }
+      : { cls: "B", categories: ["B"], name: "", transmission: "manual", lessons: 15, theoryHours: 8, durationWeeks: 12, price: 0, instalments: true, trialVehicle: true, popular: false },
   );
   const [errors, setErrors] = useState<FieldErrors<PackageInput>>({});
   const [busy, setBusy] = useState(false);
@@ -45,6 +42,12 @@ export function PackageDialog({ open, onClose, pkg }: { open: boolean; onClose: 
   const set = <K extends keyof PackageInput>(k: K, v: PackageInput[K]) => {
     setForm((f) => ({ ...f, [k]: v }));
     setErrors((e) => ({ ...e, [k]: undefined }));
+  };
+
+  // The main vehicle (lessons, fleet, search) follows the categories: car + motorcycle is a car course.
+  const setCategories = (next: LicenceCategory[]) => {
+    setForm((f) => ({ ...f, categories: next, cls: mainClass(next) ?? f.cls }));
+    setErrors((e) => ({ ...e, categories: undefined }));
   };
 
   const submit = async () => {
@@ -86,15 +89,14 @@ export function PackageDialog({ open, onClose, pkg }: { open: boolean; onClose: 
           <Field label="Package name" id="pkg-name" error={errors.name} hint={"What learners see under the class, e.g. “Car — manual, weekend”."}>
             <input {...input("name", errors.name)} data-autofocus className="input field-border h-12" maxLength={120} value={form.name} onChange={(e) => set("name", e.target.value)} />
           </Field>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="Class" id="pkg-cls">
-              <Select<VehicleClass> id="pkg-cls" label="Class" value={form.cls} onChange={(v) => set("cls", v)} options={CLASSES.map((c) => ({ value: c, label: CLASS_LABEL[c], hint: `Class ${c}`, icon: <ClassIcon cls={c} className="size-4" /> }))} />
-            </Field>
-            <Segmented<Transmission> label="Gearbox" value={form.transmission} options={[["manual", "Manual"], ["auto", "Automatic"]]} onChange={(v) => set("transmission", v)} />
+          <CategoryPicker value={form.categories ?? []} onChange={setCategories} error={errors.categories} />
+          <div className="border-t border-base-300 pt-4 sm:max-w-sm">
+            <Segmented<Transmission> label={form.cls === "A" ? "Gearbox" : "Gearbox (main vehicle)"} value={form.transmission} options={[["manual", "Manual"], ["auto", "Automatic"]]} onChange={(v) => set("transmission", v)} />
           </div>
-          <div className="grid grid-cols-3 gap-3">
+          {/* Subgrid: the three fields share label / input / hint rows, so the inputs line up even when a label wraps */}
+          <div className="grid grid-cols-3 gap-x-3">
             {NUMBERS.map(([k, label, hint]) => (
-              <Field key={k} label={label} id={`pkg-${k}`} error={errors[k]} hint={hint}>
+              <Field key={k} label={label} id={`pkg-${k}`} error={errors[k]} hint={hint} className="row-span-3 grid grid-rows-subgrid [&>label]:self-end">
                 <input {...input(k, errors[k])} type="number" inputMode="numeric" min={k === "theoryHours" ? 0 : 1} className="input field-border h-12 tnum" value={Number.isNaN(form[k]) ? "" : form[k]} onChange={(e) => set(k, e.target.valueAsNumber)} />
               </Field>
             ))}

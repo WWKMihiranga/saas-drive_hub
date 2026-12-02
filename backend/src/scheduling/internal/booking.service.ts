@@ -10,6 +10,7 @@ import { AppClock, BusinessZone } from '../../shared/time/time.js';
 import { Events } from '../../shared/events.js';
 import { BusinessRuleException, ForbiddenException, InvalidParameterException, NotFoundException } from '../../shared/error/errors.js';
 import { dayLabel, isBlank, PhoneNumbers, strip, type VehicleClass } from '../../shared/domain/domain.js';
+import { vehicleTypes } from '../../shared/domain/licence.js';
 import { Roles, type CurrentUser } from '../../shared/security/current-user.js';
 import { SchoolDirectory } from '../../tenancy/api.js';
 import { PackageDirectory, type PackageView } from '../../catalogue/api.js';
@@ -167,7 +168,7 @@ export class BookingService implements OnModuleInit {
     const end = start.plus(Duration.ofMinutes(minutes));
     const problems = await this.problems(e, pkg, teacher, car, start, end, null);
     if (problems.length) throw new BusinessRuleException('slot-unavailable', "That lesson can't be booked.", { problems });
-    const ev = this.events.persist(CalendarEvent.lesson(e.schoolId, title(pkg.cls), start, end, e.studentId, e.id, teacher.id, car.id, e.branchId, pickup, bookedBy));
+    const ev = this.events.persist(CalendarEvent.lesson(e.schoolId, title(car.cls), start, end, e.studentId, e.id, teacher.id, car.id, e.branchId, pickup, bookedBy));
     await this.notifyStudent(e.studentId, e.schoolId, 'lesson.booked', [
       ['when', start],
       ['instructor', teacher.name],
@@ -190,7 +191,7 @@ export class BookingService implements OnModuleInit {
     return check(
       { start, end, day: startZ.toLocalDate() },
       { studentId: e.studentId, permitDate: e.permitDate, balance: balance(e) },
-      { cls: pkg.cls, transmission: pkg.transmission },
+      { cls: pkg.cls, transmission: pkg.transmission, types: vehicleTypes(pkg) },
       { id: teacher.id, licenceExpiry: teacher.licenceExpiry },
       { id: car.id, cls: car.cls, transmission: car.transmission, status: car.status, revenueExpiry: car.revenueExpiry, insuranceExpiry: car.insuranceExpiry },
       busy,

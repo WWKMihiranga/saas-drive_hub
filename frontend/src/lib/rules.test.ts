@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildSeed } from "./seed";
-import { FRESH_START, checkPackage, checkSlot, checkStartPoint, checkVehicle, computeLicenceDates, deadlinesFor, isTrialReady, medicalDateKnown, nextStep, normalizeReg, skillScore, startFields, startOutlook } from "./rules";
+import { FRESH_START, checkPackage, checkPriorLicence, checkSlot, checkStartPoint, checkVehicle, computeLicenceDates, deadlinesFor, isTrialReady, medicalDateKnown, nextStep, normalizeReg, skillScore, startFields, startOutlook } from "./rules";
 import { addDays, atTime, overlaps } from "./dates";
 import type { CalEvent, Enrolment, Student } from "./types";
 
@@ -82,7 +82,7 @@ describe("vehicle and package forms", () => {
     branchId: "br-01", reg: "  wp   cad-9001 ", model: "Toyota Vitz", cls: "B" as const, transmission: "auto" as const,
     revenueExpiry: "2027-06-30", insuranceExpiry: "2027-05-31", emissionExpiry: "2027-06-15",
   };
-  const pkg = { cls: "B" as const, name: "Car — automatic", transmission: "auto" as const, lessons: 12, theoryHours: 8, durationWeeks: 10, price: 42000, instalments: true, trialVehicle: true, popular: false };
+  const pkg = { cls: "B" as const, categories: ["B" as const], name: "Car — automatic", transmission: "auto" as const, lessons: 12, theoryHours: 8, durationWeeks: 10, price: 42000, instalments: true, trialVehicle: true, popular: false };
 
   it("normalises plates the way the API stores them", () => {
     expect(normalizeReg(vehicle.reg)).toBe("WP CAD-9001");
@@ -102,6 +102,12 @@ describe("vehicle and package forms", () => {
   it("checks package ranges like the API", () => {
     expect(checkPackage(pkg)).toEqual({});
     expect(Object.keys(checkPackage({ ...pkg, name: " ", lessons: 0, durationWeeks: 0, price: 41000.5 })).sort()).toEqual(["durationWeeks", "lessons", "name", "price"]);
+  });
+
+  it("needs licence categories with something taught on the road", () => {
+    expect(checkPackage({ ...pkg, categories: [] }).categories).toMatch(/Choose the licence categories/);
+    expect(checkPackage({ ...pkg, categories: ["G1", "J"] }).categories).toMatch(/taught on the road/);
+    expect(checkPackage({ ...pkg, categories: ["A1", "A", "B"] })).toEqual({});
   });
 });
 
@@ -187,5 +193,24 @@ describe("licence journey: next step", () => {
   it("nothing to do once licensed or cancelled", () => {
     expect(nextStep(enr({ stage: "licensed", status: "completed" }), student, [], now)).toBeNull();
     expect(nextStep(enr({ status: "cancelled" }), student, [], now)).toBeNull();
+  });
+});
+
+describe("heavy vehicle courses", () => {
+  const now = new Date("2026-11-16T09:00:00");
+  it("need a car or three-wheeler licence held for 2 years, from age 20", () => {
+    expect(checkPriorLicence({ category: "", date: "" }, undefined, now)).toMatchObject({ category: expect.any(String), date: expect.any(String) });
+    expect(checkPriorLicence({ category: "B", date: "2025-06-01" }, undefined, now).date).toMatch(/You can join from 1 Jun 2027/);
+    expect(checkPriorLicence({ category: "B1", date: "2024-11-16" }, undefined, now)).toEqual({});
+    expect(checkPriorLicence({ category: "B", date: "2020-01-01" }, "2007-06-01", now).dob).toMatch(/from age 20/);
+  });
+
+  it("wait for age 21 for the trial", () => {
+    const e = { medicalDate: "2026-01-01", permitDate: "2026-06-01" } as Enrolment;
+    const s = { dob: "2006-03-01" } as Student;
+    expect(computeLicenceDates(e, s).trialEligibleReason).toBe("wait");
+    const heavy = computeLicenceDates(e, s, true);
+    expect(heavy.trialEligibleReason).toBe("age");
+    expect(heavy.earliestTrial!.getFullYear()).toBe(2027);
   });
 });

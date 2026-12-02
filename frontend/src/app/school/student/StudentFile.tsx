@@ -1,4 +1,5 @@
 "use client";
+import { isHeavy, packageTitle } from "@/lib/licence";
 import { sendReminder } from "@/lib/data/owner";
 import { USE_API } from "@/lib/data/config";
 import { attempt } from "@/lib/data/attempt";
@@ -18,7 +19,7 @@ import { PersonAvatar } from "@/components/ui/Brand";
 import { Dialog } from "@/components/ui/Dialog";
 import { toast } from "@/components/ui/Toast";
 import { balance, computeLicenceDates, medicalDateKnown, nextStep } from "@/lib/rules";
-import { CLASS_LABEL, METHOD_LABEL, fmtDate, rs } from "@/lib/format";
+import { METHOD_LABEL, fmtDate, rs } from "@/lib/format";
 import type { Payment, PaymentMethod, StartStage } from "@/lib/types";
 
 /** Header note for students who registered at a later stage ("joined at practical lessons"). */
@@ -51,11 +52,12 @@ export function StudentFile() {
     );
   const s = data.students.find((x) => x.id === e.studentId)!;
   const p = data.packages.find((x) => x.id === e.packageId)!;
-  const d = computeLicenceDates(e, s);
+  const heavy = isHeavy(p);
+  const d = computeLicenceDates(e, s, heavy);
   const evs = events.filter((x) => x.enrolmentId === e.id || x.studentId === e.studentId).filter((x) => x.status !== "cancelled");
   const pays = payments.filter((x) => x.enrolmentId === e.id);
   // What the office records next, and from when (each step is dated the day it really happened).
-  const next = nextStep(e, s, events);
+  const next = nextStep(e, s, events, new Date(), heavy);
   const closed = e.status === "cancelled" || e.status === "completed";
   const takeStep = async () => {
     if (!next?.ready) return;
@@ -72,7 +74,7 @@ export function StudentFile() {
       </Link>
       <PageHeader
         title={s.name}
-        sub={`${CLASS_LABEL[p.cls]} · ${p.transmission} · enrolled ${fmtDate(e.createdAt)}${e.startStage && e.startStage !== "medical" ? ` · joined at ${STAGE_NAME[e.startStage]}` : ""}${e.status === "cancelled" ? " · enrolment cancelled" : ""}`}
+        sub={`${packageTitle(p)} · ${p.transmission} · enrolled ${fmtDate(e.createdAt)}${e.startStage && e.startStage !== "medical" ? ` · joined at ${STAGE_NAME[e.startStage]}` : ""}${e.status === "cancelled" ? " · enrolment cancelled" : ""}`}
         actions={
           <>
             <button className="btn h-11 rounded-xl border-base-300 bg-base-100" onClick={async () => {

@@ -1,4 +1,5 @@
 "use client";
+import { packageTitle, vehicleTypes } from "@/lib/licence";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
@@ -19,7 +20,7 @@ import { toast } from "@/components/ui/Toast";
 import { ApiError } from "@/lib/data/api";
 import { checkSlot, type SlotProblem } from "@/lib/rules";
 import { addDays, isoDay } from "@/lib/dates";
-import { CLASS_LABEL, EVENT_LABEL, fmtDay, fmtTime } from "@/lib/format";
+import { EVENT_LABEL, fmtDay, fmtTime } from "@/lib/format";
 import type { CalEvent, EventType } from "@/lib/types";
 
 const PROBLEM: Record<SlotProblem, string> = {
@@ -92,7 +93,8 @@ function SchoolCalendar() {
   const enr = training.find((e) => e.id === form.enrolmentId);
   const pkg = data.packages.find((p) => p.id === enr?.packageId);
   const insId = form.instructorId || enr?.instructorId || "";
-  const vehOptions = vehicles.filter((x) => x.status !== "retired" && (!pkg || x.cls === pkg.cls));
+  // Every vehicle type the package covers (car + motorcycle), its main vehicle first.
+  const vehOptions = vehicles.filter((x) => x.status !== "retired" && (!pkg || vehicleTypes(pkg).includes(x.cls))).sort((a, b) => Number(b.cls === pkg?.cls) - Number(a.cls === pkg?.cls));
   const vehId = form.vehicleId || vehOptions.find((x) => x.transmission === pkg?.transmission && x.status === "active")?.id || vehOptions[0]?.id || "";
 
   const submit = async () => {
@@ -253,7 +255,7 @@ function SchoolCalendar() {
               options={training.map((e) => {
                 const p = data.packages.find((x) => x.id === e.packageId)!;
                 const n = name(e.studentId) ?? "Student";
-                return { value: e.id, label: n, hint: `${CLASS_LABEL[p.cls]} · ${p.transmission}`, icon: <PersonAvatar name={n} size="xs" /> };
+                return { value: e.id, label: n, hint: `${packageTitle(p)} · ${p.transmission}`, icon: <PersonAvatar name={n} size="xs" /> };
               })}
             />
           </Field>

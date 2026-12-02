@@ -1,4 +1,5 @@
 "use client";
+import { packageTitle } from "@/lib/licence";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ChevronRight, Search, UserPlus } from "lucide-react";
@@ -7,7 +8,7 @@ import { PageHeader, ReadinessBadge } from "@/components/domain/portal";
 import { PersonAvatar } from "@/components/ui/Brand";
 import { STAGES, balance } from "@/lib/rules";
 import { useT, type I18nKey } from "@/lib/i18n";
-import { CLASS_LABEL, cn, rs } from "@/lib/format";
+import { cn, rs } from "@/lib/format";
 import type { Stage } from "@/lib/types";
 
 export default function StudentsPage() {
@@ -76,7 +77,7 @@ export default function StudentsPage() {
                   </Link>
                 </td>
                 <td className="px-4 py-3">
-                  {CLASS_LABEL[p.cls]} · {p.transmission}
+                  {packageTitle(p)} · {p.transmission}
                 </td>
                 <td className="px-4 py-3">
                   <span className="whitespace-nowrap rounded-full bg-base-200 px-2.5 py-1 text-xs font-medium">{t(`stage.${e.stage}` as I18nKey)}</span>
@@ -103,7 +104,7 @@ export default function StudentsPage() {
               <div className="min-w-0 flex-1">
                 <p className="truncate font-semibold">{s.name}</p>
                 <p className="text-xs text-muted">
-                  {CLASS_LABEL[p.cls]} · {t(`stage.${e.stage}` as I18nKey)}
+                  {packageTitle(p)} · {t(`stage.${e.stage}` as I18nKey)}
                 </p>
               </div>
               <div className="text-right">

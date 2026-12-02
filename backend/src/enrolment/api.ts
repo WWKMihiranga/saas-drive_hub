@@ -25,6 +25,9 @@ export interface EnrolmentView {
   trialDate: LocalDate | null;
   trialAttempts: number;
   licensedDate: LocalDate | null;
+  /** Heavy vehicle courses: the light licence the student held when enrolling. */
+  priorCategory: string | null;
+  priorLicenceDate: LocalDate | null;
   total: number;
   paid: number;
   lessonsTotal: number;

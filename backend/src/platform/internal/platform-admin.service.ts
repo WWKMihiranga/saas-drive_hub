@@ -48,6 +48,8 @@ export const RULE_RANGES = new Map<string, [number, number]>([
   [LicenceRules.WRITTEN_RETAKE_FEE, [0, 100_000]],
   [LicenceRules.MAX_WRITTEN_ATTEMPTS, [1, 10]],
   [LicenceRules.NOVICE_MONTHLY_CAP, [1, 1_000]],
+  [LicenceRules.MIN_AGE_HEAVY, [18, 30]],
+  [LicenceRules.HEAVY_PRIOR_LICENCE_YEARS, [0, 10]],
 ]);
 
 export const LEAD_STATUSES = new Set(['new', 'contacted', 'converted', 'closed']);

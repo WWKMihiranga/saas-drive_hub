@@ -1,6 +1,8 @@
 /** Domain types — mirror SRS section 6.1 so the mock adapter can be swapped for a real API later. */
 
 export type VehicleClass = "B" | "A" | "B1" | "C";
+/** DMT licence categories, as on the back of the licence card (see lib/licence.ts). */
+export type LicenceCategory = "A1" | "A" | "B1" | "B" | "C1" | "C" | "CE" | "D1" | "D" | "DE" | "G1" | "G" | "J";
 export type Transmission = "manual" | "auto";
 export type Stage = "medical" | "written" | "permit" | "training" | "trial" | "licensed";
 export type Role = "visitor" | "student" | "owner" | "instructor" | "admin";
@@ -90,7 +92,10 @@ export interface Vehicle {
 export interface Package {
   id: string;
   schoolId: string;
+  /** Main vehicle lessons are booked in (worked out from `categories`). */
   cls: VehicleClass;
+  /** DMT categories the course prepares for; absent on packages from before categories (see categoriesOf). */
+  categories?: LicenceCategory[];
   name: string;
   transmission: Transmission;
   lessons: number;
@@ -154,6 +159,12 @@ export type Skills = Record<SkillKey, number>;
 /** Stages a learner can register at (stage-wise registration). */
 export type StartStage = Extract<Stage, "medical" | "written" | "training" | "trial">;
 
+/** Heavy vehicle enrolment: the applicant's light licence, from the back of their card (yyyy-mm-dd). */
+export interface PriorLicence {
+  category: "B" | "B1" | "";
+  date: string;
+}
+
 /** Enrolment forms "Where are you in the licence process?". Dates are yyyy-mm-dd ("" when not asked). */
 export interface StartPoint {
   startStage: StartStage;
@@ -181,6 +192,9 @@ export interface Enrolment {
   trialDate?: string;
   trialAttempts: number;
   licensedDate?: string;
+  /** Heavy vehicle courses: the light licence the student held when enrolling. */
+  priorCategory?: "B" | "B1";
+  priorLicenceDate?: string;
   total: number;
   paid: number;
   lessonsTotal: number;
@@ -298,7 +312,9 @@ export type LicenceRuleKey =
   | "minAgeWritten"
   | "writtenRetakeFee"
   | "maxWrittenAttempts"
-  | "noviceMonthlyCap";
+  | "noviceMonthlyCap"
+  | "minAgeHeavy"
+  | "heavyPriorLicenceYears";
 
 /** As on the admin Plans page: 0 = unlimited. */
 export interface PlanRow {

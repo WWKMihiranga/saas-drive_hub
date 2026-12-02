@@ -7,6 +7,7 @@ import { Roles } from '../../shared/security/current-user.js';
 import { currentUser } from '../../shared/web/http.js';
 import { F, pathUuid, readBody, V, validate } from '../../shared/web/input.js';
 import { PhoneNumbers } from '../../shared/domain/domain.js';
+import { isHeavy } from '../../shared/domain/licence.js';
 import { Thresholds, type ScheduledJob } from '../../shared/jobs/jobs.js';
 import { JobScheduler } from '../../shared/jobs/scheduler.js';
 import { BusinessZone } from '../../shared/time/time.js';
@@ -42,6 +43,8 @@ export class EnrolmentController {
       startStage: F.string(),
       medicalDate: F.localDate(),
       permitDate: F.localDate(),
+      priorCategory: F.string(),
+      priorLicenceDate: F.localDate(),
     });
     validate(b, { schoolSlug: [V.notBlank()], packageId: [V.notNull()] });
     return this.service.enrolOnline(currentUser(), { ...b, schoolSlug: b.schoolSlug!, packageId: b.packageId! });
@@ -63,6 +66,8 @@ export class EnrolmentController {
       startStage: F.string(),
       medicalDate: F.localDate(),
       permitDate: F.localDate(),
+      priorCategory: F.string(),
+      priorLicenceDate: F.localDate(),
     });
     validate(b, { name: [V.notBlank()], phone: [V.notBlank()], packageId: [V.notNull()] });
     return this.service.enrolWalkIn(currentUser(), schoolId, { ...b, name: b.name!, phone: b.phone!, packageId: b.packageId! });
@@ -188,14 +193,15 @@ export class DeadlineReminderJob implements ScheduledJob, OnModuleInit {
       if (!schoolCache.has(e.schoolId)) schoolCache.set(e.schoolId, await this.schools.byId(e.schoolId));
       const school = schoolCache.get(e.schoolId);
       if (!school || school.status !== 'active') continue;
-      const cls = (await this.packages.byId(e.packageId))?.cls ?? null;
+      const pkg = await this.packages.byId(e.packageId);
+      const cls = pkg?.cls ?? null;
       const student = await this.learners.byId(e.studentId);
       if (student == null) continue;
       // In-app (no SMS): the trial is near, 7 days before the earliest trial date and on the day.
       if (e.stage === 'training' && e.permitDate != null) {
         let from = e.permitDate.plusMonths(await this.rules.intValue(LicenceRules.MIN_WAIT_AFTER_PERMIT_MONTHS, e.schoolId, cls, today));
         if (student.dob != null) {
-          const ofAge = student.dob.plusYears(await this.rules.intValue(LicenceRules.MIN_AGE_TRIAL, e.schoolId, cls, today));
+          const ofAge = student.dob.plusYears(await this.rules.intValue(pkg && isHeavy(pkg) ? LicenceRules.MIN_AGE_HEAVY : LicenceRules.MIN_AGE_TRIAL, e.schoolId, cls, today));
           if (ofAge.isAfter(from)) from = ofAge;
         }
         const near = Thresholds.step(today.until(from, ChronoUnit.DAYS), ...DeadlineReminderJob.TRIAL_STEPS);

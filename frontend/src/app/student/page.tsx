@@ -1,4 +1,5 @@
 "use client";
+import { packageTitle } from "@/lib/licence";
 import Link from "next/link";
 import { useMemo } from "react";
 import { AlarmClock, ArrowRight, CalendarPlus, MapPin, Wallet } from "lucide-react";
@@ -10,7 +11,7 @@ import { Card, EventRow, PageHeader, ProgressRing, ReadinessBadge } from "@/comp
 import { SchoolMark } from "@/components/ui/Brand";
 import { Reveal } from "@/components/motion/Reveal";
 import { skillScore, balance } from "@/lib/rules";
-import { CLASS_LABEL, cn, fmtDate, fmtDay, fmtRange, rs } from "@/lib/format";
+import { cn, fmtDate, fmtDay, fmtRange, rs } from "@/lib/format";
 
 export default function StudentHome() {
   const t = useT();
@@ -30,7 +31,7 @@ export default function StudentHome() {
 
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow={`${t("student.hello")}, ${first}`} title="Your licence journey" sub={`${CLASS_LABEL[pkg.cls]} (${pkg.transmission}) at ${data.schools.find((s) => s.id === primary.schoolId)?.name}`} />
+      <PageHeader eyebrow={`${t("student.hello")}, ${first}`} title="Your licence journey" sub={`${packageTitle(pkg)} (${pkg.transmission}) at ${data.schools.find((s) => s.id === primary.schoolId)?.name}`} />
 
       <ReviewPrompt enrolments={enrolments} events={data.events} reviews={data.reviews} schools={data.schools} />
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
@@ -167,7 +168,7 @@ export default function StudentHome() {
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold">{s.name}</p>
                       <p className="text-xs text-muted">
-                        {CLASS_LABEL[p.cls]} · {t(`stage.${e.stage}` as never)}
+                        {packageTitle(p)} · {t(`stage.${e.stage}` as never)}
                       </p>
                     </div>
                     <ArrowRight className="size-4 text-accent" aria-hidden />

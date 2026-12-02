@@ -7,6 +7,7 @@ export function packageJson(p: PackageView) {
     id: p.id,
     schoolId: p.schoolId,
     cls: p.cls,
+    categories: p.categories,
     name: p.name,
     transmission: p.transmission,
     lessons: p.lessons,

@@ -21,6 +21,8 @@ export interface LearnerFacts {
 export interface Course {
   cls: VehicleClass;
   transmission: string;
+  /** Every vehicle type the package's categories cover (e.g. car and motorcycle); default: just `cls`. */
+  types?: VehicleClass[];
 }
 export interface Teacher {
   id: string;
@@ -49,7 +51,8 @@ export function check(lesson: Lesson, learner: LearnerFacts, course: Course, tea
   if (lesson.start.isBefore(now)) p.push('past');
   if (learner.permitDate == null) p.push('no_permit');
   if (car.status !== 'active') p.push('maintenance'); // maintenance, or retired from the fleet
-  if (car.cls !== course.cls || car.transmission !== course.transmission) p.push('vehicle_class');
+  // Any vehicle type the package covers; the gearbox must match for its main vehicle.
+  if (!(course.types ?? [course.cls]).includes(car.cls) || (car.cls === course.cls && car.transmission !== course.transmission)) p.push('vehicle_class');
   // A document is valid through its expiry date.
   if (expired(car.revenueExpiry, lesson.day) || expired(car.insuranceExpiry, lesson.day)) p.push('vehicle_docs');
   if (expired(teacher.licenceExpiry, lesson.day)) p.push('instructor_docs');

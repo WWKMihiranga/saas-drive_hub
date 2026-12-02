@@ -11,9 +11,12 @@ import { Select } from "@/components/ui/Select";
 import { START_LABEL, StartingPoint } from "@/components/domain/StartingPoint";
 import { Lottie } from "@/components/lottie/Lottie";
 import { successAnimation } from "@/components/lottie/animations";
-import { FRESH_START, LICENCE_RULES, checkStartPoint, monthlyIntake, type FieldErrors } from "@/lib/rules";
-import { CLASS_LABEL, METHOD_LABEL, rs } from "@/lib/format";
-import type { PaymentMethod, StartPoint } from "@/lib/types";
+import { FRESH_START, LICENCE_RULES, checkPriorLicence, checkStartPoint, monthlyIntake, type FieldErrors } from "@/lib/rules";
+import { categoriesOf, isHeavy, packageTitle } from "@/lib/licence";
+import { PriorLicenceFields } from "@/components/domain/PriorLicenceFields";
+import { toast } from "@/components/ui/Toast";
+import { METHOD_LABEL, rs } from "@/lib/format";
+import type { PaymentMethod, PriorLicence, StartPoint } from "@/lib/types";
 
 export default function WalkInEnrol() {
   const { data, school, packages } = useSchoolView();
@@ -22,6 +25,12 @@ export default function WalkInEnrol() {
   const [done, setDone] = useState<string | null>(null);
   const [start, setStart] = useState<StartPoint>(FRESH_START);
   const [startErr, setStartErr] = useState<FieldErrors<StartPoint>>({});
+  const [prior, setPrior] = useState<PriorLicence>({ category: "", date: "" });
+  const [priorErr, setPriorErr] = useState<FieldErrors<PriorLicence>>({});
+  const changePrior = (patch: Partial<PriorLicence>) => {
+    setPrior((x) => ({ ...x, ...patch }));
+    setPriorErr((e) => ({ ...e, ...Object.fromEntries(Object.keys(patch).map((k) => [k, undefined])) }));
+  };
   const changeStart = (patch: Partial<StartPoint>) => {
     setStart((x) => ({ ...x, ...patch }));
     setStartErr((e) => ({ ...e, ...Object.fromEntries(Object.keys(patch).map((k) => [k, undefined])), ...(patch.startStage ? { startStage: undefined } : {}) }));
@@ -29,6 +38,7 @@ export default function WalkInEnrol() {
   const success = useMemo(() => successAnimation(), []);
   const intake = monthlyIntake(data, school.id);
   const pkg = packages.find((p) => p.id === f.pkg)!;
+  const heavy = isHeavy(pkg);
   const valid = f.name.trim().length > 3 && /^0?7\d{8}$/.test(f.phone.replace(/\s/g, ""));
 
   if (done)
@@ -40,7 +50,7 @@ export default function WalkInEnrol() {
           {done} can now claim their account. We've sent an SMS invite to {f.phone}.
         </p>
         <div className="mt-6 flex justify-center gap-2">
-          <button className="btn btn-text rounded-xl" onClick={() => (setDone(null), setF((x) => ({ ...x, name: "", phone: "", nic: "", dob: "" })), setStart(FRESH_START), setStartErr({}))}>
+          <button className="btn btn-text rounded-xl" onClick={() => (setDone(null), setF((x) => ({ ...x, name: "", phone: "", nic: "", dob: "" })), setStart(FRESH_START), setStartErr({}), setPrior({ category: "", date: "" }), setPriorErr({}))}>
             Enrol another
           </button>
           <Link href="/school/students/" className="btn btn-primary rounded-xl">
@@ -60,14 +70,23 @@ export default function WalkInEnrol() {
             onSubmit={async (e) => {
               e.preventDefault();
               if (!valid) return;
-              const found = checkStartPoint(start, f.dob || undefined);
+              const found = checkStartPoint(start, f.dob || undefined, new Date(), heavy);
               setStartErr(found);
-              if (Object.keys(found).length) return;
+              // Heavy vehicle course: their light licence, held long enough (and age, when the date of birth is given).
+              const { dob: tooYoung, ...priorFound } = heavy ? checkPriorLicence(prior, f.dob || undefined) : {};
+              setPriorErr(priorFound);
+              if (tooYoung) toast("Too young for this course", tooYoung, "warning");
+              if (Object.keys(found).length || Object.keys(priorFound).length || tooYoung) return;
               // api mode stores a missing date of birth as unknown instead of the demo's placeholder.
               const dob = f.dob || (USE_API ? "" : "2004-01-01");
               const ok = await attemptForm(
-                () => enrol({ student: { name: f.name, phone: f.phone, nic: f.nic, dob, language: "si", gender: "female", town: school.town }, schoolId: school.id, packageId: f.pkg, deposit: f.deposit, method: f.method, start }),
-                (field, message) => setStartErr((e) => ({ ...e, [field]: message })),
+                () => enrol({ student: { name: f.name, phone: f.phone, nic: f.nic, dob, language: "si", gender: "female", town: school.town }, schoolId: school.id, packageId: f.pkg, deposit: f.deposit, method: f.method, start, prior: heavy ? prior : undefined }),
+                (field, message) => {
+                  if (field === "priorCategory") setPriorErr((e) => ({ ...e, category: message }));
+                  else if (field === "priorLicenceDate") setPriorErr((e) => ({ ...e, date: message }));
+                  else if (field === "startStage" || field === "medicalDate" || field === "permitDate") setStartErr((e) => ({ ...e, [field]: message }));
+                  else toast("Couldn't enrol the student", message, "warning");
+                },
                 "Couldn't enrol the student",
               );
               if (ok) setDone(f.name);
@@ -87,7 +106,7 @@ export default function WalkInEnrol() {
               ))}
             </div>
             <div className="border-t border-base-300 pt-6">
-              <StartingPoint legend="Where are they in the licence process?" audience="desk" value={start} onChange={changeStart} errors={startErr} dob={f.dob || undefined} idPrefix="walkin-start" />
+              <StartingPoint legend="Where are they in the licence process?" audience="desk" value={start} onChange={changeStart} errors={startErr} dob={f.dob || undefined} idPrefix="walkin-start" heavy={heavy} />
             </div>
             <div className="border-t border-base-300 pt-6">
               <fieldset>
@@ -98,9 +117,11 @@ export default function WalkInEnrol() {
                       <input type="radio" name="pkg" className="radio radio-sm" checked={f.pkg === p.id} onChange={() => setF((x) => ({ ...x, pkg: p.id }))} />
                       <span className="flex-1 text-sm">
                         <span className="block font-semibold">
-                          {CLASS_LABEL[p.cls]} — {p.transmission}
+                          {packageTitle(p)} — {p.transmission}
                         </span>
-                        <span className="text-muted">{p.lessons} lessons</span>
+                        <span className="text-muted">
+                          {categoriesOf(p).join(" · ")} · {p.lessons} lessons
+                        </span>
                       </span>
                       <span className="text-sm font-semibold tnum">{rs(p.price)}</span>
                     </label>
@@ -108,6 +129,11 @@ export default function WalkInEnrol() {
                 </div>
               </fieldset>
             </div>
+            {heavy && (
+              <div className="border-t border-base-300 pt-6">
+                <PriorLicenceFields value={prior} onChange={changePrior} errors={priorErr} audience="desk" idPrefix="walkin-prior" />
+              </div>
+            )}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <label className="block">
                 <span className="mb-1.5 block text-sm font-medium">Deposit today (LKR)</span>

@@ -281,6 +281,16 @@ body {
 .field-border {
   border-color: var(--input-border);
 }
+/* Number fields look like the other fields: no browser spin arrows (arrow keys still step the value). */
+input.input[type="number"] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+input.input[type="number"]::-webkit-inner-spin-button,
+input.input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
 /* Date and time fields: Safari (macOS and iOS) puts the value at the top of a tall .input and centres
    or right-aligns it on iOS. Centre it vertically and keep it at the start, as Chrome already does.
    Plain selector lists: the CSS compiler drops :is() combined with these pseudo-elements. */

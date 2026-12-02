@@ -15,6 +15,8 @@ export const RULE_LABELS: Record<LicenceRuleKey, [string, string]> = {
   writtenRetakeFee: ["Written test retake fee", "LKR"],
   maxWrittenAttempts: ["Written test attempts allowed", "attempts"],
   noviceMonthlyCap: ["New learners per school per month", "learners"],
+  minAgeHeavy: ["Minimum age for a heavy vehicle licence", "years"],
+  heavyPriorLicenceYears: ["Light licence held before a heavy vehicle course", "years"],
 };
 
 const reload = () => useDemo.getState().refreshPortal();

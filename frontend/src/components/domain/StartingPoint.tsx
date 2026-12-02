@@ -55,6 +55,7 @@ export function StartingPoint({
   audience = "learner",
   idPrefix = "start",
   legend,
+  heavy,
 }: {
   value: StartPoint;
   onChange: (patch: Partial<StartPoint>) => void;
@@ -64,9 +65,11 @@ export function StartingPoint({
   audience?: Audience;
   idPrefix?: string;
   legend: string;
+  /** A lorry or bus course: the trial waits for the heavy licence age. */
+  heavy?: boolean;
 }) {
   const needs = startNeeds(value.startStage);
-  const outlook = startOutlook(value, dob);
+  const outlook = startOutlook(value, dob, heavy);
   const today = isoDay(new Date());
   const you = audience === "learner";
   const dateInput = (key: "medicalDate" | "permitDate") => {

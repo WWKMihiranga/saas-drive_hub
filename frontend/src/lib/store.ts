@@ -7,7 +7,7 @@
  */
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
-import type { CalEvent, DemoData, Enrolment, EventStatus, Locale, Package, PackageInput, PaymentMethod, Role, Session, Skills, Stage, StartPoint, Student, Vehicle, VehicleInput } from "./types";
+import type { CalEvent, DemoData, Enrolment, EventStatus, Locale, Package, PackageInput, PaymentMethod, PriorLicence, Role, Session, Skills, Stage, StartPoint, Student, Vehicle, VehicleInput } from "./types";
 import { buildSeed } from "./seed";
 import { isoDay } from "./dates";
 import { normalizeReg, startFields } from "./rules";
@@ -53,6 +53,8 @@ interface Actions {
     consent?: boolean;
     /** Stage-wise registration: where the learner is in the licence process (default: from the medical). */
     start?: StartPoint;
+    /** Heavy vehicle courses: the applicant's light licence. */
+    prior?: PriorLicence;
   }) => MaybePromise<{ enrolmentId: string; studentId: string; ref?: string }>;
   setStage: (enrolmentId: string, stage: Stage, patch?: Partial<Enrolment>) => void;
   /** NTMI medical done on `on` (yyyy-mm-dd); with `eventId`, on its calendar entry. Moves to the written test. */
@@ -102,7 +104,9 @@ export const useDemo = create<State & Actions>()(
         const { data } = get();
         const e = data.enrolments.find((x) => x.id === enrolmentId)!;
         const pkg = data.packages.find((p) => p.id === e.packageId)!;
-        const kind = pkg.cls === "A" ? "Motorcycle" : pkg.cls === "B1" ? "Three-wheeler" : pkg.cls === "C" ? "Heavy vehicle" : "Car";
+        // Named after the vehicle used: a car + motorcycle course has motorcycle lessons too.
+        const cls = data.vehicles.find((v) => v.id === vehicleId)?.cls ?? pkg.cls;
+        const kind = cls === "A" ? "Motorcycle" : cls === "B1" ? "Three-wheeler" : cls === "C" ? "Heavy vehicle" : "Car";
         const ev: CalEvent = {
           id: uid("evt"), schoolId: e.schoolId, type: "lesson", title: `${kind} lesson`, start,
           end: new Date(new Date(start).getTime() + minutes * 60_000).toISOString(), status: "scheduled",
@@ -161,7 +165,7 @@ export const useDemo = create<State & Actions>()(
         });
         return ref;
       },
-      enrol: ({ student, schoolId, packageId, deposit, method, start }) => {
+      enrol: ({ student, schoolId, packageId, deposit, method, start, prior }) => {
         const { data } = get();
         const pkg = data.packages.find((p) => p.id === packageId)!;
         const studentId = student.id ?? uid("stu");
@@ -173,6 +177,7 @@ export const useDemo = create<State & Actions>()(
           createdAt: now.toISOString(), medicalDate: isoDay(now), writtenAttempts: 0, trialAttempts: 0, total: pkg.price, paid: deposit, lessonsTotal: pkg.lessons,
           skills: { mirrors: 0, movingOff: 0, steering: 0, reverseParking: 0, lManoeuvre: 0, roadRules: 0, speed: 0, junctions: 0 },
           ...(start ? startFields(start) : {}),
+          ...(prior?.category ? { priorCategory: prior.category, priorLicenceDate: prior.date } : {}),
         };
         const students = student.id ? data.students : [...data.students, { ...student, id: studentId } as Student];
         const pays = [

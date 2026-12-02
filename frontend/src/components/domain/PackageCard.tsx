@@ -1,9 +1,12 @@
 "use client";
 import { useState } from "react";
-import { BookOpen, CalendarRange, Car, Check, Wallet } from "lucide-react";
+import { BookOpen, CalendarRange, Car, Check, IdCard, Wallet } from "lucide-react";
 import type { Package } from "@/lib/types";
-import { CLASS_LABEL, cn, rs } from "@/lib/format";
+import { cn, rs } from "@/lib/format";
+import { HEAVY, categoriesOf, isHeavy, packageTitle } from "@/lib/licence";
+import { LICENCE_RULES } from "@/lib/rules";
 import { ClassIcon } from "./bits";
+import { CategoryChips, CategoryIcon } from "./CategoryIcon";
 
 const TABS = [
   { key: "details", icon: Car, label: "Details" },
@@ -18,7 +21,7 @@ export function PackageCard({ pkg, hue, onEnrol, selected, cta = "Enrol" }: { pk
   const rows: [string, string][] =
     tab === "details"
       ? [
-          ["Class", `${CLASS_LABEL[pkg.cls]} (${pkg.cls})`],
+          ["Licence", categoriesOf(pkg).join(", ")],
           ["Gearbox", pkg.transmission === "auto" ? "Automatic" : "Manual"],
           ["Trial vehicle", pkg.trialVehicle ? "Included" : "Not included"],
         ]
@@ -37,23 +40,37 @@ export function PackageCard({ pkg, hue, onEnrol, selected, cta = "Enrol" }: { pk
     <article className={cn("card-surface lift relative flex flex-col overflow-hidden", selected && "shadow-card ring-2 ring-primary")}>
       {/* Flow layout (not absolute corners) so long class names like "Three-wheeler" never run under the icon. */}
       <div className="@container relative flex h-44 flex-col justify-between gap-2 overflow-hidden p-5">
-        <div className="absolute -left-10 -top-24 size-72 rounded-full" style={{ background: `oklch(0.9 0.08 ${hue})` }} aria-hidden />
+        {/* The school's colour: a light tint behind navy text, a deep tint behind light text in dark mode */}
+        <div className="absolute -left-10 -top-24 size-72 rounded-full dark:hidden" style={{ background: `oklch(0.9 0.08 ${hue})` }} aria-hidden />
+        <div className="absolute -left-10 -top-24 hidden size-72 rounded-full dark:block" style={{ background: `oklch(0.36 0.07 ${hue})` }} aria-hidden />
         <div className="relative flex items-start justify-between gap-3">
           {pkg.popular ? (
             <span className="rounded-[4px] bg-[#161a2b] px-2 py-0.5 text-[0.65rem] font-bold uppercase tracking-wider text-primary">Most chosen</span>
           ) : (
             <span aria-hidden />
           )}
-          <ClassIcon cls={pkg.cls} className="size-14 shrink-0 text-[#161a2b]/80 @[17rem]:size-16 dark:text-white/80" />
+          {/* Heavy courses show what they are (lorry, bus) rather than a generic heavy vehicle */}
+          {isHeavy(pkg) ? (
+            <CategoryIcon code={categoriesOf(pkg).find((c) => HEAVY.includes(c)) ?? "C1"} className="size-14 shrink-0 text-[#161a2b]/80 @[17rem]:size-16 dark:text-white/80" />
+          ) : (
+            <ClassIcon cls={pkg.cls} className="size-14 shrink-0 text-[#161a2b]/80 @[17rem]:size-16 dark:text-white/80" />
+          )}
         </div>
         <div className="relative min-w-0">
           <p className="font-heading text-xl font-light uppercase leading-tight break-words @[17rem]:text-2xl">
-            {CLASS_LABEL[pkg.cls]} <span className="font-extrabold">{pkg.transmission === "auto" ? "Auto" : "Manual"}</span>
+            {packageTitle(pkg)} <span className="font-extrabold">{pkg.transmission === "auto" ? "Auto" : "Manual"}</span>
           </p>
           <p className="mt-0.5 truncate text-sm text-[#161a2b]/70 dark:text-white/70">{pkg.name}</p>
         </div>
       </div>
       <div className="flex flex-1 flex-col p-5">
+        <CategoryChips pkg={pkg} className="mb-4" />
+        {isHeavy(pkg) && (
+          <p className="-mt-1 mb-4 flex items-start gap-2 rounded-xl bg-base-200 px-3 py-2.5 text-xs leading-relaxed text-base-content">
+            <IdCard className="mt-px size-3.5 shrink-0 text-muted" aria-hidden />
+            Needs a car or three-wheeler licence held {LICENCE_RULES.heavyPriorLicenceYears}+ years · licence from age {LICENCE_RULES.minAgeHeavy}
+          </p>
+        )}
         <div className="flex gap-2" role="tablist" aria-label="Package information">
           {TABS.map((tb) => (
             <button

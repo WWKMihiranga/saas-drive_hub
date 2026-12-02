@@ -7,6 +7,7 @@ import { AuditTrail } from '../../shared/audit/audit-trail.js';
 import { Events } from '../../shared/events.js';
 import { BusinessRuleException, ConflictException, InvalidParameterException, NotFoundException, UnauthorizedException } from '../../shared/error/errors.js';
 import { dayLabel, isBlank, javaRound, JS, Money, PhoneNumbers, strip, type VehicleClass } from '../../shared/domain/domain.js';
+import { isHeavy, PRIOR_LICENCE_CATEGORIES } from '../../shared/domain/licence.js';
 import { Roles, type CurrentUser } from '../../shared/security/current-user.js';
 import { uuid4 } from '../../shared/persistence/uuid.js';
 import { writeJson } from '../../shared/json.js';
@@ -45,7 +46,13 @@ interface LaterStart {
   permitDate: LocalDate | null;
 }
 
-export interface OnlineEnrolment extends StartPoint {
+/** Heavy vehicle courses: the applicant's light licence (from the back of their licence card). */
+export interface PriorLicence {
+  priorCategory: string | null;
+  priorLicenceDate: LocalDate | null;
+}
+
+export interface OnlineEnrolment extends StartPoint, PriorLicence {
   schoolSlug: string;
   packageId: string;
   name: string | null;
@@ -59,7 +66,7 @@ export interface OnlineEnrolment extends StartPoint {
   consent: boolean;
 }
 
-export interface WalkIn extends StartPoint {
+export interface WalkIn extends StartPoint, PriorLicence {
   name: string;
   phone: string;
   nic: string | null;
@@ -152,7 +159,8 @@ export class EnrolmentService extends Enrolments implements OnModuleInit {
       if (!r.consent) throw new InvalidParameterException('consent', 'Please agree so the school can see your details.');
       const language = r.language != null && ['en', 'si', 'ta'].includes(r.language) ? r.language : 'si';
       const preference = r.instructorPreference === 'female' ? 'female' : 'any';
-      const start = await this.startPoint(r, r.dob, school.id, pkg.cls, today);
+      const start = await this.startPoint(r, r.dob, school.id, pkg, today);
+      const prior = await this.priorLicence(r, r.dob, school.id, pkg, today);
       await this.checkIntake(school.id, pkg);
       const studentId = await this.learners.findOrCreate({
         name: strip(r.name),
@@ -168,6 +176,7 @@ export class EnrolmentService extends Enrolments implements OnModuleInit {
       });
       const e = await this.create(studentId, school, pkg, preference, 'pending', 'online', today);
       if (start) await this.joinAt(e, start, 'online', user.userId);
+      if (prior) e.recordPriorLicence(prior.category, prior.date);
       await this.learners.grantConsent(studentId, school.id);
       const settings = await this.schools.settingsOf(school.id);
       const deposit = depositOf(pkg.price, settings.depositPercent, settings.depositRoundTo);
@@ -197,12 +206,14 @@ export class EnrolmentService extends Enrolments implements OnModuleInit {
       const deposit = r.deposit ?? new Decimal(0);
       if (deposit.lt(0) || deposit.gt(pkg.price)) throw new InvalidParameterException('deposit', 'The deposit must be between 0 and the package price.');
       const today = this.today();
-      const start = await this.startPoint(r, r.dob, schoolId, pkg.cls, today);
+      const start = await this.startPoint(r, r.dob, schoolId, pkg, today);
+      const prior = await this.priorLicence(r, r.dob, schoolId, pkg, today);
       await this.checkIntake(schoolId, pkg);
       const userId = await this.memberships.userIdForPhone(phone);
       const studentId = await this.learners.findOrCreate({ name: strip(r.name), nic: r.nic, dob: r.dob, phone, email: null, language: 'si', gender: null, town: school.town, guardian: null, userId });
       const e = await this.create(studentId, school, pkg, 'any', 'active', 'desk', today);
       if (start) await this.joinAt(e, start, 'desk', user.userId);
+      if (prior) e.recordPriorLicence(prior.category, prior.date);
       await this.learners.grantConsent(studentId, schoolId);
       await this.billing.openAccount(e.id, schoolId, studentId, [
         { label: 'Deposit', amount: deposit, dueDate: today },
@@ -269,11 +280,13 @@ export class EnrolmentService extends Enrolments implements OnModuleInit {
   /** The first day the student may sit the DMT trial: the wait after the permit, and the minimum age. Null before a permit. */
   private async earliestTrial(e: Enrolment, today: LocalDate): Promise<LocalDate | null> {
     if (e.permitDate == null) return null;
-    const cls = await this.classOf(e);
+    const pkg = await this.packages.byId(e.packageId);
+    const cls = pkg?.cls ?? null;
     let from = e.permitDate.plusMonths(await this.rules.intValue(LicenceRules.MIN_WAIT_AFTER_PERMIT_MONTHS, e.schoolId, cls, today));
     const dob = (await this.learners.byId(e.studentId))?.dob ?? null;
     if (dob != null) {
-      const ofAge = dob.plusYears(await this.rules.intValue(LicenceRules.MIN_AGE_TRIAL, e.schoolId, cls, today));
+      // Heavy vehicles: the licence age is higher (21).
+      const ofAge = dob.plusYears(await this.rules.intValue(pkg && isHeavy(pkg) ? LicenceRules.MIN_AGE_HEAVY : LicenceRules.MIN_AGE_TRIAL, e.schoolId, cls, today));
       if (ofAge.isAfter(from)) from = ofAge;
     }
     return from;
@@ -494,7 +507,8 @@ export class EnrolmentService extends Enrolments implements OnModuleInit {
    * Stage-wise registration: checks a later start against the licence rules (same wording as the
    * enrolment forms). Null for a learner starting from the medical.
    */
-  private async startPoint(r: StartPoint, dob: LocalDate | null, schoolId: string, cls: VehicleClass, today: LocalDate): Promise<LaterStart | null> {
+  private async startPoint(r: StartPoint, dob: LocalDate | null, schoolId: string, pkg: PackageView, today: LocalDate): Promise<LaterStart | null> {
+    const cls = pkg.cls;
     const stage = r.startStage == null || isBlank(r.startStage) ? 'medical' : r.startStage;
     if (!START_STAGES.includes(stage)) throw new InvalidParameterException('startStage', 'Choose where the student is in the licence process.');
     if (stage === 'medical') return null;
@@ -514,13 +528,38 @@ export class EnrolmentService extends Enrolments implements OnModuleInit {
     if (r.permitDate.plusMonths(valid).isBefore(today)) throw new InvalidParameterException('permitDate', `A learner's permit is valid for ${valid} months, so this one has expired. Start from the beginning instead.`);
     if (r.medicalDate != null && r.medicalDate.isAfter(r.permitDate)) throw new InvalidParameterException('medicalDate', "The medical comes before the learner's permit. Check the dates.");
     if (stage === 'trial' && dob != null) {
-      const min = await months(LicenceRules.MIN_AGE_TRIAL);
+      const min = await months(isHeavy(pkg) ? LicenceRules.MIN_AGE_HEAVY : LicenceRules.MIN_AGE_TRIAL);
       if (Period.between(dob, today).years() < min) throw new InvalidParameterException('startStage', `The DMT trial is from age ${min}. Choose "I have my learner's permit" instead.`);
     }
     start.permitDate = r.permitDate;
     // Without a medical date the permit date stands in (the medical expiry no longer matters once the permit is issued).
     start.medicalDate = r.medicalDate ?? r.permitDate;
     return start;
+  }
+
+  /**
+   * Heavy vehicle courses (lorries, buses): the applicant must hold a light licence (B or B1) for the
+   * required years, and be old enough for the learner's permit (a year before the licence age).
+   * Null for other courses.
+   */
+  private async priorLicence(r: PriorLicence, dob: LocalDate | null, schoolId: string, pkg: PackageView, today: LocalDate): Promise<{ category: string; date: LocalDate } | null> {
+    if (!isHeavy(pkg)) return null;
+    const rule = (key: string) => this.rules.intValue(key, schoolId, pkg.cls, today);
+    const years = await rule(LicenceRules.HEAVY_PRIOR_LICENCE_YEARS);
+    if (r.priorCategory == null || !(PRIOR_LICENCE_CATEGORIES as readonly string[]).includes(r.priorCategory)) {
+      throw new InvalidParameterException('priorCategory', 'A heavy vehicle course needs a car (B) or three-wheeler (B1) licence. Choose the one held.');
+    }
+    if (r.priorLicenceDate == null) throw new InvalidParameterException('priorLicenceDate', 'Enter the date that licence was issued (column 10 on the back of the card).');
+    if (r.priorLicenceDate.isAfter(today)) throw new InvalidParameterException('priorLicenceDate', "The licence date can't be in the future.");
+    const from = r.priorLicenceDate.plusYears(years);
+    if (from.isAfter(today)) {
+      throw new InvalidParameterException('priorLicenceDate', `Heavy vehicle courses need a light licence held for ${years} years. You can join from ${dayLabel(from)}.`);
+    }
+    if (dob != null) {
+      const age = await rule(LicenceRules.MIN_AGE_HEAVY);
+      if (Period.between(dob, today).years() < age - 1) throw new InvalidParameterException('dob', `Heavy vehicle courses are from age ${age - 1} (the licence itself from ${age}).`);
+    }
+    return { category: r.priorCategory, date: r.priorLicenceDate };
   }
 
   /** Applies a later start to a new enrolment and records it in the stage history. */

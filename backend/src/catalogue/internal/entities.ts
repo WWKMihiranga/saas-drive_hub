@@ -1,12 +1,15 @@
 import type { Decimal } from 'decimal.js';
 import { BaseEntity, baseProperties } from '../../shared/persistence/base-entity.js';
 import type { VehicleClass } from '../../shared/domain/domain.js';
+import { categoriesOf } from '../../shared/domain/licence.js';
 import type { PackageView, ReviewView } from '../api.js';
 import { defineEntity, Col } from '../../shared/persistence/entity.js';
 
 /** Checked and normalised by PackageService before it reaches the entity. */
 export interface PackageDetails {
   cls: VehicleClass | null;
+  /** As sent; checked against the licence card by PackageService. */
+  categories: string[];
   name: string | null;
   transmission: string | null;
   lessons: number;
@@ -22,6 +25,8 @@ export interface PackageDetails {
 export class TrainingPackage extends BaseEntity {
   schoolId!: string;
   cls!: VehicleClass;
+  /** Saved DMT categories (empty for packages from before categories: see categoriesOf). */
+  categories: string[] = [];
   name!: string;
   transmission!: string;
   lessons!: number;
@@ -47,6 +52,7 @@ export class TrainingPackage extends BaseEntity {
   /** Packages page "Add package" / "Edit". Existing enrolments keep the price they signed up for. */
   update(d: PackageDetails) {
     this.cls = d.cls!;
+    this.categories = [...d.categories];
     this.name = d.name!;
     this.transmission = d.transmission!;
     this.lessons = d.lessons;
@@ -63,6 +69,7 @@ export class TrainingPackage extends BaseEntity {
       id: this.id,
       schoolId: this.schoolId,
       cls: this.cls,
+      categories: categoriesOf(this),
       name: this.name,
       transmission: this.transmission,
       lessons: this.lessons,
@@ -81,6 +88,7 @@ export const TrainingPackageSchema = defineEntity(TrainingPackage, 'trainingPack
   ...baseProperties(),
   schoolId: Col.plain,
   cls: Col.plain,
+  categories: Col.plain,
   name: Col.plain,
   transmission: Col.plain,
   lessons: Col.plain,

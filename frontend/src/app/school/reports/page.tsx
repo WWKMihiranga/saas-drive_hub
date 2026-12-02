@@ -1,4 +1,5 @@
 "use client";
+import { packageTitle } from "@/lib/licence";
 import { licensedThisQuarter } from "@/lib/kpis";
 import { USE_API } from "@/lib/data/config";
 import { useMemo } from "react";
@@ -8,7 +9,7 @@ import { Card, KpiTile, PageHeader } from "@/components/domain/portal";
 import { MiniBars } from "@/components/domain/MiniBars";
 import { toast } from "@/components/ui/Toast";
 import { addDays, startOfWeek } from "@/lib/dates";
-import { CLASS_LABEL, rs } from "@/lib/format";
+import { rs } from "@/lib/format";
 
 export default function ReportsPage() {
   const { data, school, events, enrolments, instructors, packages, payments } = useSchoolView();
@@ -18,7 +19,7 @@ export default function ReportsPage() {
       const s = addDays(wk, (i - 3) * 7);
       return { label: s.toLocaleDateString("en-GB", { day: "numeric", month: "short" }), value: events.filter((e) => e.type === "lesson" && e.status !== "cancelled" && new Date(e.start) >= s && new Date(e.start) < addDays(s, 7)).length };
     });
-    const byPkg = packages.map((p) => ({ label: CLASS_LABEL[p.cls] + (p.transmission === "auto" ? " A" : " M"), value: payments.filter((x) => x.status === "paid" && enrolments.find((e) => e.id === x.enrolmentId)?.packageId === p.id).reduce((a, x) => a + x.amount, 0) }));
+    const byPkg = packages.map((p) => ({ label: packageTitle(p) + (p.transmission === "auto" ? " A" : " M"), value: payments.filter((x) => x.status === "paid" && enrolments.find((e) => e.id === x.enrolmentId)?.packageId === p.id).reduce((a, x) => a + x.amount, 0) }));
     const byIns = instructors.map((i) => {
       const done = events.filter((e) => e.instructorId === i.id && e.type === "lesson" && (e.status === "completed" || e.status === "no_show"));
       return { name: i.name, lessons: done.length, noShow: done.filter((e) => e.status === "no_show").length, students: enrolments.filter((e) => e.instructorId === i.id).length };

@@ -2,7 +2,8 @@
  * Business rules shared by the mock adapter and (later) the real API.
  * Pure functions — unit tested in rules.test.ts.
  */
-import type { CalEvent, DemoData, Enrolment, Skills, SkillKey, Stage, StartPoint, StartStage, Student, Vehicle, Instructor, Package, PackageInput, VehicleInput } from "./types";
+import type { CalEvent, DemoData, Enrolment, Skills, SkillKey, Stage, StartPoint, StartStage, Student, Vehicle, Instructor, Package, PackageInput, PriorLicence, VehicleInput } from "./types";
+import { PRIOR, isHeavy, mainClass, vehicleTypes } from "./licence";
 import { addDays, addMonths, ageOn, isoDay, overlaps, startOfDay } from "./dates";
 
 /** Configurable licence rules (would come from the platform rule library, PA-07). */
@@ -15,6 +16,10 @@ export const LICENCE_RULES = {
   writtenRetakeFee: 100,
   maxWrittenAttempts: 3,
   noviceMonthlyCap: 40,
+  /** Heavy vehicles (lorries, buses): licence age; the learner's permit a year earlier. */
+  minAgeHeavy: 21,
+  /** Heavy vehicles: years a light licence (B or B1) must be held first. */
+  heavyPriorLicenceYears: 2,
 };
 
 export const STAGES: Stage[] = ["medical", "written", "permit", "training", "trial", "licensed"];
@@ -37,12 +42,13 @@ export interface LicenceDates {
   trialEligibleReason?: "wait" | "age";
 }
 
-export function computeLicenceDates(enrolment: Enrolment, student: Student): LicenceDates {
+/** `heavy`: a lorry or bus course, where the licence age is higher (rule library, 21). */
+export function computeLicenceDates(enrolment: Enrolment, student: Student, heavy = false): LicenceDates {
   const medicalExpiry = addMonths(enrolment.medicalDate, LICENCE_RULES.medicalValidMonths);
   if (!enrolment.permitDate) return { medicalExpiry };
   const permitExpiry = addMonths(enrolment.permitDate, LICENCE_RULES.permitValidMonths);
   const afterWait = addMonths(enrolment.permitDate, LICENCE_RULES.minWaitAfterPermitMonths);
-  const eighteen = addMonths(student.dob, 12 * LICENCE_RULES.minAgeTrial);
+  const eighteen = addMonths(student.dob, 12 * (heavy ? LICENCE_RULES.minAgeHeavy : LICENCE_RULES.minAgeTrial));
   const earliestTrial = afterWait > eighteen ? afterWait : eighteen;
   return {
     medicalExpiry,
@@ -110,7 +116,8 @@ export function checkSlot(args: {
   if (new Date(start) < now) problems.push("past");
   if (!enrolment.permitDate) problems.push("no_permit");
   if (vehicle.status === "maintenance") problems.push("maintenance");
-  if (vehicle.cls !== pkg.cls || vehicle.transmission !== pkg.transmission) problems.push("vehicle_class");
+  // Any vehicle type the package covers (car + motorcycle); the gearbox must match for its main vehicle.
+  if (!vehicleTypes(pkg).includes(vehicle.cls) || (vehicle.cls === pkg.cls && vehicle.transmission !== pkg.transmission)) problems.push("vehicle_class");
   const day = new Date(start);
   if (new Date(vehicle.revenueExpiry) < day || new Date(vehicle.insuranceExpiry) < day) problems.push("vehicle_docs");
   if (new Date(instructor.licenceExpiry) < day) problems.push("instructor_docs");
@@ -154,7 +161,8 @@ export function deadlinesFor(data: DemoData, filter: (e: Enrolment) => boolean, 
     if (e.stage === "licensed") continue;
     const st = data.students.find((s) => s.id === e.studentId);
     if (!st) continue;
-    const d = computeLicenceDates(e, st);
+    const pkg = data.packages.find((p) => p.id === e.packageId);
+    const d = computeLicenceDates(e, st, !!pkg && isHeavy(pkg));
     const push = (kind: Deadline["kind"], date?: Date) => {
       if (!date) return;
       const daysLeft = Math.round((startOfDay(date).getTime() - startOfDay(now).getTime()) / 86_400_000);
@@ -215,6 +223,10 @@ export function checkPackage(p: PackageInput): FieldErrors<PackageInput> {
   const errors: FieldErrors<PackageInput> = {};
   const name = p.name.trim();
   if (!name || name.length > 120) errors.name = "Enter a package name (up to 120 characters).";
+  const cats = p.categories ?? [];
+  if (cats.length === 0) errors.categories = "Choose the licence categories this course is for.";
+  else if (cats.length > 6) errors.categories = "Choose up to 6 categories for one course.";
+  else if (!mainClass(cats)) errors.categories = "Add a category taught on the road: motorcycle, three-wheeler, car or a heavy vehicle.";
   const whole = (n: number, lo: number, hi: number) => Number.isInteger(n) && n >= lo && n <= hi;
   if (!whole(p.lessons, 1, 100)) errors.lessons = "Choose 1 to 100 practical lessons.";
   if (!whole(p.theoryHours, 0, 100)) errors.theoryHours = "Choose 0 to 100 theory hours.";
@@ -240,7 +252,7 @@ export const startNeeds = (stage: StartStage) => ({ medical: stage !== "medical"
  * Field errors for the starting point; empty when it can be saved. `dob` (yyyy-mm-dd) is checked for
  * "just the trial" when known.
  */
-export function checkStartPoint(p: StartPoint, dob?: string, now = new Date()): FieldErrors<StartPoint> {
+export function checkStartPoint(p: StartPoint, dob?: string, now = new Date(), heavy = false): FieldErrors<StartPoint> {
   const errors: FieldErrors<StartPoint> = {};
   const today = isoDay(now);
   const expired = (date: string, months: number) => isoDay(addMonths(localDay(date), months)) < today;
@@ -257,18 +269,18 @@ export function checkStartPoint(p: StartPoint, dob?: string, now = new Date()): 
   else if (p.permitDate > today) errors.permitDate = "The permit date can't be in the future.";
   else if (expired(p.permitDate, m)) errors.permitDate = `A learner's permit is valid for ${m} months, so this one has expired. Start from the beginning instead.`;
   if (p.medicalDate && p.permitDate && p.medicalDate > p.permitDate) errors.medicalDate = "The medical comes before the learner's permit. Check the dates.";
-  if (p.startStage === "trial" && dob && ageOn(dob, now) < LICENCE_RULES.minAgeTrial)
-    errors.startStage = `The DMT trial is from age ${LICENCE_RULES.minAgeTrial}. Choose "learner's permit" instead.`;
+  const trialAge = heavy ? LICENCE_RULES.minAgeHeavy : LICENCE_RULES.minAgeTrial;
+  if (p.startStage === "trial" && dob && ageOn(dob, now) < trialAge) errors.startStage = `The DMT trial is from age ${trialAge}. Choose "learner's permit" instead.`;
   return errors;
 }
 
 /** The dates that follow from a starting point (shown under the form), or null without enough input. */
-export function startOutlook(p: StartPoint, dob?: string): { medicalValidUntil?: Date; permitValidUntil?: Date; earliestTrial?: Date } | null {
+export function startOutlook(p: StartPoint, dob?: string, heavy = false): { medicalValidUntil?: Date; permitValidUntil?: Date; earliestTrial?: Date } | null {
   if (p.startStage === "written" && p.medicalDate) return { medicalValidUntil: addMonths(localDay(p.medicalDate), LICENCE_RULES.medicalValidMonths) };
   if ((p.startStage === "training" || p.startStage === "trial") && p.permitDate) {
     const permit = localDay(p.permitDate);
     const afterWait = addMonths(permit, LICENCE_RULES.minWaitAfterPermitMonths);
-    const ofAge = dob ? addMonths(localDay(dob), 12 * LICENCE_RULES.minAgeTrial) : afterWait;
+    const ofAge = dob ? addMonths(localDay(dob), 12 * (heavy ? LICENCE_RULES.minAgeHeavy : LICENCE_RULES.minAgeTrial)) : afterWait;
     return { permitValidUntil: addMonths(permit, LICENCE_RULES.permitValidMonths), earliestTrial: ofAge > afterWait ? ofAge : afterWait };
   }
   return null;
@@ -328,7 +340,8 @@ export function bookedExam(events: CalEvent[], enrolmentId: string, type: "medic
 }
 
 /** What the office records next for an enrolment, and whether today it may. Null once licensed or closed. */
-export function nextStep(e: Enrolment, student: Student, events: CalEvent[], now = new Date()): NextStep | null {
+/** `heavy`: a lorry or bus course (the trial waits for the heavy licence age). */
+export function nextStep(e: Enrolment, student: Student, events: CalEvent[], now = new Date(), heavy = false): NextStep | null {
   if (e.status === "cancelled" || e.status === "completed" || e.stage === "licensed") return null;
   const today = isoDay(now);
   const exam = (type: "medical" | "written" | "trial", label: string, after: string) => {
@@ -339,7 +352,7 @@ export function nextStep(e: Enrolment, student: Student, events: CalEvent[], now
     if (isoDay(ev.start) > today) return { label, ready: false, exam: ev, note: `${cap} on ${dayOf(ev.start)}. You can record ${type === "medical" ? "it" : "the result"} from that day.` };
     return { label, ready: true, exam: ev, note: `${cap} was on ${dayOf(ev.start)}. Record ${type === "medical" ? "it" : "the result"} ${after}.` };
   };
-  const d = computeLicenceDates(e, student);
+  const d = computeLicenceDates(e, student, heavy);
   switch (e.stage) {
     case "medical":
       return { action: "medical", ...exam("medical", "Record medical", "to move on to the written test") };
@@ -350,7 +363,7 @@ export function nextStep(e: Enrolment, student: Student, events: CalEvent[], now
     case "training": {
       const from = d.earliestTrial;
       const ok = !from || isoDay(from) <= today;
-      const why = d.trialEligibleReason === "age" ? `when they turn ${LICENCE_RULES.minAgeTrial}` : `${LICENCE_RULES.minWaitAfterPermitMonths} months after the permit`;
+      const why = d.trialEligibleReason === "age" ? `when they turn ${heavy ? LICENCE_RULES.minAgeHeavy : LICENCE_RULES.minAgeTrial}` : `${LICENCE_RULES.minWaitAfterPermitMonths} months after the permit`;
       return {
         action: "toTrial",
         label: "Move to trial",
@@ -364,3 +377,28 @@ export function nextStep(e: Enrolment, student: Student, events: CalEvent[], now
 }
 
 const fmtShort = (d: Date | string) => new Date(typeof d === "string" && d.length === 10 ? `${d}T00:00:00` : d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
+/* ------------------------------------------------------------------ */
+/* Heavy vehicle courses (lorries, buses): same rules and wording as drivehub-api (EnrolmentService.priorLicence). */
+
+/** The first day an applicant with this light licence may join a heavy course. */
+export function heavyEligibleFrom(prior: PriorLicence): Date | null {
+  return prior.date ? addMonths(localDay(prior.date), 12 * LICENCE_RULES.heavyPriorLicenceYears) : null;
+}
+
+/** Field errors for the "Your current licence" section (and the applicant's age); empty when they may join. */
+export function checkPriorLicence(prior: PriorLicence, dob?: string, now = new Date()): FieldErrors<PriorLicence & { dob: string }> {
+  const errors: FieldErrors<PriorLicence & { dob: string }> = {};
+  const today = isoDay(now);
+  const years = LICENCE_RULES.heavyPriorLicenceYears;
+  if (!prior.category || !PRIOR.includes(prior.category)) errors.category = "A heavy vehicle course needs a car (B) or three-wheeler (B1) licence. Choose the one held.";
+  if (!prior.date) errors.date = "Enter the date that licence was issued (column 10 on the back of the card).";
+  else if (prior.date > today) errors.date = "The licence date can't be in the future.";
+  else {
+    const from = heavyEligibleFrom(prior)!;
+    if (isoDay(from) > today) errors.date = `Heavy vehicle courses need a light licence held for ${years} years. You can join from ${from.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}.`;
+  }
+  const age = LICENCE_RULES.minAgeHeavy;
+  if (dob && ageOn(dob, now) < age - 1) errors.dob = `Heavy vehicle courses are from age ${age - 1} (the licence itself from ${age}).`;
+  return errors;
+}
