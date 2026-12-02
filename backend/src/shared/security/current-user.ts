@@ -10,6 +10,8 @@ export const Roles = {
   SCHOOL_STAFF: new Set<Role>(['SCHOOL_OWNER', 'FRONT_DESK', 'ACCOUNTANT', 'INSTRUCTOR']),
   /** Staff who run the front office (calendar, enrolments, payments). */
   OFFICE: new Set<Role>(['SCHOOL_OWNER', 'FRONT_DESK', 'ACCOUNTANT']),
+  /** Staff who see what the school spends: expenses, pay terms and salaries. */
+  MONEY: new Set<Role>(['SCHOOL_OWNER', 'ACCOUNTANT']),
 };
 
 /** One membership, as carried in the access token. Unused ids are null. */
@@ -59,8 +61,13 @@ export class CurrentUser {
   }
 
   /** Asserts the caller works at `schoolId` in one of `roles`; 403 otherwise. */
+  /** Whether the caller has one of these roles at this school. */
+  canAt(schoolId: string, roles: ReadonlySet<Role>): boolean {
+    return this.grants.some((g) => schoolId === g.schoolId && roles.has(g.role));
+  }
+
   requireSchool(schoolId: string, roles: ReadonlySet<Role>): void {
-    const ok = this.grants.some((g) => schoolId === g.schoolId && roles.has(g.role));
+    const ok = this.canAt(schoolId, roles);
     if (!ok) throw new ForbiddenException("You don't have access to this school.");
   }
 

@@ -7,10 +7,11 @@
  */
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
-import type { CalEvent, DemoData, Enrolment, EventStatus, FailDetails, Locale, Package, PackageInput, PaymentMethod, PriorLicence, Role, Session, Skills, Stage, StartPoint, Student, Vehicle, VehicleInput } from "./types";
+import type { CalEvent, DemoData, Enrolment, EventStatus, Expense, ExpenseInput, ExpenseMethod, FailDetails, Locale, Package, PackageInput, Payee, PayeeInput, PaymentMethod, PriorLicence, Role, SalaryRun, Session, Skills, Stage, StartPoint, Student, Vehicle, VehicleInput } from "./types";
 import { buildSeed } from "./seed";
 import { isoDay } from "./dates";
 import { normalizeReg, startFields } from "./rules";
+import { cleanExpense, salaryRunOf, salarySheet } from "./expenses";
 import { USE_API } from "./data/config";
 import { EMPTY_DATA, apiActions } from "./data/portal";
 
@@ -66,7 +67,16 @@ interface Actions {
   /** After the attempt limit: the student's new DMT application (re-sits can be booked again). */
   reapply: (enrolmentId: string, test: "written" | "trial") => MaybePromise<void>;
   setSchoolStatus: (schoolId: string, status: "active" | "pending" | "suspended") => void;
-  toggleVehicleMaintenance: (vehicleId: string) => void;
+  /** Vehicles page: into maintenance (with the reason, for its history) or back in service. */
+  toggleVehicleMaintenance: (vehicleId: string, reason?: string) => MaybePromise<void>;
+  /** Expenses: add (no id) or edit. Front desk may add fuel only (the API checks). */
+  saveExpense: (input: ExpenseInput, expenseId?: string) => MaybePromise<Expense>;
+  deleteExpense: (expenseId: string) => MaybePromise<void>;
+  /** Salaries: someone's pay terms (add with no id). */
+  savePayee: (input: PayeeInput, payeeId?: string) => MaybePromise<Payee>;
+  /** "Record as paid": the month's salary sheet and its salary expenses. */
+  recordSalaries: (month: string, paidOn: string, method: ExpenseMethod) => MaybePromise<SalaryRun>;
+  undoSalaries: (runId: string) => MaybePromise<void>;
   /** Vehicles page: add (no id) or edit a vehicle of the signed-in school. */
   saveVehicle: (input: VehicleInput, vehicleId?: string) => MaybePromise<Vehicle>;
   /** Packages page: add (no id) or edit a package of the signed-in school. */
@@ -234,10 +244,61 @@ export const useDemo = create<State & Actions>()(
       },
       setSchoolStatus: (schoolId, status) =>
         set(({ data }) => ({ data: { ...data, schools: data.schools.map((s) => (s.id === schoolId ? { ...s, status, verified: status === "active" ? true : s.verified } : s)) } })),
-      toggleVehicleMaintenance: (vehicleId) =>
+      toggleVehicleMaintenance: (vehicleId, reason) => {
         set(({ data }) => ({
-          data: { ...data, vehicles: data.vehicles.map((v) => (v.id === vehicleId ? { ...v, status: v.status === "active" ? "maintenance" : "active" } : v)) },
-        })),
+          data: {
+            ...data,
+            vehicles: data.vehicles.map((v) =>
+              v.id !== vehicleId ? v : v.status === "active" ? { ...v, status: "maintenance", maintenanceReason: reason?.trim(), maintenanceSince: isoDay(new Date()) } : { ...v, status: "active", maintenanceReason: undefined, maintenanceSince: undefined },
+            ),
+          },
+        }));
+      },
+      saveExpense: (input, expenseId) => {
+        const { data } = get();
+        const list = data.expenses ?? [];
+        const old = list.find((e) => e.id === expenseId);
+        if (old?.salaryRunId) throw new Error("This is part of a salary run. Undo the run on the Salaries tab to change it.");
+        const e: Expense = { ...cleanExpense(input), id: old?.id ?? uid("exp") };
+        const expenses = (old ? list.map((x) => (x.id === old.id ? e : x)) : [e, ...list]).sort((a, b) => b.date.localeCompare(a.date));
+        set({ data: { ...data, expenses } });
+        return e;
+      },
+      deleteExpense: (expenseId) => {
+        const { data } = get();
+        if (data.expenses?.find((e) => e.id === expenseId)?.salaryRunId) throw new Error("This is part of a salary run. Undo the run on the Salaries tab to change it.");
+        set({ data: { ...data, expenses: (data.expenses ?? []).filter((e) => e.id !== expenseId) } });
+      },
+      savePayee: (input, payeeId) => {
+        const { data } = get();
+        const list = data.payees ?? [];
+        if (input.instructorId && list.some((p) => p.instructorId === input.instructorId && p.id !== payeeId)) throw new Error("This instructor already has pay terms. Edit those instead.");
+        const freelance = input.payType === "lessons";
+        const p: Payee = {
+          ...input,
+          name: input.name.trim(),
+          role: input.role.trim(),
+          basic: freelance ? 0 : input.basic,
+          lessonRate: input.payType === "monthly" ? 0 : input.lessonRate,
+          epf: freelance ? false : input.epf,
+          id: payeeId ?? uid("payee"),
+        };
+        set({ data: { ...data, payees: payeeId ? list.map((x) => (x.id === payeeId ? p : x)) : [...list, p] } });
+        return p;
+      },
+      recordSalaries: (month, paidOn, method) => {
+        const { data } = get();
+        const runs = data.salaryRuns ?? [];
+        if (runs.some((r) => r.month === month)) throw new Error("Salaries for this month are already recorded. Undo that run to record it again.");
+        const sheet = salarySheet(month, data.payees ?? [], data.events, [], (id) => data.instructors.find((i) => i.id === id)?.name);
+        if (!sheet.lines.some((l) => l.gross > 0)) throw new Error("No one has pay for this month. Add pay terms first.");
+        const { run, expenses } = salaryRunOf(sheet, paidOn, method, uid("run"), () => uid("exp"));
+        set({ data: { ...data, salaryRuns: [run, ...runs].sort((a, b) => b.month.localeCompare(a.month)), expenses: [...expenses, ...(data.expenses ?? [])].sort((a, b) => b.date.localeCompare(a.date)) } });
+        return run;
+      },
+      undoSalaries: (runId) => {
+        set(({ data }) => ({ data: { ...data, salaryRuns: (data.salaryRuns ?? []).filter((r) => r.id !== runId), expenses: (data.expenses ?? []).filter((e) => e.salaryRunId !== runId) } }));
+      },
       saveVehicle: (input, vehicleId) => {
         const { data, session } = get();
         const old = data.vehicles.find((v) => v.id === vehicleId);

@@ -87,6 +87,9 @@ export interface Vehicle {
   emissionExpiry: string;
   /** "retired": taken out of the fleet for good (api mode); kept for its lesson history. */
   status: "active" | "maintenance" | "retired";
+  /** Under maintenance: why, and since when (yyyy-mm-dd). */
+  maintenanceReason?: string;
+  maintenanceSince?: string;
 }
 
 export interface Package {
@@ -298,6 +301,86 @@ export interface Notice {
   read: boolean;
 }
 
+export type ExpenseCategory = "rent" | "utilities" | "stationery" | "fuel" | "maintenance" | "insurance" | "salary" | "other";
+export type ExpenseMethod = "cash" | "bank" | "card" | "cheque";
+
+/** Money the school spent. Fuel and maintenance belong to a vehicle; maintenance says why. */
+export interface Expense {
+  id: string;
+  category: ExpenseCategory;
+  amount: number;
+  /** yyyy-mm-dd, the day it was paid. */
+  date: string;
+  method: ExpenseMethod;
+  vehicleId?: string;
+  reason?: string;
+  litres?: number;
+  odometer?: number;
+  /** Paid to (landlord, CEB, fuel station, garage, person). */
+  vendor?: string;
+  /** Receipt or invoice number. */
+  reference?: string;
+  note?: string;
+  /** Part of a recorded salary month (changes only with the run). */
+  salaryRunId?: string;
+  payeeId?: string;
+}
+export type ExpenseInput = Omit<Expense, "id" | "salaryRunId" | "payeeId">;
+
+/**
+ * How someone is paid: basic + per lesson, per lesson only (freelance instructor, no EPF/ETF), or a
+ * fixed monthly salary. Instructors are linked so their lessons are counted from the calendar.
+ */
+export type PayType = "basic_lessons" | "lessons" | "monthly";
+export interface Payee {
+  id: string;
+  instructorId?: string;
+  name: string;
+  role: string;
+  payType: PayType;
+  basic: number;
+  lessonRate: number;
+  epf: boolean;
+  active: boolean;
+}
+export type PayeeInput = Omit<Payee, "id">;
+
+export interface SalaryTotals {
+  gross: number;
+  employeeEpf: number;
+  employerEpf: number;
+  etf: number;
+  net: number;
+  cost: number;
+}
+/** One person's pay for a month. Lessons = completed; no-shows are paid too. */
+export interface SalaryLine extends SalaryTotals {
+  payeeId: string;
+  instructorId?: string;
+  name: string;
+  role: string;
+  payType: PayType;
+  basic: number;
+  lessonRate: number;
+  lessons: number;
+  noShows: number;
+  lessonPay: number;
+}
+/** A month (yyyy-mm) recorded as paid. */
+export interface SalaryRun extends SalaryTotals {
+  id: string;
+  month: string;
+  paidOn: string;
+  method: ExpenseMethod;
+  lines: SalaryLine[];
+}
+export interface SalarySheet {
+  month: string;
+  lines: SalaryLine[];
+  totals: SalaryTotals;
+  run?: SalaryRun;
+}
+
 export interface DemoData {
   schools: School[];
   branches: Branch[];
@@ -315,6 +398,10 @@ export interface DemoData {
   settings?: SchoolSettings;
   staff?: StaffMember[];
   leave?: LeaveRequest[];
+  /** School portal, owner and accountant only: what the school spends (front desk doesn't get these). */
+  expenses?: Expense[];
+  payees?: Payee[];
+  salaryRuns?: SalaryRun[];
   /** api mode, every portal: the licence rule library in effect today (replaces the LICENCE_RULES defaults). */
   licenceRules?: Partial<Record<LicenceRuleKey, number>>;
   /** api mode, admin only: subscription plans and platform figures. */

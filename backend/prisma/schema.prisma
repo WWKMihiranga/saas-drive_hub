@@ -8,6 +8,7 @@ generator client {
   importFileExtension = "js"
 }
 
+
 datasource db {
   provider = "postgresql"
 }
@@ -342,6 +343,7 @@ model Instructor {
   instructorLanguage     InstructorLanguage[]
   instructorLeave        InstructorLeave[]
   membership             Membership[]
+  payee                  Payee[]
 
   @@index([schoolId], map: "ix_instructor_school")
   @@map("instructor")
@@ -706,10 +708,13 @@ model School {
   calendarEvent     CalendarEvent[]
   consent           Consent[]
   enrolment         Enrolment[]
+  expense           Expense[]
   instructor        Instructor[]
   licenceRule       LicenceRule[]
   membership        Membership[]
+  payee             Payee[]
   review            Review[]
+  salaryRun         SalaryRun[]
   plan              Plan              @relation(fields: [planId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_school_plan")
   schoolClass       SchoolClass[]
   schoolLanguage    SchoolLanguage[]
@@ -924,21 +929,24 @@ model UserAccount {
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 /// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
 model Vehicle {
-  id              String            @id(map: "pk_vehicle") @db.Uuid
-  schoolId        String            @map("school_id") @db.Uuid
-  branchId        String            @map("branch_id") @db.Uuid
-  reg             String            @db.VarChar(20)
-  model           String            @db.VarChar(80)
-  cls             String            @db.VarChar(3)
-  transmission    String            @db.VarChar(6)
-  status          String            @default("active") @db.VarChar(20)
-  createdAt       DateTime          @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime          @map("updated_at") @db.Timestamptz(6)
-  version         BigInt            @default(0)
-  calendarEvent   CalendarEvent[]
-  branch          Branch            @relation(fields: [branchId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_vehicle_branch")
-  school          School            @relation(fields: [schoolId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_vehicle_school")
-  vehicleDocument VehicleDocument[]
+  id                String            @id(map: "pk_vehicle") @db.Uuid
+  schoolId          String            @map("school_id") @db.Uuid
+  branchId          String            @map("branch_id") @db.Uuid
+  reg               String            @db.VarChar(20)
+  model             String            @db.VarChar(80)
+  cls               String            @db.VarChar(3)
+  transmission      String            @db.VarChar(6)
+  status            String            @default("active") @db.VarChar(20)
+  createdAt         DateTime          @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime          @map("updated_at") @db.Timestamptz(6)
+  version           BigInt            @default(0)
+  maintenanceReason String?           @map("maintenance_reason") @db.VarChar(200)
+  maintenanceSince  DateTime?         @map("maintenance_since") @db.Date
+  calendarEvent     CalendarEvent[]
+  expense           Expense[]
+  branch            Branch            @relation(fields: [branchId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_vehicle_branch")
+  school            School            @relation(fields: [schoolId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_vehicle_school")
+  vehicleDocument   VehicleDocument[]
 
   @@unique([schoolId, reg], map: "uk_vehicle_reg")
   @@index([schoolId, cls, transmission], map: "ix_vehicle_school_cls")
@@ -959,4 +967,84 @@ model VehicleDocument {
   @@id([vehicleId, docType], map: "pk_vehicle_document")
   @@index([expiry], map: "ix_vehicle_document_expiry")
   @@map("vehicle_document")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model Expense {
+  id          String     @id(map: "pk_expense") @db.Uuid
+  schoolId    String     @map("school_id") @db.Uuid
+  category    String     @db.VarChar(16)
+  amount      Decimal    @db.Decimal(12, 2)
+  spentOn     DateTime   @map("spent_on") @db.Date
+  method      String     @db.VarChar(10)
+  vehicleId   String?    @map("vehicle_id") @db.Uuid
+  reason      String?    @db.VarChar(200)
+  litres      Decimal?   @db.Decimal(7, 2)
+  odometer    Int?
+  vendor      String?    @db.VarChar(80)
+  reference   String?    @db.VarChar(60)
+  note        String?    @db.VarChar(300)
+  salaryRunId String?    @map("salary_run_id") @db.Uuid
+  payeeId     String?    @map("payee_id") @db.Uuid
+  createdBy   String?    @map("created_by") @db.Uuid
+  createdAt   DateTime   @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime   @map("updated_at") @db.Timestamptz(6)
+  version     BigInt     @default(0)
+  payee       Payee?     @relation(fields: [payeeId], references: [id], onUpdate: NoAction, map: "fk_expense_payee")
+  salaryRun   SalaryRun? @relation(fields: [salaryRunId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_expense_salary_run")
+  school      School     @relation(fields: [schoolId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_expense_school")
+  vehicle     Vehicle?   @relation(fields: [vehicleId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_expense_vehicle")
+
+  @@index([schoolId, spentOn], map: "ix_expense_school")
+  @@index([vehicleId, spentOn], map: "ix_expense_vehicle")
+  @@map("expense")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model Payee {
+  id           String      @id(map: "pk_payee") @db.Uuid
+  schoolId     String      @map("school_id") @db.Uuid
+  instructorId String?     @map("instructor_id") @db.Uuid
+  name         String      @db.VarChar(80)
+  role         String      @db.VarChar(40)
+  payType      String      @map("pay_type") @db.VarChar(16)
+  basic        Decimal     @default(0) @db.Decimal(12, 2)
+  lessonRate   Decimal     @default(0) @map("lesson_rate") @db.Decimal(12, 2)
+  epf          Boolean     @default(true)
+  active       Boolean     @default(true)
+  createdAt    DateTime    @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime    @map("updated_at") @db.Timestamptz(6)
+  version      BigInt      @default(0)
+  expense      Expense[]
+  instructor   Instructor? @relation(fields: [instructorId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_payee_instructor")
+  school       School      @relation(fields: [schoolId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_payee_school")
+
+  @@unique([schoolId, instructorId], map: "uk_payee_instructor")
+  @@index([schoolId], map: "ix_payee_school")
+  @@map("payee")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model SalaryRun {
+  id          String    @id(map: "pk_salary_run") @db.Uuid
+  schoolId    String    @map("school_id") @db.Uuid
+  month       DateTime  @db.Date
+  paidOn      DateTime  @map("paid_on") @db.Date
+  method      String    @db.VarChar(10)
+  gross       Decimal   @db.Decimal(12, 2)
+  employeeEpf Decimal   @map("employee_epf") @db.Decimal(12, 2)
+  employerEpf Decimal   @map("employer_epf") @db.Decimal(12, 2)
+  etf         Decimal   @db.Decimal(12, 2)
+  net         Decimal   @db.Decimal(12, 2)
+  lines       Json
+  createdBy   String?   @map("created_by") @db.Uuid
+  createdAt   DateTime  @map("created_at") @db.Timestamptz(6)
+  expense     Expense[]
+  school      School    @relation(fields: [schoolId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_salary_run_school")
+
+  @@unique([schoolId, month], map: "uk_salary_run_month")
+  @@map("salary_run")
 }

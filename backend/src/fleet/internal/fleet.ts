@@ -47,6 +47,8 @@ export class Vehicle extends BaseEntity implements CollectionOwner {
   cls!: VehicleClass;
   transmission!: string;
   status!: string;
+  maintenanceReason: string | null = null;
+  maintenanceSince: LocalDate | null = null;
   /** vehicle_document rows, keyed by doc_type. */
   documents = new Map<string, Document>();
 
@@ -104,7 +106,7 @@ export class Vehicle extends BaseEntity implements CollectionOwner {
 
   toView(): VehicleView {
     const e = (t: string) => this.documents.get(t)?.expiry ?? null;
-    return { id: this.id, schoolId: this.schoolId, branchId: this.branchId, reg: this.reg, model: this.model, cls: this.cls, transmission: this.transmission, revenueExpiry: e('revenue'), insuranceExpiry: e('insurance'), emissionExpiry: e('emission'), status: this.status };
+    return { id: this.id, schoolId: this.schoolId, branchId: this.branchId, reg: this.reg, model: this.model, cls: this.cls, transmission: this.transmission, revenueExpiry: e('revenue'), insuranceExpiry: e('insurance'), emissionExpiry: e('emission'), status: this.status, maintenanceReason: this.maintenanceReason, maintenanceSince: this.maintenanceSince };
   }
 }
 
@@ -117,6 +119,8 @@ export const VehicleSchema = defineEntity(Vehicle, 'vehicle', {
   cls: Col.plain,
   transmission: Col.plain,
   status: Col.plain,
+  maintenanceReason: Col.plain,
+  maintenanceSince: Col.date,
 });
 
 /** Sri Lankan plates: "WP CAB-4521", "CP 64-1234", "253-4567". Letters, digits, spaces and hyphens. */
@@ -181,14 +185,27 @@ export class FleetService extends Fleet {
     });
   }
 
-  /** Vehicles page: "Maintenance" / "Back in service". Lessons can't be booked in a vehicle under maintenance. */
-  async setStatus(user: CurrentUser, schoolId: string, vehicleId: string, status: string): Promise<VehicleView> {
+  /**
+   * Vehicles page: "Maintenance" (with the reason, for the vehicle's history) / "Back in service".
+   * Lessons can't be booked in a vehicle under maintenance.
+   */
+  async setStatus(user: CurrentUser, schoolId: string, vehicleId: string, status: string, reason: string | null = null): Promise<VehicleView> {
     return this.db.tx(async () => {
       user.requireSchool(schoolId, Roles.OFFICE);
       if (!['active', 'maintenance'].includes(status)) throw new InvalidParameterException('status', 'status must be active or maintenance.');
       const v = await this.owned(schoolId, vehicleId);
+      const why = reason == null ? '' : squash(reason);
+      if (status === 'maintenance') {
+        if (why.length < 3) throw new InvalidParameterException('reason', 'Say why it is off the road, e.g. "Clutch repair".');
+        if (why.length > 200) throw new InvalidParameterException('reason', 'Keep the reason to 200 characters.');
+        if (v.status !== 'maintenance') v.maintenanceSince = this.zone.dateOf(this.clock.instant());
+        v.maintenanceReason = why;
+      } else {
+        v.maintenanceReason = null;
+        v.maintenanceSince = null;
+      }
       v.status = status;
-      await this.audit.record('vehicle.status', 'vehicle', vehicleId, schoolId, { status });
+      await this.audit.record('vehicle.status', 'vehicle', vehicleId, schoolId, status === 'maintenance' ? { status, reason: why } : { status });
       return v.toView();
     });
   }
@@ -285,14 +302,14 @@ export class VehicleController {
     return this.fleet.update(currentUser(), schoolId, vehicleId, body);
   }
 
-  /** Set a vehicle's status (active / maintenance) */
+  /** Set a vehicle's status (active / maintenance, with the reason) */
   @Patch('schools/:schoolId/vehicles/:vehicleId')
   async update(@Req() req: Request) {
     const schoolId = pathUuid(req, 'schoolId');
     const vehicleId = pathUuid(req, 'vehicleId');
-    const body = readBody(req, { status: F.string() });
+    const body = readBody(req, { status: F.string(), reason: F.string() });
     validate(body, { status: [V.notBlank()] });
-    return this.fleet.setStatus(currentUser(), schoolId, vehicleId, body.status!);
+    return this.fleet.setStatus(currentUser(), schoolId, vehicleId, body.status!, body.reason);
   }
 }
 

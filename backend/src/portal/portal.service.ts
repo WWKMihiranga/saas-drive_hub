@@ -20,6 +20,7 @@ import { Learners, type StudentRecord } from '../learners/api.js';
 import { Enrolments, type EnrolmentView } from '../enrolment/api.js';
 import { Calendar, type EventView } from '../scheduling/api.js';
 import { Billing } from '../billing/api.js';
+import { Expenses } from '../expenses/api.js';
 import { Notices, NotificationPrefs, SmsUsage } from '../notifications/api.js';
 
 /** Calendar window sent to portals: 13 weeks back (reports, history) to 17 weeks ahead. */
@@ -47,6 +48,7 @@ export class PortalService {
     private readonly smsUsage: SmsUsage,
     private readonly notices: Notices,
     private readonly reviews: Reviews,
+    private readonly expenses: Expenses,
     private readonly zone: BusinessZone,
     private readonly clock: AppClock,
   ) {}
@@ -127,6 +129,8 @@ export class PortalService {
         maxInstalments: rules.maxInstalments,
       };
       data.staff = await this.roster(schoolId);
+      // What the school spends: the owner and accountant only (front desk logs fuel but doesn't see costs).
+      if (user.canAt(schoolId, Roles.MONEY)) Object.assign(data, await this.expenses.ofSchool(schoolId));
       data.leave = await this.instructors.leaveOf(schoolId, this.zone.dateOf(now));
       return data;
     });

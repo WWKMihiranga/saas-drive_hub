@@ -15,11 +15,12 @@ import { EnrolmentModule } from '../enrolment/enrolment.module.js';
 import { SchedulingModule } from '../scheduling/scheduling.module.js';
 import { BillingModule } from '../billing/billing.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
+import { ExpensesModule } from '../expenses/expenses.module.js';
 import { PortalService } from './portal.service.js';
 import { DataExportController, PortalController, ReviewController, RosterController, SchoolApplicationController, SchoolApprovalController, StudentEditController } from './controllers.js';
 
 @Module({
-  imports: [TenancyModule, PlatformModule, IdentityModule, InstructorsModule, FleetModule, CatalogueModule, LearnersModule, EnrolmentModule, SchedulingModule, BillingModule, NotificationsModule],
+  imports: [TenancyModule, PlatformModule, IdentityModule, InstructorsModule, FleetModule, CatalogueModule, LearnersModule, EnrolmentModule, SchedulingModule, BillingModule, NotificationsModule, ExpensesModule],
   providers: [PortalService],
   controllers: [PortalController, ReviewController, RosterController, SchoolApplicationController, SchoolApprovalController, StudentEditController, DataExportController],
 })

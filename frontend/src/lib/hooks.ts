@@ -53,3 +53,11 @@ export function useSchoolView() {
 export function eventsOfType(events: CalEvent[], types: EventType[]) {
   return events.filter((e) => types.includes(e.type));
 }
+
+/**
+ * Whether the signed-in office user sees what the school spends (owner and accountant). The API
+ * only sends expenses to them; front desk can still log fuel.
+ */
+export function useMoneyAccess(): boolean {
+  return useDemo((s) => s.data.expenses !== undefined);
+}

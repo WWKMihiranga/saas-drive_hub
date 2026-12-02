@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   Bell, BookOpenCheck, Building2, CalendarDays, Car, ChartColumn, CirclePlus, ClipboardList, CreditCard, Gauge, GraduationCap,
   Home, LayoutDashboard, ListChecks, Menu as MenuIcon, PanelLeftClose, PanelLeftOpen, Route, Settings,
-  UserRound, Users, Wallet, X, Clock3, Scale, AlarmClock, BellOff, CalendarClock, FileWarning, Flag, IdCard,
+  UserRound, Users, Wallet, X, Clock3, Scale, AlarmClock, BellOff, CalendarClock, FileWarning, Flag, IdCard, ReceiptText,
 } from "lucide-react";
 import { Logo, PersonAvatar } from "@/components/ui/Brand";
 import { InlinePreferences, LocaleSwitcher, RoleSwitcher, ThemeToggle } from "./Controls";
@@ -13,6 +13,7 @@ import { USE_API } from "@/lib/data/config";
 import { isGuardianOnly, useAuth } from "@/lib/data/auth";
 import { usePortalSync } from "@/lib/data/usePortalSync";
 import { useDemo } from "@/lib/store";
+import { useMoneyAccess } from "@/lib/hooks";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/format";
 import type { Notice, NoticeKind, Role } from "@/lib/types";
@@ -32,6 +33,8 @@ interface NavItem {
 function useNav(area: Area): NavItem[] {
   const t = useT();
   const guardian = useAuth((s) => isGuardianOnly(s.me));
+  // Expenses: the owner and accountant only (the API sends them no data otherwise).
+  const money = useMoneyAccess();
   switch (area) {
     case "student":
       // A guardian follows progress read-only: no booking, no account settings.
@@ -59,6 +62,7 @@ function useNav(area: Area): NavItem[] {
         { href: "/school/students/", label: "Students", icon: Users },
         { href: "/school/enrol/", label: "Enrol walk-in", icon: CirclePlus },
         { href: "/school/payments/", label: "Payments", icon: CreditCard },
+        ...(money ? [{ href: "/school/expenses/", label: "Expenses", icon: ReceiptText }] : []),
         { href: "/school/packages/", label: "Packages", icon: ClipboardList },
         { href: "/school/instructors/", label: "Instructors", icon: GraduationCap },
         { href: "/school/vehicles/", label: "Vehicles", icon: Car },

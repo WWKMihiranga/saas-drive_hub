@@ -4,15 +4,29 @@ import { licensedThisQuarter } from "@/lib/kpis";
 import { USE_API } from "@/lib/data/config";
 import { useMemo } from "react";
 import { FileDown } from "lucide-react";
-import { useSchoolView } from "@/lib/hooks";
+import { useMoneyAccess, useSchoolView } from "@/lib/hooks";
+import { useDemo } from "@/lib/store";
+import { CATEGORY_LABEL, expenseTotals, monthLabel, profitByMonth, recentMonths } from "@/lib/expenses";
+import { CategoryIconTile } from "@/components/domain/ExpenseBits";
+import Link from "next/link";
 import { Card, KpiTile, PageHeader } from "@/components/domain/portal";
 import { MiniBars } from "@/components/domain/MiniBars";
 import { toast } from "@/components/ui/Toast";
 import { addDays, startOfWeek } from "@/lib/dates";
-import { rs } from "@/lib/format";
+import { cn, rs } from "@/lib/format";
 
 export default function ReportsPage() {
   const { data, school, events, enrolments, instructors, packages, payments } = useSchoolView();
+  const money = useMoneyAccess();
+  const spent = useDemo((s) => s.data.expenses);
+  // Income (collected) against expenses, the last six months, and where the money went in that time.
+  const pl = useMemo(() => {
+    const months = recentMonths(6);
+    const rows = profitByMonth(months, payments, spent ?? []);
+    const inRange = (spent ?? []).filter((e) => e.date.slice(0, 7) >= months[months.length - 1]);
+    const sum = (k: "income" | "expenses" | "net") => rows.reduce((a, r) => a + r[k], 0);
+    return { rows, totals: { income: sum("income"), expenses: sum("expenses"), net: sum("net") }, categories: expenseTotals(inRange) };
+  }, [payments, spent]);
   const r = useMemo(() => {
     const wk = startOfWeek(new Date());
     const weeks = Array.from({ length: 6 }, (_, i) => {
@@ -61,6 +75,73 @@ export default function ReportsPage() {
         <KpiTile label="Collected (all time)" value={rs(payments.filter((p) => p.status === "paid").reduce((a, p) => a + p.amount, 0))} />
       </div>
       <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
+        {money && (
+          <Card
+            title="Income and expenses"
+            className="lg:col-span-2"
+            action={
+              <Link href="/school/expenses/" className="text-sm font-semibold underline-offset-2 hover:underline">
+                Expenses
+              </Link>
+            }
+          >
+            <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[30rem] text-sm">
+                  <thead className="text-left text-xs uppercase tracking-wide text-muted">
+                    <tr>
+                      <th className="py-2 font-semibold">Month</th>
+                      <th className="py-2 text-right font-semibold">Collected</th>
+                      <th className="py-2 text-right font-semibold">Spent</th>
+                      <th className="py-2 text-right font-semibold">Net</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-base-300">
+                    {pl.rows.map((r) => (
+                      <tr key={r.month}>
+                        <td className="py-2.5 font-medium">{monthLabel(r.month)}</td>
+                        <td className="py-2.5 text-right tnum">{rs(r.income)}</td>
+                        <td className="py-2.5 text-right tnum">{rs(r.expenses)}</td>
+                        <td className={cn("py-2.5 text-right font-semibold tnum", r.net < 0 && "text-error")}>{r.net < 0 ? `− ${rs(-r.net)}` : rs(r.net)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot className="border-t-2 border-base-300 font-semibold">
+                    <tr>
+                      <td className="py-2.5">6 months</td>
+                      <td className="py-2.5 text-right tnum">{rs(pl.totals.income)}</td>
+                      <td className="py-2.5 text-right tnum">{rs(pl.totals.expenses)}</td>
+                      <td className={cn("py-2.5 text-right tnum", pl.totals.net < 0 && "text-error")}>{pl.totals.net < 0 ? `− ${rs(-pl.totals.net)}` : rs(pl.totals.net)}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+              <div>
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Spent by category</p>
+                {pl.categories.categories.length === 0 ? (
+                  <p className="text-sm text-muted">No expenses recorded yet.</p>
+                ) : (
+                  <ul className="space-y-2">
+                    {pl.categories.categories.map((c) => (
+                      <li key={c.category} className="flex items-center gap-3">
+                        <CategoryIconTile category={c.category} className="size-8 rounded-lg" />
+                        <span className="min-w-0 flex-1">
+                          <span className="flex justify-between gap-2 text-sm">
+                            <span className="truncate">{CATEGORY_LABEL[c.category]}</span>
+                            <span className="font-medium tnum">{rs(c.total)}</span>
+                          </span>
+                          <span className="mt-1 block h-1 overflow-hidden rounded-full bg-base-200" aria-hidden>
+                            <span className="block h-full rounded-full bg-muted" style={{ width: `${Math.max(3, Math.round((c.total / pl.categories.total) * 100))}%` }} />
+                          </span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          </Card>
+        )}
         <Card title="Lessons per week">
           <MiniBars data={r.weeks} format={(n) => String(n)} highlightLast={false} />
         </Card>

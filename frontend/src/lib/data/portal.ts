@@ -3,7 +3,8 @@
  * "api" mode: the portals keep reading the same DemoData shape from the store; it is filled from
  * the API snapshot for the signed-in area (already filtered by the server to what the user may see).
  */
-import type { CalEvent, DemoData, FailDetails, Package, PackageInput, PaymentMethod, PriorLicence, Role, Session, Skills, Stage, StartPoint, Student, Vehicle, VehicleInput } from "@/lib/types";
+import type { CalEvent, DemoData, Expense, ExpenseInput, ExpenseMethod, FailDetails, Package, PackageInput, Payee, PayeeInput, PaymentMethod, PriorLicence, Role, SalaryRun, Session, Skills, Stage, StartPoint, Student, Vehicle, VehicleInput } from "@/lib/types";
+import { cleanExpense } from "@/lib/expenses";
 import { LICENCE_RULES } from "@/lib/rules";
 import { ApiError, apiFetch } from "./api";
 import { refresh, type ApiRole, type Me } from "./auth";
@@ -157,9 +158,35 @@ export function apiActions(set: Set, get: Get) {
       await apiFetch(`/admin/schools/${schoolId}/status`, { method: "POST", body: JSON.stringify({ status: next }) });
       await reload();
     },
-    async toggleVehicleMaintenance(vehicleId: string) {
+    async toggleVehicleMaintenance(vehicleId: string, reason?: string) {
       const v = get().data.vehicles.find((x) => x.id === vehicleId);
-      await apiFetch(`/schools/${school()}/vehicles/${vehicleId}`, { method: "PATCH", body: JSON.stringify({ status: v?.status === "active" ? "maintenance" : "active" }) });
+      const status = v?.status === "active" ? "maintenance" : "active";
+      await apiFetch(`/schools/${school()}/vehicles/${vehicleId}`, { method: "PATCH", body: JSON.stringify(status === "maintenance" ? { status, reason } : { status }) });
+      await reload();
+    },
+    async saveExpense(input: ExpenseInput, expenseId?: string): Promise<Expense> {
+      const path = expenseId ? `/schools/${school()}/expenses/${expenseId}` : `/schools/${school()}/expenses`;
+      const e = await apiFetch<Expense>(path, { method: expenseId ? "PUT" : "POST", body: JSON.stringify(cleanExpense(input)) });
+      await reload();
+      return e;
+    },
+    async deleteExpense(expenseId: string) {
+      await apiFetch(`/schools/${school()}/expenses/${expenseId}`, { method: "DELETE" });
+      await reload();
+    },
+    async savePayee(input: PayeeInput, payeeId?: string): Promise<Payee> {
+      const path = payeeId ? `/schools/${school()}/payees/${payeeId}` : `/schools/${school()}/payees`;
+      const p = await apiFetch<Payee>(path, { method: payeeId ? "PUT" : "POST", body: JSON.stringify(input) });
+      await reload();
+      return p;
+    },
+    async recordSalaries(month: string, paidOn: string, method: ExpenseMethod): Promise<SalaryRun> {
+      const run = await apiFetch<SalaryRun>(`/schools/${school()}/salaries`, { method: "POST", body: JSON.stringify({ month, paidOn, method }) });
+      await reload();
+      return run;
+    },
+    async undoSalaries(runId: string) {
+      await apiFetch(`/schools/${school()}/salaries/${runId}`, { method: "DELETE" });
       await reload();
     },
     async saveVehicle(input: VehicleInput, vehicleId?: string): Promise<Vehicle> {

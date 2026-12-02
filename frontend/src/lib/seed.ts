@@ -9,6 +9,7 @@ import type {
 } from "./types";
 import { addDays, addMonths, atTime, isoDay, overlaps, startOfDay } from "./dates";
 import { SKILL_KEYS } from "./rules";
+import { seedExpenses } from "./seedExpenses";
 
 function prng(seed: number) {
   let a = seed >>> 0;
@@ -464,7 +465,9 @@ export function buildSeed(today = new Date()): DemoData {
     schools,
     branches: BRANCHES,
     instructors: INSTRUCTORS,
-    vehicles: VEHICLES.map((v) => (v.id === "veh-03" ? { ...v, insuranceExpiry: isoDay(addDays(t0, 19)) } : v)),
+    vehicles: VEHICLES.map((v) =>
+      v.id === "veh-03" ? { ...v, insuranceExpiry: isoDay(addDays(t0, 19)) } : v.id === "veh-06" ? { ...v, maintenanceReason: "Gearbox repair", maintenanceSince: isoDay(addDays(t0, -3)) } : v,
+    ),
     packages: PACKAGES,
     students,
     enrolments,
@@ -473,5 +476,6 @@ export function buildSeed(today = new Date()): DemoData {
     reviews,
     leads: [],
     notices: [],
+    ...seedExpenses(t0),
   };
 }

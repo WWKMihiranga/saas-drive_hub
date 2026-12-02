@@ -12,6 +12,7 @@ import { routeList } from '../src/shared/web/routes.js';
 const OTHER = id('sch-02');
 const PACKAGE = { cls: 'B', name: 'Cross tenant', transmission: 'manual', lessons: 10, theoryHours: 4, durationWeeks: 8, price: 30000 };
 const VEHICLE = { branchId: '{branchId}', reg: 'XT 0001', model: 'Cross Tenant', cls: 'B', transmission: 'manual', revenueExpiry: '2030-01-31', insuranceExpiry: '2030-01-31', emissionExpiry: '2030-01-31' };
+const EXPENSE = { category: 'rent', amount: 1000, date: '2026-01-05', method: 'cash' };
 const BRANCH = { name: 'Cross Tenant', address: '1 Main St', town: 'Kandy', hours: '', location: '7.29, 80.63' };
 const INSTRUCTOR_BODY = { branchId: '{branchId}', name: 'Cross Tenant', gender: 'male', licenceNo: 'XT-0001', licenceExpiry: '2030-01-31', years: 1, languages: ['si'], classes: ['B'] };
 
@@ -23,7 +24,7 @@ const CASES: Record<string, unknown> = {
   'PATCH /api/v1/schools/{schoolId}/packages/{packageId}': { visible: false },
   'POST /api/v1/schools/{schoolId}/packages': PACKAGE,
   'PUT /api/v1/schools/{schoolId}/packages/{packageId}': PACKAGE,
-  'PATCH /api/v1/schools/{schoolId}/vehicles/{vehicleId}': { status: 'maintenance' },
+  'PATCH /api/v1/schools/{schoolId}/vehicles/{vehicleId}': { status: 'maintenance', reason: 'Cross tenant' },
   'DELETE /api/v1/schools/{schoolId}/vehicles/{vehicleId}': null,
   'POST /api/v1/schools/{schoolId}/branches': BRANCH,
   'PUT /api/v1/schools/{schoolId}/branches/{branchId}': BRANCH,
@@ -53,6 +54,14 @@ const CASES: Record<string, unknown> = {
   'POST /api/v1/schools/{schoolId}/payments/reminders': null,
   'POST /api/v1/schools/{schoolId}/notices/read': null,
   'POST /api/v1/schools/{schoolId}/enrolments/{enrolmentId}/reapply': { test: 'written' },
+  'POST /api/v1/schools/{schoolId}/expenses': EXPENSE,
+  'PUT /api/v1/schools/{schoolId}/expenses/{expenseId}': EXPENSE,
+  'DELETE /api/v1/schools/{schoolId}/expenses/{expenseId}': null,
+  'POST /api/v1/schools/{schoolId}/payees': { name: 'Cross Tenant', role: 'Cleaner', payType: 'monthly', basic: 30000 },
+  'PUT /api/v1/schools/{schoolId}/payees/{payeeId}': { name: 'Cross Tenant', role: 'Cleaner', payType: 'monthly', basic: 30000 },
+  'GET /api/v1/schools/{schoolId}/salaries': null,
+  'POST /api/v1/schools/{schoolId}/salaries': { month: '2026-01', paidOn: '2026-01-31', method: 'bank' },
+  'DELETE /api/v1/schools/{schoolId}/salaries/{runId}': null,
   // Not tenant-scoped by membership: admin only, and the student's own consents.
   'POST /api/v1/admin/schools/{schoolId}/status': { status: 'suspended' },
   'PUT /api/v1/me/consents/{schoolId}': { share: false },
@@ -89,6 +98,17 @@ async function otherSchoolIds(): Promise<Record<string, string>> {
     const instructor = await one('SELECT id FROM instructor WHERE school_id = $1 LIMIT 1');
     await t.db.query("INSERT INTO instructor_leave (id, instructor_id, school_id, leave_date, status, created_at, updated_at) VALUES ($1, $2, $3, '2030-03-06', 'requested', now(), now())", [ids.leaveId, instructor, OTHER]);
   }
+  // Expenses: a real one each (made once), so only the tenant check can stop the request.
+  const made = async (select: string, insert: string) => {
+    const found = await t.db.query(select, [OTHER]);
+    if (found.rows.length) return found.rows[0].id as string;
+    const newId = randomUUID();
+    await t.db.query(insert, [newId, OTHER]);
+    return newId;
+  };
+  ids.payeeId = await made("SELECT id FROM payee WHERE school_id = $1 LIMIT 1", "INSERT INTO payee (id, school_id, name, role, pay_type, basic, created_at, updated_at) VALUES ($1, $2, 'Other Cleaner', 'Cleaner', 'monthly', 30000, now(), now())");
+  ids.runId = await made("SELECT id FROM salary_run WHERE school_id = $1 LIMIT 1", "INSERT INTO salary_run (id, school_id, month, paid_on, method, gross, employee_epf, employer_epf, etf, net, lines, created_at) VALUES ($1, $2, '2026-01-01', '2026-01-31', 'bank', 30000, 2400, 3600, 900, 27600, '[]', now())");
+  ids.expenseId = await made("SELECT id FROM expense WHERE school_id = $1 LIMIT 1", "INSERT INTO expense (id, school_id, category, amount, spent_on, method, created_at, updated_at) VALUES ($1, $2, 'rent', 50000, '2026-01-02', 'bank', now(), now())");
   return ids;
 }
 
@@ -113,7 +133,10 @@ async function fingerprint(): Promise<string> {
       (SELECT COUNT(*) FROM membership WHERE school_id = $1),
       (SELECT string_agg(s.name || s.town, ',' ORDER BY s.id) FROM student s JOIN enrolment e ON e.student_id = s.id WHERE e.school_id = $1),
       (SELECT COUNT(*) FROM licence_rule WHERE school_id = $1),
-      (SELECT COUNT(*) FROM review WHERE school_id = $1)) AS f`,
+      (SELECT COUNT(*) FROM review WHERE school_id = $1),
+      (SELECT string_agg(category || amount || spent_on, ',' ORDER BY id) FROM expense WHERE school_id = $1),
+      (SELECT string_agg(name || pay_type || basic || active, ',' ORDER BY id) FROM payee WHERE school_id = $1),
+      (SELECT COUNT(*) FROM salary_run WHERE school_id = $1)) AS f`,
     [OTHER],
   );
   return r.rows[0].f;

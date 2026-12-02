@@ -15,6 +15,9 @@ export interface VehicleView {
   insuranceExpiry: LocalDate | null;
   emissionExpiry: LocalDate | null;
   status: string;
+  /** Why it is under maintenance, and since when (null when active). */
+  maintenanceReason: string | null;
+  maintenanceSince: LocalDate | null;
 }
 
 export abstract class Fleet {

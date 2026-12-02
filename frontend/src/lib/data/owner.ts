@@ -1,7 +1,7 @@
 "use client";
 /** api mode: school owner tools (settings, packages, leave, reminders). Each change reloads the portal data. */
 import { useDemo } from "@/lib/store";
-import type { AppointmentInput, BranchInput, CalEvent, Enrolment, Instructor, InstructorInput, LeaveRequest, Payment, StaffMember, Student } from "@/lib/types";
+import type { SalarySheet, AppointmentInput, BranchInput, CalEvent, Enrolment, Instructor, InstructorInput, LeaveRequest, Payment, StaffMember, Student } from "@/lib/types";
 import { apiFetch } from "./api";
 import { USE_API } from "./config";
 
@@ -150,4 +150,9 @@ export async function sendReminder(enrolmentId: string) {
 
 export async function remindOverdue() {
   return apiFetch<{ sent: number }>(`/schools/${school()}/payments/reminders`, { method: "POST" });
+}
+
+/** Salaries tab (api mode): the month's sheet, worked out by the API from pay terms and the calendar. */
+export async function fetchSalarySheet(month: string): Promise<SalarySheet> {
+  return apiFetch<SalarySheet>(`/schools/${school()}/salaries?month=${month}`);
 }

@@ -59,7 +59,7 @@ const insertSchool = (id: string, slug: string, dmtReg: string) =>
 describe('schema migrations', () => {
   it('all migrations applied, and applying again does nothing', async () => {
     const applied = (await db.query('SELECT version FROM schema_history ORDER BY installed_rank')).rows.map((r) => r.version);
-    expect(applied).toEqual(['1', '2', '3', '4', '5', '6']);
+    expect(applied).toEqual(['1', '2', '3', '4', '5', '6', '7']);
     expect(await migrate(url)).toBe(0);
   });
 
@@ -71,7 +71,7 @@ describe('schema migrations', () => {
       'instructor_leave', 'vehicle', 'vehicle_document', 'training_package', 'review', 'student', 'guardian', 'consent', 'data_request', 'enrolment',
       'enrolment_skill', 'stage_transition', 'calendar_event', 'event_attendee', 'event_focus', 'lesson_skill_rating', 'lesson_note', 'instalment', 'payment',
       'payment_allocation', 'gateway_notification', 'notification_outbox', 'notice', 'notification_pref', 'idempotency_key', 'event_publication',
-      'event_publication_archive', 'town',
+      'event_publication_archive', 'town', 'expense', 'payee', 'salary_run',
     ])
       expect(tables, name).toContain(name);
   });
@@ -145,5 +145,20 @@ describe('schema migrations', () => {
       await insertSchool('aaaaaaaa-0000-7000-8000-000000000004', 'case-school', 'DMT/T/4');
       expect((await violation(`INSERT INTO school (id, slug, name, town, district, dmt_reg, phone, monogram, plan_id, created_at, updated_at)
         VALUES ('aaaaaaaa-0000-7000-8000-000000000005', 'CASE-School', 'X', 'Nugegoda', 'Colombo', 'DMT/T/5', '011', 'X', (SELECT id FROM plan WHERE code = 'starter'), now(), now())`)).code).toBe('23505');
+    }));
+  it('expenses: vehicle costs need a vehicle, maintenance a reason, per-lesson pay an instructor', () =>
+    rolledBack(async () => {
+      await insertSchool('aaaaaaaa-0000-7000-8000-000000000006', 'expense-school', 'DMT/T/6');
+      const expense = (category: string, reason: string | null) =>
+        `INSERT INTO expense (id, school_id, category, amount, spent_on, method, reason, created_at, updated_at)
+         VALUES (gen_random_uuid(), 'aaaaaaaa-0000-7000-8000-000000000006', '${category}', 100, '2026-11-01', 'cash', ${reason == null ? 'NULL' : `'${reason}'`}, now(), now())`;
+      await db.query(expense('rent', null));
+      expect((await violation(expense('fuel', null))).message).toContain('ck_expense_vehicle');
+      expect((await violation(expense('maintenance', '  '))).message).toMatch(/ck_expense_(vehicle|reason)/);
+      expect((await violation(expense('rent', null).replace('100,', '0,'))).message).toContain('ck_expense_amount');
+      expect(
+        (await violation(`INSERT INTO payee (id, school_id, name, role, pay_type, lesson_rate, epf, created_at, updated_at)
+          VALUES (gen_random_uuid(), 'aaaaaaaa-0000-7000-8000-000000000006', 'Kamal', 'Cleaner', 'lessons', 500, false, now(), now())`)).message,
+      ).toContain('ck_payee_lessons_instructor');
     }));
 });
