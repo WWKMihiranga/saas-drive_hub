@@ -428,6 +428,12 @@ input.input[type="month"]::-webkit-date-and-time-value {
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+/* Sidebar menu: a thin scrollbar that only shows when the list is taller than the screen. */
+.thin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--color-base-content) 22%, transparent) transparent;
+  scrollbar-gutter: stable;
+}
 /* Arrow link (reference R1) */
 .arrow-link {
   display: inline-flex;

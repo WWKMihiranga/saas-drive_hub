@@ -35,7 +35,7 @@ describe("expense checks", () => {
   });
   it("keeps only the fields of the category, trimmed", () => {
     expect(cleanExpense({ category: "rent", amount: 5, date: "2026-12-01", method: "cash", vehicleId: "v1", litres: 3, vendor: "  Perera   Holdings " })).toEqual({
-      category: "rent", amount: 5, date: "2026-12-01", method: "cash", vehicleId: undefined, reason: undefined, litres: undefined, odometer: undefined, vendor: "Perera Holdings", reference: undefined, note: undefined,
+      category: "rent", amount: 5, date: "2026-12-01", method: "cash", vehicleId: undefined, reason: undefined, litres: undefined, odometer: undefined, vendor: "Perera Holdings", reference: undefined, note: undefined, accountId: undefined, interbank: false,
     });
   });
 });

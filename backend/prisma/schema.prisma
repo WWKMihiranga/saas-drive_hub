@@ -3,11 +3,11 @@
 generator client {
   provider            = "prisma-client"
   output              = "../src/generated/prisma"
+  previewFeatures     = ["partialIndexes"]
   moduleFormat        = "esm"
   runtime             = "nodejs"
   importFileExtension = "js"
 }
-
 
 datasource db {
   provider = "postgresql"
@@ -712,6 +712,8 @@ model School {
   instructor        Instructor[]
   licenceRule       LicenceRule[]
   membership        Membership[]
+  moneyAccount      MoneyAccount?
+  moneyTransfer     MoneyTransfer[]
   payee             Payee[]
   review            Review[]
   salaryRun         SalaryRun[]
@@ -972,32 +974,41 @@ model VehicleDocument {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
 model Expense {
-  id          String     @id(map: "pk_expense") @db.Uuid
-  schoolId    String     @map("school_id") @db.Uuid
-  category    String     @db.VarChar(16)
-  amount      Decimal    @db.Decimal(12, 2)
-  spentOn     DateTime   @map("spent_on") @db.Date
-  method      String     @db.VarChar(10)
-  vehicleId   String?    @map("vehicle_id") @db.Uuid
-  reason      String?    @db.VarChar(200)
-  litres      Decimal?   @db.Decimal(7, 2)
-  odometer    Int?
-  vendor      String?    @db.VarChar(80)
-  reference   String?    @db.VarChar(60)
-  note        String?    @db.VarChar(300)
-  salaryRunId String?    @map("salary_run_id") @db.Uuid
-  payeeId     String?    @map("payee_id") @db.Uuid
-  createdBy   String?    @map("created_by") @db.Uuid
-  createdAt   DateTime   @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime   @map("updated_at") @db.Timestamptz(6)
-  version     BigInt     @default(0)
-  payee       Payee?     @relation(fields: [payeeId], references: [id], onUpdate: NoAction, map: "fk_expense_payee")
-  salaryRun   SalaryRun? @relation(fields: [salaryRunId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_expense_salary_run")
-  school      School     @relation(fields: [schoolId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_expense_school")
-  vehicle     Vehicle?   @relation(fields: [vehicleId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_expense_vehicle")
+  id              String         @id(map: "pk_expense") @db.Uuid
+  schoolId        String         @map("school_id") @db.Uuid
+  category        String         @db.VarChar(16)
+  amount          Decimal        @db.Decimal(12, 2)
+  spentOn         DateTime       @map("spent_on") @db.Date
+  method          String         @db.VarChar(10)
+  vehicleId       String?        @map("vehicle_id") @db.Uuid
+  reason          String?        @db.VarChar(200)
+  litres          Decimal?       @db.Decimal(7, 2)
+  odometer        Int?
+  vendor          String?        @db.VarChar(80)
+  reference       String?        @db.VarChar(60)
+  note            String?        @db.VarChar(300)
+  salaryRunId     String?        @map("salary_run_id") @db.Uuid
+  payeeId         String?        @map("payee_id") @db.Uuid
+  createdBy       String?        @map("created_by") @db.Uuid
+  createdAt       DateTime       @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime       @map("updated_at") @db.Timestamptz(6)
+  version         BigInt         @default(0)
+  accountId       String?        @map("account_id") @db.Uuid
+  transferId      String?        @map("transfer_id") @db.Uuid
+  parentExpenseId String?        @map("parent_expense_id") @db.Uuid
+  interbank       Boolean        @default(false)
+  moneyAccount    MoneyAccount?  @relation(fields: [accountId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_expense_account")
+  expense         Expense?       @relation("expenseToexpense", fields: [parentExpenseId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_expense_parent")
+  otherExpense    Expense[]      @relation("expenseToexpense")
+  payee           Payee?         @relation(fields: [payeeId], references: [id], onUpdate: NoAction, map: "fk_expense_payee")
+  salaryRun       SalaryRun?     @relation(fields: [salaryRunId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_expense_salary_run")
+  school          School         @relation(fields: [schoolId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_expense_school")
+  moneyTransfer   MoneyTransfer? @relation(fields: [transferId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_expense_transfer")
+  vehicle         Vehicle?       @relation(fields: [vehicleId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_expense_vehicle")
 
   @@index([schoolId, spentOn], map: "ix_expense_school")
   @@index([vehicleId, spentOn], map: "ix_expense_vehicle")
+  @@index([accountId, spentOn], map: "ix_expense_account")
   @@map("expense")
 }
 
@@ -1029,22 +1040,72 @@ model Payee {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
 model SalaryRun {
-  id          String    @id(map: "pk_salary_run") @db.Uuid
-  schoolId    String    @map("school_id") @db.Uuid
-  month       DateTime  @db.Date
-  paidOn      DateTime  @map("paid_on") @db.Date
-  method      String    @db.VarChar(10)
-  gross       Decimal   @db.Decimal(12, 2)
-  employeeEpf Decimal   @map("employee_epf") @db.Decimal(12, 2)
-  employerEpf Decimal   @map("employer_epf") @db.Decimal(12, 2)
-  etf         Decimal   @db.Decimal(12, 2)
-  net         Decimal   @db.Decimal(12, 2)
-  lines       Json
-  createdBy   String?   @map("created_by") @db.Uuid
-  createdAt   DateTime  @map("created_at") @db.Timestamptz(6)
-  expense     Expense[]
-  school      School    @relation(fields: [schoolId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_salary_run_school")
+  id           String        @id(map: "pk_salary_run") @db.Uuid
+  schoolId     String        @map("school_id") @db.Uuid
+  month        DateTime      @db.Date
+  paidOn       DateTime      @map("paid_on") @db.Date
+  method       String        @db.VarChar(10)
+  gross        Decimal       @db.Decimal(12, 2)
+  employeeEpf  Decimal       @map("employee_epf") @db.Decimal(12, 2)
+  employerEpf  Decimal       @map("employer_epf") @db.Decimal(12, 2)
+  etf          Decimal       @db.Decimal(12, 2)
+  net          Decimal       @db.Decimal(12, 2)
+  lines        Json
+  createdBy    String?       @map("created_by") @db.Uuid
+  createdAt    DateTime      @map("created_at") @db.Timestamptz(6)
+  accountId    String?       @map("account_id") @db.Uuid
+  expense      Expense[]
+  moneyAccount MoneyAccount? @relation(fields: [accountId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_salary_run_account")
+  school       School        @relation(fields: [schoolId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_salary_run_school")
 
   @@unique([schoolId, month], map: "uk_salary_run_month")
   @@map("salary_run")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model MoneyAccount {
+  id                                                    String          @id(map: "pk_money_account") @db.Uuid
+  schoolId                                              String          @unique(map: "uk_money_account_cash", where: raw("((kind)::text = 'cash'::text)")) @map("school_id") @db.Uuid
+  kind                                                  String          @db.VarChar(4)
+  bank                                                  String?         @db.VarChar(60)
+  branch                                                String?         @db.VarChar(60)
+  accountNo                                             String?         @map("account_no") @db.VarChar(30)
+  openingBalance                                        Decimal         @default(0) @map("opening_balance") @db.Decimal(12, 2)
+  openingDate                                           DateTime?       @map("opening_date") @db.Date
+  active                                                Boolean         @default(true)
+  createdAt                                             DateTime        @map("created_at") @db.Timestamptz(6)
+  updatedAt                                             DateTime        @map("updated_at") @db.Timestamptz(6)
+  version                                               BigInt          @default(0)
+  expense                                               Expense[]
+  school                                                School          @relation(fields: [schoolId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_money_account_school")
+  moneyTransferMoneyTransferFromAccountIdTomoneyAccount MoneyTransfer[] @relation("money_transfer_from_account_idTomoney_account")
+  moneyTransferMoneyTransferToAccountIdTomoneyAccount   MoneyTransfer[] @relation("money_transfer_to_account_idTomoney_account")
+  salaryRun                                             SalaryRun[]
+
+  @@index([schoolId], map: "ix_money_account_school")
+  @@map("money_account")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model MoneyTransfer {
+  id                                                   String        @id(map: "pk_money_transfer") @db.Uuid
+  schoolId                                             String        @map("school_id") @db.Uuid
+  kind                                                 String        @db.VarChar(10)
+  fromAccountId                                        String?       @map("from_account_id") @db.Uuid
+  toAccountId                                          String        @map("to_account_id") @db.Uuid
+  amount                                               Decimal       @db.Decimal(12, 2)
+  onDate                                               DateTime      @map("on_date") @db.Date
+  note                                                 String        @db.VarChar(300)
+  interbank                                            Boolean       @default(false)
+  createdBy                                            String?       @map("created_by") @db.Uuid
+  createdAt                                            DateTime      @map("created_at") @db.Timestamptz(6)
+  expense                                              Expense[]
+  moneyAccountMoneyTransferFromAccountIdTomoneyAccount MoneyAccount? @relation("money_transfer_from_account_idTomoney_account", fields: [fromAccountId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_money_transfer_from")
+  school                                               School        @relation(fields: [schoolId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_money_transfer_school")
+  moneyAccountMoneyTransferToAccountIdTomoneyAccount   MoneyAccount  @relation("money_transfer_to_account_idTomoney_account", fields: [toAccountId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_money_transfer_to")
+
+  @@index([schoolId, onDate], map: "ix_money_transfer_school")
+  @@map("money_transfer")
 }

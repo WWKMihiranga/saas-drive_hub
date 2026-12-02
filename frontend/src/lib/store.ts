@@ -7,11 +7,12 @@
  */
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
-import type { CalEvent, DemoData, Enrolment, EventStatus, Expense, ExpenseInput, ExpenseMethod, FailDetails, Locale, Package, PackageInput, Payee, PayeeInput, PaymentMethod, PriorLicence, Role, SalaryRun, Session, Skills, Stage, StartPoint, Student, Vehicle, VehicleInput } from "./types";
+import type { CalEvent, DemoData, Enrolment, EventStatus, Expense, ExpenseInput, ExpenseMethod, FailDetails, MoneyAccount, MoneyAccountInput, MoneyTransfer, TransferInput, Locale, Package, PackageInput, Payee, PayeeInput, PaymentMethod, PriorLicence, Role, SalaryRun, Session, Skills, Stage, StartPoint, Student, Vehicle, VehicleInput } from "./types";
 import { buildSeed } from "./seed";
 import { isoDay } from "./dates";
 import { normalizeReg, startFields } from "./rules";
 import { cleanExpense, salaryRunOf, salarySheet } from "./expenses";
+import { INTERBANK_FEE, transferOf } from "./cashbook";
 import { USE_API } from "./data/config";
 import { EMPTY_DATA, apiActions } from "./data/portal";
 
@@ -75,7 +76,12 @@ interface Actions {
   /** Salaries: someone's pay terms (add with no id). */
   savePayee: (input: PayeeInput, payeeId?: string) => MaybePromise<Payee>;
   /** "Record as paid": the month's salary sheet and its salary expenses. */
-  recordSalaries: (month: string, paidOn: string, method: ExpenseMethod) => MaybePromise<SalaryRun>;
+  recordSalaries: (month: string, paidOn: string, method: ExpenseMethod, accountId?: string) => MaybePromise<SalaryRun>;
+  /** Cash book: add (no id) or edit a bank account, or the main cash book's opening balance. */
+  saveAccount: (input: MoneyAccountInput, accountId?: string) => MaybePromise<MoneyAccount>;
+  /** "Record transaction": deposit, withdrawal or other; between two banks, the Rs 25 fee is its own expense. */
+  recordTransfer: (input: TransferInput) => MaybePromise<MoneyTransfer>;
+  deleteTransfer: (transferId: string) => MaybePromise<void>;
   undoSalaries: (runId: string) => MaybePromise<void>;
   /** Vehicles page: add (no id) or edit a vehicle of the signed-in school. */
   saveVehicle: (input: VehicleInput, vehicleId?: string) => MaybePromise<Vehicle>;
@@ -259,15 +265,21 @@ export const useDemo = create<State & Actions>()(
         const list = data.expenses ?? [];
         const old = list.find((e) => e.id === expenseId);
         if (old?.salaryRunId) throw new Error("This is part of a salary run. Undo the run on the Salaries tab to change it.");
+        if (old?.transferId || old?.parentExpenseId) throw new Error("This inter-bank fee goes with its transaction. Change or delete that instead.");
         const e: Expense = { ...cleanExpense(input), id: old?.id ?? uid("exp") };
-        const expenses = (old ? list.map((x) => (x.id === old.id ? e : x)) : [e, ...list]).sort((a, b) => b.date.localeCompare(a.date));
+        // The Rs 25 fee follows the expense: removed, and added again if it still applies.
+        const rest = (old ? list.map((x) => (x.id === old.id ? e : x)) : [e, ...list]).filter((x) => x.parentExpenseId !== e.id);
+        if (e.interbank) rest.push({ id: uid("exp"), category: "bank_charges", amount: INTERBANK_FEE, date: e.date, method: "bank", accountId: e.accountId, parentExpenseId: e.id, note: `Inter-bank transfer fee · ${e.vendor ?? e.category}` });
+        const expenses = rest.sort((a, b) => b.date.localeCompare(a.date));
         set({ data: { ...data, expenses } });
         return e;
       },
       deleteExpense: (expenseId) => {
         const { data } = get();
-        if (data.expenses?.find((e) => e.id === expenseId)?.salaryRunId) throw new Error("This is part of a salary run. Undo the run on the Salaries tab to change it.");
-        set({ data: { ...data, expenses: (data.expenses ?? []).filter((e) => e.id !== expenseId) } });
+        const e = data.expenses?.find((x) => x.id === expenseId);
+        if (e?.salaryRunId) throw new Error("This is part of a salary run. Undo the run on the Salaries tab to change it.");
+        if (e?.transferId || e?.parentExpenseId) throw new Error("This inter-bank fee goes with its transaction. Change or delete that instead.");
+        set({ data: { ...data, expenses: (data.expenses ?? []).filter((x) => x.id !== expenseId && x.parentExpenseId !== expenseId) } });
       },
       savePayee: (input, payeeId) => {
         const { data } = get();
@@ -286,15 +298,36 @@ export const useDemo = create<State & Actions>()(
         set({ data: { ...data, payees: payeeId ? list.map((x) => (x.id === payeeId ? p : x)) : [...list, p] } });
         return p;
       },
-      recordSalaries: (month, paidOn, method) => {
+      recordSalaries: (month, paidOn, method, accountId) => {
         const { data } = get();
         const runs = data.salaryRuns ?? [];
         if (runs.some((r) => r.month === month)) throw new Error("Salaries for this month are already recorded. Undo that run to record it again.");
         const sheet = salarySheet(month, data.payees ?? [], data.events, [], (id) => data.instructors.find((i) => i.id === id)?.name);
         if (!sheet.lines.some((l) => l.gross > 0)) throw new Error("No one has pay for this month. Add pay terms first.");
-        const { run, expenses } = salaryRunOf(sheet, paidOn, method, uid("run"), () => uid("exp"));
+        const bank = data.accounts?.find((a) => a.id === accountId && a.kind === "bank")?.id;
+        const { run, expenses } = salaryRunOf(sheet, paidOn, method, uid("run"), () => uid("exp"), bank);
         set({ data: { ...data, salaryRuns: [run, ...runs].sort((a, b) => b.month.localeCompare(a.month)), expenses: [...expenses, ...(data.expenses ?? [])].sort((a, b) => b.date.localeCompare(a.date)) } });
         return run;
+      },
+      saveAccount: (input, accountId) => {
+        const { data } = get();
+        const list = data.accounts ?? [];
+        const old = list.find((a) => a.id === accountId);
+        const a: MoneyAccount =
+          old?.kind === "cash"
+            ? { ...old, openingBalance: input.openingBalance, openingDate: input.openingDate || undefined }
+            : { kind: "bank", id: old?.id ?? uid("acc"), bank: input.bank?.trim(), branch: input.branch?.trim() || undefined, accountNo: input.accountNo?.trim(), openingBalance: input.openingBalance, openingDate: input.openingDate || undefined, active: input.active };
+        set({ data: { ...data, accounts: old ? list.map((x) => (x.id === old.id ? a : x)) : [...list, a] } });
+        return a;
+      },
+      recordTransfer: (input) => {
+        const { data } = get();
+        const { transfer, fee } = transferOf(input, data.accounts ?? [], uid("trf"), uid("exp"));
+        set({ data: { ...data, transfers: [transfer, ...(data.transfers ?? [])], expenses: fee ? [fee, ...(data.expenses ?? [])].sort((a, b) => b.date.localeCompare(a.date)) : data.expenses } });
+        return transfer;
+      },
+      deleteTransfer: (transferId) => {
+        set(({ data }) => ({ data: { ...data, transfers: (data.transfers ?? []).filter((t) => t.id !== transferId), expenses: (data.expenses ?? []).filter((e) => e.transferId !== transferId) } }));
       },
       undoSalaries: (runId) => {
         set(({ data }) => ({ data: { ...data, salaryRuns: (data.salaryRuns ?? []).filter((r) => r.id !== runId), expenses: (data.expenses ?? []).filter((e) => e.salaryRunId !== runId) } }));

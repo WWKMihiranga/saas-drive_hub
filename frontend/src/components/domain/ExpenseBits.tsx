@@ -1,4 +1,4 @@
-import { Banknote, Building2, CreditCard, Ellipsis, Fuel, Landmark, PenLine, ReceiptText, ShieldCheck, Users, Wrench, Zap } from "lucide-react";
+import { BadgePercent, Banknote, Building2, CreditCard, Ellipsis, Fuel, Landmark, PenLine, ReceiptText, ShieldCheck, Users, Wrench, Zap } from "lucide-react";
 import { CATEGORY_LABEL, EXPENSE_METHOD_LABEL } from "@/lib/expenses";
 import { cn } from "@/lib/format";
 import type { ExpenseCategory, ExpenseMethod } from "@/lib/types";
@@ -11,6 +11,7 @@ export const CATEGORY_ICON: Record<ExpenseCategory, typeof Fuel> = {
   maintenance: Wrench,
   insurance: ShieldCheck,
   salary: Users,
+  bank_charges: BadgePercent,
   other: Ellipsis,
 };
 

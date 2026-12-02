@@ -16,6 +16,7 @@ import { fetchSalarySheet } from "@/lib/data/owner";
 import { EPF_EMPLOYEE_PERCENT, EPF_EMPLOYER_PERCENT, ETF_PERCENT, EXPENSE_METHOD_LABEL, MINIMUM_MONTHLY_WAGE, PAY_TYPE_LABEL, monthLabel, recentMonths, salarySheet, salaryTable } from "@/lib/expenses";
 import { useSchoolView } from "@/lib/hooks";
 import { useDemo } from "@/lib/store";
+import { accountName } from "@/lib/cashbook";
 import { isoDay } from "@/lib/dates";
 import { cn, fmtDate, rs } from "@/lib/format";
 import type { ExpenseMethod, Payee, SalaryLine, SalarySheet } from "@/lib/types";
@@ -330,6 +331,8 @@ function RecordDialog({ open, onClose, sheet }: { open: boolean; onClose: () => 
   const last = isoDay(new Date(y, m, 0));
   const [paidOn, setPaidOn] = useState(last < today ? last : today);
   const [method, setMethod] = useState<ExpenseMethod>("bank");
+  const banks = (useDemo((s) => s.data.accounts) ?? []).filter((a) => a.kind === "bank" && a.active);
+  const [accountId, setAccountId] = useState(banks[0]?.id ?? "");
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const paid = sheet.lines.filter((l) => l.gross > 0);
@@ -338,7 +341,7 @@ function RecordDialog({ open, onClose, sheet }: { open: boolean; onClose: () => 
   const save = async () => {
     if (!paidOn || paidOn < first || paidOn > today) return setError(`Choose a date from ${day(first)} to today.`);
     setBusy(true);
-    const ok = await attemptForm(() => record(sheet.month, paidOn, method), (_f, msg) => setError(msg), "Couldn't record the salaries");
+    const ok = await attemptForm(() => record(sheet.month, paidOn, method, accountId || undefined), (_f, msg) => setError(msg), "Couldn't record the salaries");
     setBusy(false);
     if (!ok) return;
     onClose();
@@ -408,6 +411,17 @@ function RecordDialog({ open, onClose, sheet }: { open: boolean; onClose: () => 
               })}
             />
           </Field>
+          {banks.length > 0 && (
+            <Field label="Paid from" id="sal-account" className="sm:col-span-2">
+              <Select
+                id="sal-account"
+                label="Paid from"
+                value={accountId}
+                onChange={(v) => (setAccountId(v), setMethod(v ? "bank" : "cash"))}
+                options={[{ value: "", label: "Main cash book" }, ...banks.map((a) => ({ value: a.id, label: accountName(a), hint: a.branch }))]}
+              />
+            </Field>
+          )}
         </div>
       </div>
     </Dialog>

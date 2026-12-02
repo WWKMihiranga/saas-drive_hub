@@ -5,7 +5,8 @@
  */
 import { isoDay } from "./dates";
 import { payFor, salaryRunOf, salaryTotals } from "./expenses";
-import type { Expense, Payee, SalaryLine, SalaryRun } from "./types";
+import { INTERBANK_FEE } from "./cashbook";
+import type { Expense, MoneyAccount, MoneyTransfer, Payee, SalaryLine, SalaryRun } from "./types";
 
 /** Same small PRNG as the main seed (deterministic per day). */
 function prng(seed: number) {
@@ -30,7 +31,11 @@ const PAST_LESSONS: Record<string, [number, number]> = { "ins-01": [38, 2], "ins
 
 const PETROL = 299; // Rs per litre (92 octane)
 
-export function seedExpenses(today: Date): { expenses: Expense[]; payees: Payee[]; salaryRuns: SalaryRun[] } {
+export const SEED_CASH = "acc-cash";
+const BOC = "acc-boc";
+const SAMPATH = "acc-sampath";
+
+export function seedExpenses(today: Date): { expenses: Expense[]; payees: Payee[]; salaryRuns: SalaryRun[]; accounts: MoneyAccount[]; transfers: MoneyTransfer[] } {
   const r = prng(20261202);
   const todayIso = isoDay(today);
   let n = 0;
@@ -41,14 +46,30 @@ export function seedExpenses(today: Date): { expenses: Expense[]; payees: Payee[
     const last = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
     return isoDay(new Date(first.getFullYear(), first.getMonth(), Math.min(d, last)));
   };
+  // Paid by bank or card: from the Bank of Ceylon account unless said otherwise.
   const add = (e: Omit<Expense, "id">) => {
-    if (e.date <= todayIso) expenses.push({ id: id(), ...e });
+    if (e.date > todayIso) return;
+    const x: Expense = { id: id(), ...e, accountId: e.accountId ?? (e.method === "bank" || e.method === "card" ? BOC : undefined) };
+    expenses.push(x);
+    if (x.interbank) expenses.push({ id: id(), category: "bank_charges", amount: INTERBANK_FEE, date: x.date, method: "bank", accountId: x.accountId, parentExpenseId: x.id, note: `Inter-bank transfer fee · ${x.vendor}` });
+  };
+  const transfers: MoneyTransfer[] = [];
+  const move = (t: Omit<MoneyTransfer, "id" | "interbank"> & { interbank?: boolean }) => {
+    if (t.date > todayIso) return;
+    const x: MoneyTransfer = { id: `trf-${String(transfers.length + 1).padStart(3, "0")}`, interbank: false, ...t };
+    transfers.push(x);
+    if (x.interbank) expenses.push({ id: id(), category: "bank_charges", amount: INTERBANK_FEE, date: x.date, method: "bank", accountId: x.fromAccountId, transferId: x.id, note: `Inter-bank transfer fee · ${x.note}` });
   };
 
   for (let m = 3; m >= 0; m--) {
     const ym = day(m, 1).slice(0, 7).replace("-", "");
     add({ category: "rent", amount: 85000, date: day(m, 1), method: "bank", vendor: "Perera Holdings", reference: `RENT-${ym}`, note: "Nugegoda office and yard" });
-    add({ category: "rent", amount: 45000, date: day(m, 2), method: "bank", vendor: "Wijesinghe Stores", reference: `KTW-${ym}`, note: "Kottawa branch" });
+    add({ category: "rent", amount: 45000, date: day(m, 2), method: "bank", accountId: SAMPATH, interbank: true, vendor: "Wijesinghe Stores", reference: `KTW-${ym}`, note: "Kottawa branch" });
+    // Cash banked twice a month; petty cash drawn once; the Kottawa account topped up from BOC (another bank).
+    move({ kind: "deposit", fromAccountId: SEED_CASH, toAccountId: BOC, amount: 75000, date: day(m, 12), note: "Cash collections banked" });
+    move({ kind: "deposit", fromAccountId: SEED_CASH, toAccountId: BOC, amount: 40000, date: day(m, 26), note: "Cash collections banked" });
+    move({ kind: "withdrawal", fromAccountId: BOC, toAccountId: SEED_CASH, amount: 20000, date: day(m, 16), note: "Petty cash for fuel" });
+    move({ kind: "withdrawal", fromAccountId: BOC, toAccountId: SAMPATH, amount: 60000, date: day(m, 1), note: "Kottawa branch rent and bills", interbank: true });
     add({ category: "utilities", amount: 8600 + Math.round(r() * 2400), date: day(m, 10), method: "bank", vendor: "CEB", note: "Electricity" });
     add({ category: "utilities", amount: 1900 + Math.round(r() * 600), date: day(m, 12), method: "cash", vendor: "NWSDB", note: "Water" });
     add({ category: "utilities", amount: 6490, date: day(m, 15), method: "card", vendor: "SLT-Mobitel", note: "Fibre internet and office phone" });
@@ -91,10 +112,17 @@ export function seedExpenses(today: Date): { expenses: Expense[]; payees: Payee[
       return { payeeId: p.id, instructorId: p.instructorId, name: p.name, role: p.role, payType: p.payType, lessonRate: p.lessonRate, ...payFor(p, done, noShows) };
     });
     const sheet = { month, lines, totals: salaryTotals(lines) };
-    const { run, expenses: paid } = salaryRunOf(sheet, day(m, 31), "bank", `run-${month}`, id);
+    const { run, expenses: paid } = salaryRunOf(sheet, day(m, 31), "bank", `run-${month}`, id, BOC);
     salaryRuns.push(run);
     expenses.push(...paid);
   }
 
-  return { expenses: expenses.sort((a, b) => b.date.localeCompare(a.date)), payees: SEED_PAYEES, salaryRuns: salaryRuns.reverse() };
+  move({ kind: "other", toAccountId: BOC, amount: 300000, date: day(3, 4), note: "Owner's capital for the new car" });
+  const opened = day(3, 1);
+  const accounts: MoneyAccount[] = [
+    { id: SEED_CASH, kind: "cash", openingBalance: 85000, openingDate: opened, active: true },
+    { id: BOC, kind: "bank", bank: "Bank of Ceylon", branch: "Nugegoda", accountNo: "0081 2345 6781", openingBalance: 760000, openingDate: opened, active: true },
+    { id: SAMPATH, kind: "bank", bank: "Sampath Bank", branch: "Kottawa", accountNo: "1023 5560 4471", openingBalance: 65000, openingDate: opened, active: true },
+  ];
+  return { expenses: expenses.sort((a, b) => b.date.localeCompare(a.date)), payees: SEED_PAYEES, salaryRuns: salaryRuns.reverse(), accounts, transfers: transfers.sort((a, b) => b.date.localeCompare(a.date)) };
 }

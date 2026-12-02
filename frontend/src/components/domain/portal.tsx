@@ -16,7 +16,7 @@ export function PageHeader({ eyebrow, title, sub, actions }: { eyebrow?: string;
         <h1 className="t-h1 mt-1">{title}</h1>
         {sub && <p className="mt-1.5 text-muted">{sub}</p>}
       </div>
-      {actions && <div className="flex shrink-0 flex-wrap gap-2">{actions}</div>}
+      {actions && <div className="flex w-full shrink-0 flex-wrap gap-2 sm:w-auto [&>*]:flex-auto [&>*]:whitespace-nowrap sm:[&>*]:flex-none">{actions}</div>}
     </div>
   );
 }

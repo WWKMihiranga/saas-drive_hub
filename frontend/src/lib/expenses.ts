@@ -7,7 +7,7 @@ import { periodRange, type Period } from "./payments";
 import type { ExportTable } from "./export";
 import type { CalEvent, Expense, ExpenseCategory, ExpenseInput, ExpenseMethod, Payee, PayType, SalaryLine, SalaryRun, SalarySheet, SalaryTotals, Vehicle } from "./types";
 
-export const CATEGORIES: ExpenseCategory[] = ["rent", "utilities", "stationery", "fuel", "maintenance", "insurance", "salary", "other"];
+export const CATEGORIES: ExpenseCategory[] = ["rent", "utilities", "stationery", "fuel", "maintenance", "insurance", "salary", "bank_charges", "other"];
 
 export const CATEGORY_LABEL: Record<ExpenseCategory, string> = {
   rent: "Rent",
@@ -17,6 +17,7 @@ export const CATEGORY_LABEL: Record<ExpenseCategory, string> = {
   maintenance: "Maintenance",
   insurance: "Insurance",
   salary: "Salaries",
+  bank_charges: "Bank charges",
   other: "Other",
 };
 
@@ -29,6 +30,7 @@ export const CATEGORY_HINT: Record<ExpenseCategory, string> = {
   maintenance: "Repairs and service, by vehicle",
   insurance: "Vehicle or office cover",
   salary: "Bonus, advance or casual pay",
+  bank_charges: "Account and transfer fees",
   other: "Anything else",
 };
 
@@ -56,6 +58,7 @@ export function checkExpense(e: ExpenseInput, today = isoDay(new Date())): { fie
   if (e.category === "fuel" && e.litres != null && !(e.litres > 0 && e.litres < 1000)) return { field: "litres", message: "Check the litres." };
   if (e.category === "fuel" && e.odometer != null && !(e.odometer >= 0 && e.odometer <= 9_999_999)) return { field: "odometer", message: "Check the odometer reading." };
   if (e.category === "other" && !(e.note ?? "").trim()) return { field: "note", message: "Say what it was for." };
+  if (e.interbank && e.method === "bank" && !e.accountId) return { field: "interbank", message: "The inter-bank fee applies to payments from a bank account." };
   return null;
 }
 
@@ -75,6 +78,9 @@ export function cleanExpense(e: ExpenseInput): ExpenseInput {
     vendor: t(e.vendor),
     reference: t(e.reference),
     note: t(e.note),
+    accountId: e.accountId || undefined,
+    // The fee is for a bank transfer from one of the school's banks.
+    interbank: e.category !== "bank_charges" && e.method === "bank" && !!e.accountId && !!e.interbank,
   };
 }
 
@@ -224,14 +230,14 @@ export function salarySheet(month: string, payees: Payee[], events: Pick<CalEven
 }
 
 /** "Record as paid": the run and its expenses (one per person, plus the employer's EPF/ETF), as the API stores them. */
-export function salaryRunOf(sheet: SalarySheet, paidOn: string, method: ExpenseMethod, id: string, nextId: () => string): { run: SalaryRun; expenses: Expense[] } {
+export function salaryRunOf(sheet: SalarySheet, paidOn: string, method: ExpenseMethod, id: string, nextId: () => string, accountId?: string): { run: SalaryRun; expenses: Expense[] } {
   const lines = sheet.lines.filter((l) => l.gross > 0);
   const t = salaryTotals(lines);
-  const run: SalaryRun = { id, month: sheet.month, paidOn, method, lines, ...t };
+  const run: SalaryRun = { id, month: sheet.month, paidOn, method, accountId, lines, ...t };
   const label = monthLabel(sheet.month);
-  const expenses: Expense[] = lines.map((l) => ({ id: nextId(), category: "salary", amount: l.gross, date: paidOn, method, vendor: l.name, note: `${label} salary (${l.role})`, salaryRunId: id, payeeId: l.payeeId }));
+  const expenses: Expense[] = lines.map((l) => ({ id: nextId(), category: "salary", amount: l.gross, date: paidOn, method, vendor: l.name, note: `${label} salary (${l.role})`, salaryRunId: id, payeeId: l.payeeId, accountId }));
   const employer = round2(t.employerEpf + t.etf);
-  if (employer > 0) expenses.push({ id: nextId(), category: "salary", amount: employer, date: paidOn, method, vendor: "EPF / ETF", note: `${label} employer EPF 12% and ETF 3%`, salaryRunId: id });
+  if (employer > 0) expenses.push({ id: nextId(), category: "salary", amount: employer, date: paidOn, method, vendor: "EPF / ETF", note: `${label} employer EPF 12% and ETF 3%`, salaryRunId: id, accountId });
   return { run, expenses };
 }
 

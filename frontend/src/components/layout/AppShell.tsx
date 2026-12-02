@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   Bell, BookOpenCheck, Building2, CalendarDays, Car, ChartColumn, CirclePlus, ClipboardList, CreditCard, Gauge, GraduationCap,
   Home, LayoutDashboard, ListChecks, Menu as MenuIcon, PanelLeftClose, PanelLeftOpen, Route, Settings,
-  UserRound, Users, Wallet, X, Clock3, Scale, AlarmClock, BellOff, CalendarClock, FileWarning, Flag, IdCard, ReceiptText,
+  UserRound, Users, Wallet, X, Clock3, Scale, AlarmClock, BellOff, CalendarClock, FileWarning, Flag, IdCard, ReceiptText, BookOpenText,
 } from "lucide-react";
 import { Logo, PersonAvatar } from "@/components/ui/Brand";
 import { InlinePreferences, LocaleSwitcher, RoleSwitcher, ThemeToggle } from "./Controls";
@@ -28,6 +28,8 @@ interface NavItem {
   icon: typeof Home;
   tab?: boolean;
   primary?: boolean;
+  /** Sidebar section heading this item starts (school portal). */
+  section?: string;
 }
 
 function useNav(area: Area): NavItem[] {
@@ -59,11 +61,16 @@ function useNav(area: Area): NavItem[] {
       return [
         { href: "/school/", label: "Dashboard", icon: LayoutDashboard },
         { href: "/school/calendar/", label: "Calendar", icon: CalendarDays },
-        { href: "/school/students/", label: "Students", icon: Users },
+        { href: "/school/students/", label: "Students", icon: Users, section: "Students" },
         { href: "/school/enrol/", label: "Enrol walk-in", icon: CirclePlus },
-        { href: "/school/payments/", label: "Payments", icon: CreditCard },
-        ...(money ? [{ href: "/school/expenses/", label: "Expenses", icon: ReceiptText }] : []),
-        { href: "/school/packages/", label: "Packages", icon: ClipboardList },
+        { href: "/school/payments/", label: "Payments", icon: CreditCard, section: "Money" },
+        ...(money
+          ? [
+              { href: "/school/expenses/", label: "Expenses", icon: ReceiptText },
+              { href: "/school/cashbook/", label: "Cash book", icon: BookOpenText },
+            ]
+          : []),
+        { href: "/school/packages/", label: "Packages", icon: ClipboardList, section: "School" },
         { href: "/school/instructors/", label: "Instructors", icon: GraduationCap },
         { href: "/school/vehicles/", label: "Vehicles", icon: Car },
         { href: "/school/reports/", label: "Reports", icon: ChartColumn },
@@ -128,11 +135,11 @@ export function AppShell({ area, children }: { area: Area; children: React.React
           ? "Pradeep Rodrigo"
           : "Nadia (DriveHub)";
 
-  const renderNav = (onNavigate?: () => void) => (
-    <nav className="flex flex-col gap-1" aria-label={`${areaTitle} navigation`}>
+  const renderNav = (onNavigate?: () => void, rail = true) => (
+    <nav className="flex flex-col gap-0.5" aria-label={`${areaTitle} navigation`}>
       {nav.map((n) => {
         const active = isActive(n.href);
-        return (
+        const link = (
           <Link
             key={n.href}
             href={n.href}
@@ -140,14 +147,26 @@ export function AppShell({ area, children }: { area: Area; children: React.React
             aria-current={active ? "page" : undefined}
             title={collapsed ? n.label : undefined}
             className={cn(
-              "group flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors md:max-xl:justify-center md:max-xl:px-0",
+              "group flex h-10 shrink-0 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors",
+              rail && "md:max-xl:justify-center md:max-xl:px-0",
               active ? "bg-primary text-[#161a2b]" : "text-base-content/75 hover:bg-base-200 hover:text-base-content",
-              collapsed && "xl:justify-center xl:px-0",
+              rail && collapsed && "xl:justify-center xl:px-0",
             )}
           >
             <n.icon className={cn("size-[1.15rem] shrink-0", !active && "group-hover-wiggle")} aria-hidden />
-            <span className={cn("truncate whitespace-nowrap md:max-xl:sr-only", collapsed && "xl:sr-only")}>{n.label}</span>
+            <span className={cn("truncate whitespace-nowrap", rail && "md:max-xl:sr-only", rail && collapsed && "xl:sr-only")}>{n.label}</span>
           </Link>
+        );
+        if (!n.section) return link;
+        // A short heading in the full sidebar; a thin divider on the icon rail.
+        const label = rail ? cn("md:max-xl:hidden", collapsed && "xl:hidden") : "";
+        const line = rail ? cn("hidden md:max-xl:block", collapsed && "xl:block") : "hidden";
+        return (
+          <div key={n.href} className="contents">
+            <p className={cn("t-eyebrow mb-1 mt-4 px-3 text-[0.68rem] text-muted", label)}>{n.section}</p>
+            <span className={cn("mx-3 my-2 h-px shrink-0 bg-base-300", line)} aria-hidden />
+            {link}
+          </div>
         );
       })}
     </nav>
@@ -158,13 +177,13 @@ export function AppShell({ area, children }: { area: Area; children: React.React
       {/* Sidebar (tablet and small laptop: icon rail, xl desktop: full and collapsible) */}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-30 hidden flex-col overflow-x-hidden overflow-y-auto border-r border-base-300 bg-base-100 px-3 py-4 transition-[width] duration-300 md:flex",
+          "fixed inset-y-0 left-0 z-30 hidden flex-col overflow-hidden border-r border-base-300 bg-base-100 py-4 transition-[width] duration-300 md:flex",
           // Full sidebar from xl only (icon rail on tablets and small laptops). Mutually exclusive: two xl:w-* utilities at once resolve by stylesheet order, not class order.
           "md:w-[72px]",
           collapsed ? "xl:w-[72px]" : "xl:w-[264px]",
         )}
       >
-        <Link href="/" className="mb-6 flex h-10 items-center px-2" aria-label="DriveHub LK home">
+        <Link href="/" className="mx-3 mb-5 flex h-10 shrink-0 items-center px-2" aria-label="DriveHub LK home">
           <span className={cn("md:hidden", !collapsed && "xl:inline")}>
             <Logo />
           </span>
@@ -175,11 +194,12 @@ export function AppShell({ area, children }: { area: Area; children: React.React
             </svg>
           </span>
         </Link>
-        <div className={cn("hidden", !collapsed && "xl:block")}>
-          <p className="t-eyebrow mb-2 px-3 text-muted">{areaTitle}</p>
+        <div className={cn("hidden shrink-0 px-3", !collapsed && "xl:block")}>
+          <p className="t-eyebrow mb-2 truncate px-3 text-muted">{areaTitle}</p>
         </div>
-        {renderNav()}
-        <div className="mt-auto space-y-2">
+        {/* Only the menu scrolls; the logo and the profile stay put. */}
+        <div className="thin-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden pl-3 pr-1.5">{renderNav()}</div>
+        <div className="mx-3 mt-3 shrink-0 space-y-2 border-t border-base-300 pt-3">
           <button
             onClick={() => setCollapsed((c) => !c)}
             className={cn(
@@ -287,7 +307,7 @@ export function AppShell({ area, children }: { area: Area; children: React.React
                 <X className="size-5" />
               </button>
             </div>
-            {renderNav(() => setSheet(false))}
+            {renderNav(() => setSheet(false), false)}
             <InlinePreferences className="mt-auto pt-6" />
           </div>
         </div>

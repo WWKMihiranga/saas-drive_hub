@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Car, Check } from "lucide-react";
+import { BookOpenText, Car, Check, Landmark } from "lucide-react";
 import { Dialog } from "@/components/ui/Dialog";
 import { Field, describedBy } from "@/components/ui/Field";
 import { Select } from "@/components/ui/Select";
@@ -11,6 +11,7 @@ import { CATEGORIES, CATEGORY_HINT, CATEGORY_LABEL, EXPENSE_METHOD_LABEL, checkE
 import { useSchoolView } from "@/lib/hooks";
 import { useDemo } from "@/lib/store";
 import { isoDay } from "@/lib/dates";
+import { INTERBANK_FEE, accountName } from "@/lib/cashbook";
 import { cn, rs } from "@/lib/format";
 import type { Expense, ExpenseCategory, ExpenseInput, ExpenseMethod } from "@/lib/types";
 
@@ -44,6 +45,10 @@ export function ExpenseDialog({
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
   const fleet = vehicles.filter((v) => v.status !== "retired" || v.id === form.vehicleId);
+  // "Paid from": the main cash book or one of the school's bank accounts (owner and accountant only).
+  const accounts = useDemo((s) => s.data.accounts);
+  const banks = (accounts ?? []).filter((a) => a.kind === "bank" && (a.active || a.id === form.accountId));
+  const fromBank = banks.find((a) => a.id === form.accountId);
 
   const set = <K extends keyof ExpenseInput>(k: K, v: ExpenseInput[K]) => {
     setForm((f) => ({ ...f, [k]: v }));
@@ -203,6 +208,29 @@ export function ExpenseDialog({
                 })}
               />
             </Field>
+            {!fuelOnly && banks.length > 0 && (
+              <Field label="Paid from" id="exp-account" error={errors.accountId}>
+                <Select
+                  id="exp-account"
+                  label="Paid from"
+                  value={form.accountId ?? ""}
+                  onChange={(v) => setForm((f) => ({ ...f, accountId: v || undefined, interbank: v ? f.interbank : false, method: v && f.method === "cash" ? "bank" : !v && f.method === "bank" ? "cash" : f.method }))}
+                  options={[
+                    { value: "", label: "Main cash book", icon: <BookOpenText className="size-4" /> },
+                    ...banks.map((a) => ({ value: a.id, label: accountName(a), hint: a.branch, icon: <Landmark className="size-4" /> })),
+                  ]}
+                />
+              </Field>
+            )}
+            {fromBank && form.method === "bank" && c !== "bank_charges" && (
+              <label className="flex items-start gap-3 rounded-xl bg-base-200 px-4 py-3 text-sm sm:col-span-2">
+                <input type="checkbox" className="checkbox checkbox-primary mt-0.5 size-5" checked={!!form.interbank} onChange={(e) => set("interbank", e.target.checked)} />
+                <span>
+                  <span className="block font-medium">To an account at another bank</span>
+                  <span className="text-muted">Logs a separate Rs {INTERBANK_FEE} inter-bank fee from {accountName(fromBank)}.</span>
+                </span>
+              </label>
+            )}
             <Field label="Receipt no. (optional)" id="exp-reference" error={errors.reference}>
               <input id="exp-reference" className="input field-border h-12" maxLength={60} value={form.reference ?? ""} onChange={(e) => set("reference", e.target.value)} />
             </Field>

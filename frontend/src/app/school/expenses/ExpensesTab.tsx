@@ -72,7 +72,7 @@ export function ExpensesTab() {
 
   const toggleSort = (key: ExpenseSortKey) => setSort((s) => (s.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: key === "date" || key === "amount" ? "desc" : "asc" }));
   const sortId = SORTS.find(([, s]) => s.key === sort.key && s.dir === sort.dir)?.[0] ?? "date-desc";
-  const edit = (e: Expense) => (e.salaryRunId ? toast("Part of a salary run", "Undo that month on the Salaries tab to change it.", "info") : setEditing((d) => ({ open: true, expense: e, n: d.n + 1 })));
+  const edit = (e: Expense) => setEditing((d) => ({ open: true, expense: e, n: d.n + 1 }));
 
   const scope = () => {
     const [lo, hi] = periodRange(period === "next30" ? "all" : period, new Date(), from, to);
@@ -97,9 +97,9 @@ export function ExpensesTab() {
   };
 
   const actions = (e: Expense) =>
-    e.salaryRunId ? (
-      <span className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full border border-base-300 px-2.5 text-xs text-muted" title="Part of a salary run">
-        <Lock className="size-3" aria-hidden /> Salary run
+    e.salaryRunId || e.transferId || e.parentExpenseId ? (
+      <span className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full border border-base-300 px-2.5 text-xs text-muted" title={e.salaryRunId ? "Part of a salary run" : "Goes with its transaction"}>
+        <Lock className="size-3" aria-hidden /> {e.salaryRunId ? "Salary run" : "Bank fee"}
       </span>
     ) : (
       <span className="flex justify-end gap-1.5">

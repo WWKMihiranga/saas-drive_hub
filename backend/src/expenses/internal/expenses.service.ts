@@ -3,7 +3,7 @@ import { LocalDate, YearMonth } from '@js-joda/core';
 import { Decimal } from 'decimal.js';
 import { Db } from '../../shared/persistence/db.js';
 import { decimalFromDb, localDateFromDb } from '../../shared/persistence/types.js';
-import { uuidv7 } from '../../shared/persistence/uuid.js';
+import { nameUuid, uuidv7 } from '../../shared/persistence/uuid.js';
 import { AppClock, BusinessZone } from '../../shared/time/time.js';
 import { AuditTrail } from '../../shared/audit/audit-trail.js';
 import { BusinessRuleException, ConflictException, InvalidParameterException, NotFoundException } from '../../shared/error/errors.js';
@@ -12,7 +12,7 @@ import { Money, squash } from '../../shared/domain/domain.js';
 import { Fleet } from '../../fleet/api.js';
 import { InstructorDirectory } from '../../instructors/api.js';
 import { Calendar } from '../../scheduling/api.js';
-import { EXPENSE_CATEGORIES, EXPENSE_METHODS, Expenses, type ExpenseCategory, type ExpenseMethod, type ExpenseView, type PayeeView, type SalaryLine, type SalaryRunView, type SalaryTotals, type SchoolExpenses } from '../api.js';
+import { INTERBANK_FEE, Expenses, type MoneyAccountView, type TransferKind, type TransferView, type ExpenseCategory, type ExpenseMethod, type ExpenseView, type PayeeView, type SalaryLine, type SalaryRunView, type SalaryTotals, type SchoolExpenses } from '../api.js';
 import { PAY_TYPES, payFor, type PayType } from '../payroll.js';
 
 /** An expense as the office enters it, checked by ExpensesService before it is stored. */
@@ -28,6 +28,29 @@ export interface ExpenseInput {
   vendor: string | null;
   reference: string | null;
   note: string | null;
+  /** The bank account it was paid from (null or the cash book's id: the main cash book). */
+  accountId: string | null;
+  /** Paid by bank transfer to another bank: adds the Rs 25 fee as its own expense. */
+  interbank: boolean | null;
+}
+
+export interface AccountInput {
+  bank: string | null;
+  branch: string | null;
+  accountNo: string | null;
+  openingBalance: Decimal | null;
+  openingDate: LocalDate | null;
+  active: boolean | null;
+}
+
+export interface TransferInput {
+  kind: TransferKind | null;
+  fromAccountId: string | null;
+  toAccountId: string | null;
+  amount: Decimal | null;
+  date: LocalDate | null;
+  note: string | null;
+  interbank: boolean | null;
 }
 
 export interface PayeeInput {
@@ -52,9 +75,11 @@ export interface SalarySheet {
 type Row = Record<string, unknown>;
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const MAX_AMOUNT = new Decimal('100000000');
-const EXPENSE_COLUMNS = 'id, category, amount, spent_on, method, vehicle_id, reason, litres, odometer, vendor, reference, note, salary_run_id, payee_id';
+const EXPENSE_COLUMNS = 'id, category, amount, spent_on, method, vehicle_id, reason, litres, odometer, vendor, reference, note, salary_run_id, payee_id, account_id, interbank, transfer_id, parent_expense_id';
+const ACCOUNT_COLUMNS = 'id, kind, bank, branch, account_no, opening_balance, opening_date, active';
+const TRANSFER_COLUMNS = 'id, kind, from_account_id, to_account_id, amount, on_date, note, interbank';
 const PAYEE_COLUMNS = 'id, instructor_id, name, role, pay_type, basic, lesson_rate, epf, active';
-const RUN_COLUMNS = 'id, month, paid_on, method, gross, employee_epf, employer_epf, etf, net, lines';
+const RUN_COLUMNS = 'id, month, paid_on, method, account_id, gross, employee_epf, employer_epf, etf, net, lines';
 
 const str = (v: unknown) => (v == null ? null : String(v));
 const money = (v: unknown) => Money.forJson(decimalFromDb(v)) ?? 0;
@@ -76,7 +101,22 @@ function expenseJson(r: Row): ExpenseView {
     note: str(r.note),
     salaryRunId: str(r.salary_run_id),
     payeeId: str(r.payee_id),
+    accountId: str(r.account_id),
+    interbank: r.interbank === true,
+    transferId: str(r.transfer_id),
+    parentExpenseId: str(r.parent_expense_id),
   };
+}
+
+/** Each school's main cash book has a fixed id, so it can be shown before its row is first written. */
+export const cashBookId = (schoolId: string) => nameUuid(`cash-book:${schoolId}`);
+
+function accountJson(r: Row): MoneyAccountView {
+  return { id: String(r.id), kind: r.kind as 'cash' | 'bank', bank: str(r.bank), branch: str(r.branch), accountNo: str(r.account_no), openingBalance: money(r.opening_balance), openingDate: r.opening_date == null ? null : localDateFromDb(r.opening_date)!.toString(), active: r.active === true };
+}
+
+function transferJson(r: Row): TransferView {
+  return { id: String(r.id), kind: r.kind as TransferKind, fromAccountId: str(r.from_account_id), toAccountId: String(r.to_account_id), amount: money(r.amount), date: localDateFromDb(r.on_date)!.toString(), note: String(r.note), interbank: r.interbank === true };
 }
 
 function payeeJson(r: Row): PayeeView {
@@ -90,6 +130,7 @@ function runJson(r: Row): SalaryRunView {
     month: localDateFromDb(r.month)!.toString().slice(0, 7),
     paidOn: localDateFromDb(r.paid_on)!.toString(),
     method: r.method as ExpenseMethod,
+    accountId: str(r.account_id),
     gross: money(r.gross),
     employeeEpf: money(r.employee_epf),
     employerEpf: money(r.employer_epf),
@@ -132,6 +173,8 @@ export class ExpensesService extends Expenses {
         expenses: (await this.db.query<Row>(`SELECT ${EXPENSE_COLUMNS} FROM expense WHERE school_id = ?::uuid ORDER BY spent_on DESC, created_at DESC`, [schoolId])).map(expenseJson),
         payees: (await this.db.query<Row>(`SELECT ${PAYEE_COLUMNS} FROM payee WHERE school_id = ?::uuid ORDER BY active DESC, created_at, id`, [schoolId])).map(payeeJson),
         salaryRuns: (await this.db.query<Row>(`SELECT ${RUN_COLUMNS} FROM salary_run WHERE school_id = ?::uuid ORDER BY month DESC`, [schoolId])).map(runJson),
+        accounts: await this.accounts(schoolId),
+        transfers: (await this.db.query<Row>(`SELECT ${TRANSFER_COLUMNS} FROM money_transfer WHERE school_id = ?::uuid ORDER BY on_date DESC, created_at DESC`, [schoolId])).map(transferJson),
       }),
       { readOnly: true },
     );
@@ -151,10 +194,11 @@ export class ExpensesService extends Expenses {
       const id = uuidv7();
       const now = this.clock.instant();
       await this.db.update(
-        `INSERT INTO expense (id, school_id, category, amount, spent_on, method, vehicle_id, reason, litres, odometer, vendor, reference, note, created_by, created_at, updated_at)
-         VALUES (?::uuid, ?::uuid, ?, ?, ?, ?, ?::uuid, ?, ?, ?, ?, ?, ?, ?::uuid, ?, ?)`,
-        [id, schoolId, e.category, e.amount, e.date, e.method, e.vehicleId, e.reason, e.litres, e.odometer, e.vendor, e.reference, e.note, user.userId, now, now],
+        `INSERT INTO expense (id, school_id, category, amount, spent_on, method, vehicle_id, reason, litres, odometer, vendor, reference, note, account_id, interbank, created_by, created_at, updated_at)
+         VALUES (?::uuid, ?::uuid, ?, ?, ?, ?, ?::uuid, ?, ?, ?, ?, ?, ?, ?::uuid, ?, ?::uuid, ?, ?)`,
+        [id, schoolId, e.category, e.amount, e.date, e.method, e.vehicleId, e.reason, e.litres, e.odometer, e.vendor, e.reference, e.note, e.accountId, e.interbank === true, user.userId, now, now],
       );
+      if (e.interbank) await this.fee(schoolId, e.accountId!, e.date!, `Inter-bank transfer fee · ${e.vendor ?? e.category}`, { parentExpenseId: id }, user.userId);
       await this.audit.record('expense.create', 'expense', id, schoolId, { category: e.category, amount: e.amount!.toFixed() });
       return this.expense(schoolId, id);
     });
@@ -166,10 +210,13 @@ export class ExpensesService extends Expenses {
       await this.editable(schoolId, expenseId);
       const e = await this.checked(schoolId, input);
       await this.db.update(
-        `UPDATE expense SET category = ?, amount = ?, spent_on = ?, method = ?, vehicle_id = ?::uuid, reason = ?, litres = ?, odometer = ?, vendor = ?, reference = ?, note = ?, updated_at = ?, version = version + 1
+        `UPDATE expense SET category = ?, amount = ?, spent_on = ?, method = ?, vehicle_id = ?::uuid, reason = ?, litres = ?, odometer = ?, vendor = ?, reference = ?, note = ?, account_id = ?::uuid, interbank = ?, updated_at = ?, version = version + 1
          WHERE id = ?::uuid`,
-        [e.category, e.amount, e.date, e.method, e.vehicleId, e.reason, e.litres, e.odometer, e.vendor, e.reference, e.note, this.clock.instant(), expenseId],
+        [e.category, e.amount, e.date, e.method, e.vehicleId, e.reason, e.litres, e.odometer, e.vendor, e.reference, e.note, e.accountId, e.interbank === true, this.clock.instant(), expenseId],
       );
+      // The fee follows the expense: removed, and added again if it still applies.
+      await this.db.update('DELETE FROM expense WHERE parent_expense_id = ?::uuid', [expenseId]);
+      if (e.interbank) await this.fee(schoolId, e.accountId!, e.date!, `Inter-bank transfer fee · ${e.vendor ?? e.category}`, { parentExpenseId: expenseId }, user.userId);
       await this.audit.record('expense.update', 'expense', expenseId, schoolId, { category: e.category, amount: e.amount!.toFixed() });
       return this.expense(schoolId, expenseId);
     });
@@ -194,11 +241,13 @@ export class ExpensesService extends Expenses {
   private async editable(schoolId: string, id: string): Promise<ExpenseView> {
     const e = await this.expense(schoolId, id);
     if (e.salaryRunId != null) throw new ConflictException('salary-run-expense', 'This is part of a salary run. Undo the run on the Salaries tab to change it.');
+    if (e.transferId != null || e.parentExpenseId != null) throw new ConflictException('linked-fee', 'This inter-bank fee goes with its transaction. Change or delete that instead.');
     return e;
   }
 
   private async checked(schoolId: string, d: ExpenseInput): Promise<ExpenseInput> {
     if (d.category == null) throw new InvalidParameterException('category', 'Choose a category.');
+    if (d.category === 'bank_charges' && d.interbank) throw new InvalidParameterException('interbank', 'A bank charge has no fee of its own.');
     if (d.amount == null || d.amount.lte(0)) throw new InvalidParameterException('amount', 'Enter the amount paid.');
     if (d.amount.gte(MAX_AMOUNT) || d.amount.decimalPlaces() > 2) throw new InvalidParameterException('amount', 'Check the amount.');
     const today = this.today();
@@ -237,7 +286,154 @@ export class ExpensesService extends Expenses {
       vendor: text('vendor', d.vendor, 80, 'paid to name'),
       reference: text('reference', d.reference, 60, 'receipt number'),
       note,
+      ...(await this.paidFrom(schoolId, d.accountId, d.method === 'bank' && d.interbank === true)),
     };
+  }
+
+  /** "Paid from": the main cash book (null) or one of the school's active bank accounts. */
+  private async paidFrom(schoolId: string, accountId: string | null, interbank: boolean): Promise<{ accountId: string | null; interbank: boolean }> {
+    if (accountId == null || accountId === cashBookId(schoolId)) {
+      if (interbank) throw new InvalidParameterException('interbank', 'The inter-bank fee applies to payments from a bank account.');
+      return { accountId: null, interbank: false };
+    }
+    const a = await this.account(schoolId, accountId, 'accountId');
+    if (a.kind !== 'bank' || !a.active) throw new InvalidParameterException('accountId', 'Choose the main cash book or one of your bank accounts.');
+    return { accountId: a.id, interbank };
+  }
+
+  /** The Rs 25 inter-bank fee: its own bank-charges expense from the sending bank account. */
+  private async fee(schoolId: string, accountId: string, on: LocalDate, note: string, link: { parentExpenseId?: string; transferId?: string }, userId: string) {
+    const now = this.clock.instant();
+    await this.db.update(
+      `INSERT INTO expense (id, school_id, category, amount, spent_on, method, note, account_id, parent_expense_id, transfer_id, created_by, created_at, updated_at)
+       VALUES (?::uuid, ?::uuid, 'bank_charges', ?, ?, 'bank', ?, ?::uuid, ?::uuid, ?::uuid, ?::uuid, ?, ?)`,
+      [uuidv7(), schoolId, INTERBANK_FEE, on, note.slice(0, 300), accountId, link.parentExpenseId ?? null, link.transferId ?? null, userId, now, now],
+    );
+  }
+
+  // ---- Cash book: accounts and transactions ----
+
+  /** The main cash book first (shown even before its row exists), then bank accounts in the order added. */
+  private async accounts(schoolId: string): Promise<MoneyAccountView[]> {
+    const rows = (await this.db.query<Row>(`SELECT ${ACCOUNT_COLUMNS} FROM money_account WHERE school_id = ?::uuid ORDER BY kind DESC, created_at, id`, [schoolId])).map(accountJson);
+    if (rows.some((a) => a.kind === 'cash')) return rows;
+    return [{ id: cashBookId(schoolId), kind: 'cash', bank: null, branch: null, accountNo: null, openingBalance: 0, openingDate: null, active: true }, ...rows];
+  }
+
+  /** One of the school's accounts (the cash book row is created on first use); `field` names it in errors. */
+  private async account(schoolId: string, id: string | null, field: string): Promise<MoneyAccountView> {
+    if (id != null && id === cashBookId(schoolId)) await this.ensureCashBook(schoolId);
+    const [r] = id == null ? [] : await this.db.query<Row>(`SELECT ${ACCOUNT_COLUMNS} FROM money_account WHERE id = ?::uuid AND school_id = ?::uuid`, [id, schoolId]);
+    if (!r) throw new InvalidParameterException(field, 'Choose one of your accounts.');
+    return accountJson(r);
+  }
+
+  private async ensureCashBook(schoolId: string) {
+    const now = this.clock.instant();
+    await this.db.update(
+      `INSERT INTO money_account (id, school_id, kind, created_at, updated_at) VALUES (?::uuid, ?::uuid, 'cash', ?, ?) ON CONFLICT DO NOTHING`,
+      [cashBookId(schoolId), schoolId, now, now],
+    );
+  }
+
+  /** Cash book "Add bank account". */
+  async createAccount(user: CurrentUser, schoolId: string, input: AccountInput): Promise<MoneyAccountView> {
+    return this.db.tx(async () => {
+      user.requireSchool(schoolId, Roles.MONEY);
+      const a = this.checkedAccount(input, true);
+      const id = uuidv7();
+      const now = this.clock.instant();
+      await this.db.update(
+        `INSERT INTO money_account (id, school_id, kind, bank, branch, account_no, opening_balance, opening_date, active, created_at, updated_at)
+         VALUES (?::uuid, ?::uuid, 'bank', ?, ?, ?, ?, ?, true, ?, ?)`,
+        [id, schoolId, a.bank, a.branch, a.accountNo, a.openingBalance, a.openingDate, now, now],
+      );
+      await this.audit.record('account.create', 'money_account', id, schoolId, { bank: a.bank });
+      return this.account(schoolId, id, 'id');
+    });
+  }
+
+  /** Edit a bank account, close it (inactive), or set the cash book's opening balance. */
+  async updateAccount(user: CurrentUser, schoolId: string, accountId: string, input: AccountInput): Promise<MoneyAccountView> {
+    return this.db.tx(async () => {
+      user.requireSchool(schoolId, Roles.MONEY);
+      if (accountId === cashBookId(schoolId)) await this.ensureCashBook(schoolId);
+      const [r] = await this.db.query<Row>(`SELECT ${ACCOUNT_COLUMNS} FROM money_account WHERE id = ?::uuid AND school_id = ?::uuid`, [accountId, schoolId]);
+      if (!r) throw new NotFoundException('account', accountId);
+      const bank = r.kind === 'bank';
+      const a = this.checkedAccount(input, bank);
+      if (bank) {
+        await this.db.update(
+          `UPDATE money_account SET bank = ?, branch = ?, account_no = ?, opening_balance = ?, opening_date = ?, active = ?, updated_at = ?, version = version + 1 WHERE id = ?::uuid`,
+          [a.bank, a.branch, a.accountNo, a.openingBalance, a.openingDate, input.active !== false, this.clock.instant(), accountId],
+        );
+      } else {
+        // The main cash book is always open; only its opening balance changes.
+        await this.db.update(`UPDATE money_account SET opening_balance = ?, opening_date = ?, updated_at = ?, version = version + 1 WHERE id = ?::uuid`, [a.openingBalance, a.openingDate, this.clock.instant(), accountId]);
+      }
+      await this.audit.record('account.update', 'money_account', accountId, schoolId, {});
+      return this.account(schoolId, accountId, 'id');
+    });
+  }
+
+  private checkedAccount(d: AccountInput, bank: boolean) {
+    const name = bank ? text('bank', d.bank, 60, 'bank name') : null;
+    if (bank && name == null) throw new InvalidParameterException('bank', 'Choose the bank.');
+    const accountNo = bank ? text('accountNo', d.accountNo, 30, 'account number') : null;
+    if (bank && (accountNo == null || !/^[0-9 -]{4,30}$/.test(accountNo))) throw new InvalidParameterException('accountNo', 'Enter the account number (digits).');
+    const opening = d.openingBalance ?? new Decimal(0);
+    if (opening.lt(0) || opening.gte(MAX_AMOUNT) || opening.decimalPlaces() > 2) throw new InvalidParameterException('openingBalance', 'Check the opening balance.');
+    if (opening.gt(0) && d.openingDate == null) throw new InvalidParameterException('openingDate', 'Enter the date of the opening balance.');
+    if (d.openingDate != null && d.openingDate.isAfter(this.today())) throw new InvalidParameterException('openingDate', "The date can't be in the future.");
+    return { bank: name, branch: bank ? text('branch', d.branch, 60, 'branch') : null, accountNo, openingBalance: opening, openingDate: d.openingDate };
+  }
+
+  /**
+   * "Record transaction": a deposit (cash book or a bank -> a bank), a withdrawal (a bank -> the cash
+   * book or a bank) or other money from outside into an account. Between two different banks, the
+   * Rs 25 fee is logged as its own bank-charges expense from the sending bank.
+   */
+  async recordTransfer(user: CurrentUser, schoolId: string, d: TransferInput): Promise<TransferView> {
+    return this.db.tx(async () => {
+      user.requireSchool(schoolId, Roles.MONEY);
+      if (d.kind == null) throw new InvalidParameterException('kind', 'Choose deposit, withdrawal or other.');
+      if (d.amount == null || d.amount.lte(0)) throw new InvalidParameterException('amount', 'Enter the amount.');
+      if (d.amount.gte(MAX_AMOUNT) || d.amount.decimalPlaces() > 2) throw new InvalidParameterException('amount', 'Check the amount.');
+      const today = this.today();
+      if (d.date == null) throw new InvalidParameterException('date', 'Enter the date.');
+      if (d.date.isAfter(today)) throw new InvalidParameterException('date', "The date can't be in the future.");
+      if (d.date.isBefore(today.minusYears(3))) throw new InvalidParameterException('date', 'Check the date.');
+      const note = text('note', d.note, 300, 'note');
+      if (note == null) throw new InvalidParameterException('note', 'Add a note: what this money is for.');
+      const to = await this.account(schoolId, d.toAccountId, 'toAccountId');
+      const from = d.kind === 'other' ? null : await this.account(schoolId, d.fromAccountId, 'fromAccountId');
+      if (!to.active || (from && !from.active)) throw new InvalidParameterException(from && !from.active ? 'fromAccountId' : 'toAccountId', 'That account is closed.');
+      if (from && from.id === to.id) throw new InvalidParameterException('toAccountId', 'Choose two different accounts.');
+      if (d.kind === 'deposit' && to.kind !== 'bank') throw new InvalidParameterException('toAccountId', 'A deposit goes into a bank account.');
+      if (d.kind === 'withdrawal' && from!.kind !== 'bank') throw new InvalidParameterException('fromAccountId', 'A withdrawal comes out of a bank account.');
+      // The fee applies to a transfer from one bank to another.
+      const interbank = d.interbank === true && from?.kind === 'bank' && to.kind === 'bank';
+      const id = uuidv7();
+      await this.db.update(
+        `INSERT INTO money_transfer (id, school_id, kind, from_account_id, to_account_id, amount, on_date, note, interbank, created_by, created_at)
+         VALUES (?::uuid, ?::uuid, ?, ?::uuid, ?::uuid, ?, ?, ?, ?, ?::uuid, ?)`,
+        [id, schoolId, d.kind, from?.id ?? null, to.id, d.amount, d.date, note, interbank, user.userId, this.clock.instant()],
+      );
+      if (interbank) await this.fee(schoolId, from!.id, d.date, `Inter-bank transfer fee · ${note}`, { transferId: id }, user.userId);
+      await this.audit.record('transfer.create', 'money_transfer', id, schoolId, { kind: d.kind, amount: d.amount.toFixed() });
+      const [r] = await this.db.query<Row>(`SELECT ${TRANSFER_COLUMNS} FROM money_transfer WHERE id = ?::uuid`, [id]);
+      return transferJson(r);
+    });
+  }
+
+  /** Delete a transaction entered by mistake (its inter-bank fee goes with it). */
+  async removeTransfer(user: CurrentUser, schoolId: string, transferId: string): Promise<void> {
+    await this.db.tx(async () => {
+      user.requireSchool(schoolId, Roles.MONEY);
+      const deleted = await this.db.update('DELETE FROM money_transfer WHERE id = ?::uuid AND school_id = ?::uuid', [transferId, schoolId]);
+      if (deleted === 0) throw new NotFoundException('transfer', transferId);
+      await this.audit.record('transfer.delete', 'money_transfer', transferId, schoolId, {});
+    });
   }
 
   // ---- Pay terms ----
@@ -368,7 +564,7 @@ export class ExpensesService extends Expenses {
    * "Record as paid": stores the month's sheet and adds the salary expenses: one per person (gross)
    * and one for the employer's EPF 12% + ETF 3%.
    */
-  async record(user: CurrentUser, schoolId: string, monthText: string | null, paidOn: LocalDate | null, method: ExpenseMethod | null): Promise<SalaryRunView> {
+  async record(user: CurrentUser, schoolId: string, monthText: string | null, paidOn: LocalDate | null, method: ExpenseMethod | null, accountId: string | null = null): Promise<SalaryRunView> {
     return this.db.tx(async () => {
       user.requireSchool(schoolId, Roles.MONEY);
       const first = this.month(monthText);
@@ -376,6 +572,7 @@ export class ExpensesService extends Expenses {
       if (paidOn == null) throw new InvalidParameterException('paidOn', 'Enter the date salaries were paid.');
       if (paidOn.isBefore(first) || paidOn.isAfter(today)) throw new InvalidParameterException('paidOn', `Choose a date from ${first.toString()} to today.`);
       if (method == null) throw new InvalidParameterException('method', 'Choose how salaries were paid.');
+      const from = (await this.paidFrom(schoolId, accountId, false)).accountId;
       await this.db.query('SELECT id FROM school WHERE id = ?::uuid FOR UPDATE', [schoolId]);
       if (await this.run(schoolId, first)) throw new ConflictException('already-recorded', 'Salaries for this month are already recorded. Undo that run to record it again.');
       const lines = (await this.lines(schoolId, first)).filter((l) => l.gross > 0);
@@ -384,16 +581,16 @@ export class ExpensesService extends Expenses {
       const id = uuidv7();
       const now = this.clock.instant();
       await this.db.update(
-        `INSERT INTO salary_run (id, school_id, month, paid_on, method, gross, employee_epf, employer_epf, etf, net, lines, created_by, created_at)
-         VALUES (?::uuid, ?::uuid, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::uuid, ?)`,
-        [id, schoolId, first, paidOn, method, t.gross, t.employeeEpf, t.employerEpf, t.etf, t.net, JSON.stringify(lines), user.userId, now],
+        `INSERT INTO salary_run (id, school_id, month, paid_on, method, account_id, gross, employee_epf, employer_epf, etf, net, lines, created_by, created_at)
+         VALUES (?::uuid, ?::uuid, ?, ?, ?, ?::uuid, ?, ?, ?, ?, ?, ?::jsonb, ?::uuid, ?)`,
+        [id, schoolId, first, paidOn, method, from, t.gross, t.employeeEpf, t.employerEpf, t.etf, t.net, JSON.stringify(lines), user.userId, now],
       );
       const label = `${MONTHS[first.monthValue() - 1]} ${first.year()}`;
       const insert = (amount: number, vendor: string, note: string, payeeId: string | null) =>
         this.db.update(
-          `INSERT INTO expense (id, school_id, category, amount, spent_on, method, vendor, note, salary_run_id, payee_id, created_by, created_at, updated_at)
-           VALUES (?::uuid, ?::uuid, 'salary', ?, ?, ?, ?, ?, ?::uuid, ?::uuid, ?::uuid, ?, ?)`,
-          [uuidv7(), schoolId, amount, paidOn, method, vendor.slice(0, 80), note.slice(0, 300), id, payeeId, user.userId, now, now],
+          `INSERT INTO expense (id, school_id, category, amount, spent_on, method, vendor, note, salary_run_id, payee_id, account_id, created_by, created_at, updated_at)
+           VALUES (?::uuid, ?::uuid, 'salary', ?, ?, ?, ?, ?, ?::uuid, ?::uuid, ?::uuid, ?::uuid, ?, ?)`,
+          [uuidv7(), schoolId, amount, paidOn, method, vendor.slice(0, 80), note.slice(0, 300), id, payeeId, from, user.userId, now, now],
         );
       for (const l of lines) await insert(l.gross, l.name, `${label} salary (${l.role})`, l.payeeId);
       const employer = n(new Decimal(t.employerEpf).plus(t.etf));

@@ -301,7 +301,7 @@ export interface Notice {
   read: boolean;
 }
 
-export type ExpenseCategory = "rent" | "utilities" | "stationery" | "fuel" | "maintenance" | "insurance" | "salary" | "other";
+export type ExpenseCategory = "rent" | "utilities" | "stationery" | "fuel" | "maintenance" | "insurance" | "salary" | "bank_charges" | "other";
 export type ExpenseMethod = "cash" | "bank" | "card" | "cheque";
 
 /** Money the school spent. Fuel and maintenance belong to a vehicle; maintenance says why. */
@@ -324,8 +324,45 @@ export interface Expense {
   /** Part of a recorded salary month (changes only with the run). */
   salaryRunId?: string;
   payeeId?: string;
+  /** Paid from this bank account (none: the main cash book). */
+  accountId?: string;
+  /** Paid by bank transfer to another bank: the Rs 25 fee is logged as its own expense. */
+  interbank?: boolean;
+  /** A Rs 25 inter-bank fee: the transaction or expense it came with (changes only with that). */
+  transferId?: string;
+  parentExpenseId?: string;
 }
-export type ExpenseInput = Omit<Expense, "id" | "salaryRunId" | "payeeId">;
+export type ExpenseInput = Omit<Expense, "id" | "salaryRunId" | "payeeId" | "transferId" | "parentExpenseId">;
+
+/** The main cash book (one per school) or one of the school's bank accounts. */
+export interface MoneyAccount {
+  id: string;
+  kind: "cash" | "bank";
+  bank?: string;
+  branch?: string;
+  accountNo?: string;
+  openingBalance: number;
+  /** yyyy-mm-dd */
+  openingDate?: string;
+  active: boolean;
+}
+export type MoneyAccountInput = Pick<MoneyAccount, "bank" | "branch" | "accountNo" | "openingBalance" | "openingDate" | "active">;
+
+/** Record transaction: deposit (into a bank), withdrawal (out of a bank) or other money from outside. */
+export type TransferKind = "deposit" | "withdrawal" | "other";
+export interface MoneyTransfer {
+  id: string;
+  kind: TransferKind;
+  /** None for "other" (money from outside). */
+  fromAccountId?: string;
+  toAccountId: string;
+  amount: number;
+  date: string;
+  note: string;
+  /** Between two different banks: a separate Rs 25 fee from the sending bank. */
+  interbank: boolean;
+}
+export type TransferInput = Omit<MoneyTransfer, "id">;
 
 /**
  * How someone is paid: basic + per lesson, per lesson only (freelance instructor, no EPF/ETF), or a
@@ -372,6 +409,8 @@ export interface SalaryRun extends SalaryTotals {
   month: string;
   paidOn: string;
   method: ExpenseMethod;
+  /** Paid from this bank account (none: the main cash book). */
+  accountId?: string;
   lines: SalaryLine[];
 }
 export interface SalarySheet {
@@ -402,6 +441,8 @@ export interface DemoData {
   expenses?: Expense[];
   payees?: Payee[];
   salaryRuns?: SalaryRun[];
+  accounts?: MoneyAccount[];
+  transfers?: MoneyTransfer[];
   /** api mode, every portal: the licence rule library in effect today (replaces the LICENCE_RULES defaults). */
   licenceRules?: Partial<Record<LicenceRuleKey, number>>;
   /** api mode, admin only: subscription plans and platform figures. */

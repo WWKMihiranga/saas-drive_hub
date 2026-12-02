@@ -59,7 +59,7 @@ const insertSchool = (id: string, slug: string, dmtReg: string) =>
 describe('schema migrations', () => {
   it('all migrations applied, and applying again does nothing', async () => {
     const applied = (await db.query('SELECT version FROM schema_history ORDER BY installed_rank')).rows.map((r) => r.version);
-    expect(applied).toEqual(['1', '2', '3', '4', '5', '6', '7']);
+    expect(applied).toEqual(['1', '2', '3', '4', '5', '6', '7', '8']);
     expect(await migrate(url)).toBe(0);
   });
 
@@ -71,7 +71,7 @@ describe('schema migrations', () => {
       'instructor_leave', 'vehicle', 'vehicle_document', 'training_package', 'review', 'student', 'guardian', 'consent', 'data_request', 'enrolment',
       'enrolment_skill', 'stage_transition', 'calendar_event', 'event_attendee', 'event_focus', 'lesson_skill_rating', 'lesson_note', 'instalment', 'payment',
       'payment_allocation', 'gateway_notification', 'notification_outbox', 'notice', 'notification_pref', 'idempotency_key', 'event_publication',
-      'event_publication_archive', 'town', 'expense', 'payee', 'salary_run',
+      'event_publication_archive', 'town', 'expense', 'payee', 'salary_run', 'money_account', 'money_transfer',
     ])
       expect(tables, name).toContain(name);
   });

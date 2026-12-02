@@ -3,7 +3,7 @@
  * "api" mode: the portals keep reading the same DemoData shape from the store; it is filled from
  * the API snapshot for the signed-in area (already filtered by the server to what the user may see).
  */
-import type { CalEvent, DemoData, Expense, ExpenseInput, ExpenseMethod, FailDetails, Package, PackageInput, Payee, PayeeInput, PaymentMethod, PriorLicence, Role, SalaryRun, Session, Skills, Stage, StartPoint, Student, Vehicle, VehicleInput } from "@/lib/types";
+import type { CalEvent, DemoData, Expense, ExpenseInput, ExpenseMethod, FailDetails, MoneyAccount, MoneyAccountInput, MoneyTransfer, TransferInput, Package, PackageInput, Payee, PayeeInput, PaymentMethod, PriorLicence, Role, SalaryRun, Session, Skills, Stage, StartPoint, Student, Vehicle, VehicleInput } from "@/lib/types";
 import { cleanExpense } from "@/lib/expenses";
 import { LICENCE_RULES } from "@/lib/rules";
 import { ApiError, apiFetch } from "./api";
@@ -180,10 +180,25 @@ export function apiActions(set: Set, get: Get) {
       await reload();
       return p;
     },
-    async recordSalaries(month: string, paidOn: string, method: ExpenseMethod): Promise<SalaryRun> {
-      const run = await apiFetch<SalaryRun>(`/schools/${school()}/salaries`, { method: "POST", body: JSON.stringify({ month, paidOn, method }) });
+    async recordSalaries(month: string, paidOn: string, method: ExpenseMethod, accountId?: string): Promise<SalaryRun> {
+      const run = await apiFetch<SalaryRun>(`/schools/${school()}/salaries`, { method: "POST", body: JSON.stringify({ month, paidOn, method, accountId: accountId || null }) });
       await reload();
       return run;
+    },
+    async saveAccount(input: MoneyAccountInput, accountId?: string): Promise<MoneyAccount> {
+      const path = accountId ? `/schools/${school()}/accounts/${accountId}` : `/schools/${school()}/accounts`;
+      const a = await apiFetch<MoneyAccount>(path, { method: accountId ? "PUT" : "POST", body: JSON.stringify({ ...input, openingDate: input.openingDate || null }) });
+      await reload();
+      return a;
+    },
+    async recordTransfer(input: TransferInput): Promise<MoneyTransfer> {
+      const t = await apiFetch<MoneyTransfer>(`/schools/${school()}/transfers`, { method: "POST", body: JSON.stringify({ ...input, fromAccountId: input.kind === "other" ? null : input.fromAccountId }) });
+      await reload();
+      return t;
+    },
+    async deleteTransfer(transferId: string) {
+      await apiFetch(`/schools/${school()}/transfers/${transferId}`, { method: "DELETE" });
+      await reload();
     },
     async undoSalaries(runId: string) {
       await apiFetch(`/schools/${school()}/salaries/${runId}`, { method: "DELETE" });

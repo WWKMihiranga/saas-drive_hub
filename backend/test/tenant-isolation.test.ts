@@ -62,6 +62,10 @@ const CASES: Record<string, unknown> = {
   'GET /api/v1/schools/{schoolId}/salaries': null,
   'POST /api/v1/schools/{schoolId}/salaries': { month: '2026-01', paidOn: '2026-01-31', method: 'bank' },
   'DELETE /api/v1/schools/{schoolId}/salaries/{runId}': null,
+  'POST /api/v1/schools/{schoolId}/accounts': { bank: 'Bank of Ceylon', accountNo: '0001 2345', openingBalance: 0 },
+  'PUT /api/v1/schools/{schoolId}/accounts/{accountId}': { bank: 'Bank of Ceylon', accountNo: '0001 2345', openingBalance: 0 },
+  'POST /api/v1/schools/{schoolId}/transfers': { kind: 'other', toAccountId: '{accountId}', amount: 1000, date: '2026-01-05', note: 'Cross tenant' },
+  'DELETE /api/v1/schools/{schoolId}/transfers/{transferId}': null,
   // Not tenant-scoped by membership: admin only, and the student's own consents.
   'POST /api/v1/admin/schools/{schoolId}/status': { status: 'suspended' },
   'PUT /api/v1/me/consents/{schoolId}': { share: false },
@@ -108,6 +112,8 @@ async function otherSchoolIds(): Promise<Record<string, string>> {
   };
   ids.payeeId = await made("SELECT id FROM payee WHERE school_id = $1 LIMIT 1", "INSERT INTO payee (id, school_id, name, role, pay_type, basic, created_at, updated_at) VALUES ($1, $2, 'Other Cleaner', 'Cleaner', 'monthly', 30000, now(), now())");
   ids.runId = await made("SELECT id FROM salary_run WHERE school_id = $1 LIMIT 1", "INSERT INTO salary_run (id, school_id, month, paid_on, method, gross, employee_epf, employer_epf, etf, net, lines, created_at) VALUES ($1, $2, '2026-01-01', '2026-01-31', 'bank', 30000, 2400, 3600, 900, 27600, '[]', now())");
+  ids.accountId = await made("SELECT id FROM money_account WHERE school_id = $1 AND kind = 'bank' LIMIT 1", "INSERT INTO money_account (id, school_id, kind, bank, account_no, created_at, updated_at) VALUES ($1, $2, 'bank', 'Sampath Bank', '1001 2002', now(), now())");
+  ids.transferId = await made("SELECT id FROM money_transfer WHERE school_id = $1 LIMIT 1", `INSERT INTO money_transfer (id, school_id, kind, to_account_id, amount, on_date, note, created_at) VALUES ($1, $2, 'other', '${ids.accountId}', 5000, '2026-01-03', 'Owner funds', now())`);
   ids.expenseId = await made("SELECT id FROM expense WHERE school_id = $1 LIMIT 1", "INSERT INTO expense (id, school_id, category, amount, spent_on, method, created_at, updated_at) VALUES ($1, $2, 'rent', 50000, '2026-01-02', 'bank', now(), now())");
   return ids;
 }
@@ -136,7 +142,9 @@ async function fingerprint(): Promise<string> {
       (SELECT COUNT(*) FROM review WHERE school_id = $1),
       (SELECT string_agg(category || amount || spent_on, ',' ORDER BY id) FROM expense WHERE school_id = $1),
       (SELECT string_agg(name || pay_type || basic || active, ',' ORDER BY id) FROM payee WHERE school_id = $1),
-      (SELECT COUNT(*) FROM salary_run WHERE school_id = $1)) AS f`,
+      (SELECT COUNT(*) FROM salary_run WHERE school_id = $1),
+      (SELECT string_agg(coalesce(bank, '') || coalesce(account_no, '') || opening_balance || active, ',' ORDER BY id) FROM money_account WHERE school_id = $1),
+      (SELECT string_agg(kind || amount || on_date, ',' ORDER BY id) FROM money_transfer WHERE school_id = $1)) AS f`,
     [OTHER],
   );
   return r.rows[0].f;
