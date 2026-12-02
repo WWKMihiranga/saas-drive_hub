@@ -92,7 +92,7 @@ export default function StudentHome() {
 
       <Reveal>
         <Card title="Where you are">
-          <StageTracker stage={primary.stage} dates={{ medical: primary.medicalDate, written: primary.writtenDate, permit: primary.permitDate, trial: primary.trialDate }} />
+          <StageTracker stage={primary.stage} startStage={primary.startStage} dates={{ medical: primary.medicalDate, written: primary.writtenDate, permit: primary.permitDate, trial: primary.trialDate }} />
         </Card>
       </Reveal>
 

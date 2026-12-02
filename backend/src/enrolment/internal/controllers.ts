@@ -39,6 +39,9 @@ export class EnrolmentController {
       guardianName: F.string(),
       guardianPhone: F.string(),
       consent: F.bool(),
+      startStage: F.string(),
+      medicalDate: F.localDate(),
+      permitDate: F.localDate(),
     });
     validate(b, { schoolSlug: [V.notBlank()], packageId: [V.notNull()] });
     return this.service.enrolOnline(currentUser(), { ...b, schoolSlug: b.schoolSlug!, packageId: b.packageId! });
@@ -49,7 +52,18 @@ export class EnrolmentController {
   @HttpCode(201)
   async walkIn(@Req() req: Request) {
     const schoolId = pathUuid(req, 'schoolId');
-    const b = readBody(req, { name: F.string(), phone: F.string(), nic: F.string(), dob: F.localDate(), packageId: F.uuid(), deposit: F.decimal(), method: F.string() });
+    const b = readBody(req, {
+      name: F.string(),
+      phone: F.string(),
+      nic: F.string(),
+      dob: F.localDate(),
+      packageId: F.uuid(),
+      deposit: F.decimal(),
+      method: F.string(),
+      startStage: F.string(),
+      medicalDate: F.localDate(),
+      permitDate: F.localDate(),
+    });
     validate(b, { name: [V.notBlank()], phone: [V.notBlank()], packageId: [V.notNull()] });
     return this.service.enrolWalkIn(currentUser(), schoolId, { ...b, name: b.name!, phone: b.phone!, packageId: b.packageId! });
   }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildSeed } from "./seed";
-import { checkPackage, checkSlot, checkVehicle, computeLicenceDates, deadlinesFor, isTrialReady, normalizeReg, skillScore } from "./rules";
+import { FRESH_START, checkPackage, checkSlot, checkStartPoint, checkVehicle, computeLicenceDates, deadlinesFor, isTrialReady, medicalDateKnown, normalizeReg, skillScore, startFields, startOutlook } from "./rules";
 import { addDays, atTime, overlaps } from "./dates";
 
 const today = new Date("2026-11-16T09:00:00");
@@ -101,5 +101,53 @@ describe("vehicle and package forms", () => {
   it("checks package ranges like the API", () => {
     expect(checkPackage(pkg)).toEqual({});
     expect(Object.keys(checkPackage({ ...pkg, name: " ", lessons: 0, durationWeeks: 0, price: 41000.5 })).sort()).toEqual(["durationWeeks", "lessons", "name", "price"]);
+  });
+});
+
+describe("stage-wise registration", () => {
+  const now = new Date("2026-11-16T09:00:00");
+  const start = (p: Partial<typeof FRESH_START>) => ({ ...FRESH_START, ...p });
+
+  it("from the beginning needs nothing and changes nothing", () => {
+    expect(checkStartPoint(FRESH_START, undefined, now)).toEqual({});
+    expect(startFields(FRESH_START)).toEqual({});
+  });
+
+  it("medical done needs a medical date within its 6 months", () => {
+    expect(checkStartPoint(start({ startStage: "written" }), undefined, now).medicalDate).toMatch(/Enter the date/);
+    expect(checkStartPoint(start({ startStage: "written", medicalDate: "2026-11-17" }), undefined, now).medicalDate).toMatch(/future/);
+    expect(checkStartPoint(start({ startStage: "written", medicalDate: "2026-05-15" }), undefined, now).medicalDate).toMatch(/expired/);
+    expect(checkStartPoint(start({ startStage: "written", medicalDate: "2026-05-16" }), undefined, now)).toEqual({});
+    expect(startFields(start({ startStage: "written", medicalDate: "2026-09-01" }))).toEqual({ stage: "written", startStage: "written", medicalDate: "2026-09-01" });
+  });
+
+  it("a permit holder needs a permit within its 18 months, after the medical", () => {
+    expect(checkStartPoint(start({ startStage: "training" }), undefined, now).permitDate).toMatch(/Enter the date/);
+    expect(checkStartPoint(start({ startStage: "training", permitDate: "2025-05-15" }), undefined, now).permitDate).toMatch(/expired/);
+    expect(checkStartPoint(start({ startStage: "training", permitDate: "2026-06-01", medicalDate: "2026-07-01" }), undefined, now).medicalDate).toMatch(/before the learner's permit/);
+    expect(checkStartPoint(start({ startStage: "training", permitDate: "2026-06-01" }), undefined, now)).toEqual({});
+    // Without a medical date the permit date stands in, and the written test counts as passed once.
+    expect(startFields(start({ startStage: "training", permitDate: "2026-06-01" }))).toMatchObject({ stage: "training", medicalDate: "2026-06-01", writtenResult: "pass", writtenAttempts: 1, permitDate: "2026-06-01" });
+  });
+
+  it("a stand-in medical date isn't shown as the medical", () => {
+    expect(medicalDateKnown({ startStage: "training", medicalDate: "2026-06-01", permitDate: "2026-06-01" })).toBe(false);
+    expect(medicalDateKnown({ startStage: "training", medicalDate: "2026-05-01", permitDate: "2026-06-01" })).toBe(true);
+    // Recorded here on the same day (no start stage): a real date.
+    expect(medicalDateKnown({ medicalDate: "2026-06-01", permitDate: "2026-06-01" })).toBe(true);
+  });
+
+  it("just the trial is for 18 and over", () => {
+    const trial = start({ startStage: "trial", permitDate: "2026-06-01" });
+    expect(checkStartPoint(trial, "2009-01-01", now).startStage).toMatch(/from age 18/);
+    expect(checkStartPoint(trial, "2001-01-01", now)).toEqual({});
+  });
+
+  it("works out the permit expiry and the earliest trial", () => {
+    const o = startOutlook(start({ startStage: "training", permitDate: "2026-10-01" }), "2001-01-01")!;
+    expect(o.permitValidUntil!.toDateString()).toBe(new Date("2028-04-01T00:00:00").toDateString());
+    expect(o.earliestTrial!.toDateString()).toBe(new Date("2027-01-01T00:00:00").toDateString());
+    // Under 18: the trial waits for the birthday.
+    expect(startOutlook(start({ startStage: "training", permitDate: "2026-10-01" }), "2009-03-10")!.earliestTrial!.toDateString()).toBe(new Date("2027-03-10T00:00:00").toDateString());
   });
 });

@@ -151,6 +151,16 @@ export interface Student {
 
 export type Skills = Record<SkillKey, number>;
 
+/** Stages a learner can register at (stage-wise registration). */
+export type StartStage = Extract<Stage, "medical" | "written" | "training" | "trial">;
+
+/** Enrolment forms "Where are you in the licence process?". Dates are yyyy-mm-dd ("" when not asked). */
+export interface StartPoint {
+  startStage: StartStage;
+  medicalDate: string;
+  permitDate: string;
+}
+
 export interface Enrolment {
   id: string;
   studentId: string;
@@ -160,6 +170,8 @@ export interface Enrolment {
   branchId: string;
   status: "pending" | "active" | "completed" | "cancelled";
   stage: Stage;
+  /** The stage the student joined at; earlier stages were done before enrolling. Absent = "medical". */
+  startStage?: StartStage;
   createdAt: string;
   medicalDate: string;
   writtenDate?: string;

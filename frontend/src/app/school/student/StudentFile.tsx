@@ -16,10 +16,13 @@ import { StageTracker } from "@/components/domain/StageTracker";
 import { PersonAvatar } from "@/components/ui/Brand";
 import { Dialog } from "@/components/ui/Dialog";
 import { toast } from "@/components/ui/Toast";
-import { balance, computeLicenceDates } from "@/lib/rules";
+import { balance, computeLicenceDates, medicalDateKnown } from "@/lib/rules";
 import { isoDay } from "@/lib/dates";
 import { CLASS_LABEL, METHOD_LABEL, fmtDate, rs } from "@/lib/format";
-import type { Payment, PaymentMethod, Stage } from "@/lib/types";
+import type { Payment, PaymentMethod, Stage, StartStage } from "@/lib/types";
+
+/** Header note for students who registered at a later stage ("joined at practical lessons"). */
+const STAGE_NAME: Record<StartStage, string> = { medical: "the medical", written: "the written test", training: "practical lessons", trial: "the trial" };
 
 type Open = "edit" | "instructor" | "package" | "cancel" | "exam" | "refund" | null;
 
@@ -71,7 +74,7 @@ export function StudentFile() {
       </Link>
       <PageHeader
         title={s.name}
-        sub={`${CLASS_LABEL[p.cls]} · ${p.transmission} · enrolled ${fmtDate(e.createdAt)}${e.status === "cancelled" ? " · enrolment cancelled" : ""}`}
+        sub={`${CLASS_LABEL[p.cls]} · ${p.transmission} · enrolled ${fmtDate(e.createdAt)}${e.startStage && e.startStage !== "medical" ? ` · joined at ${STAGE_NAME[e.startStage]}` : ""}${e.status === "cancelled" ? " · enrolment cancelled" : ""}`}
         actions={
           <>
             <button className="btn h-11 rounded-xl border-base-300 bg-base-100" onClick={async () => {
@@ -136,10 +139,10 @@ export function StudentFile() {
       />
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <Card className="lg:col-span-2">
-          <StageTracker stage={e.stage} dates={{ medical: e.medicalDate, written: e.writtenDate, permit: e.permitDate, trial: e.trialDate, licensed: e.licensedDate }} />
+          <StageTracker stage={e.stage} startStage={e.startStage} dates={{ medical: e.medicalDate, written: e.writtenDate, permit: e.permitDate, trial: e.trialDate, licensed: e.licensedDate }} />
           <dl className="mt-6 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
             {[
-              ["Medical valid to", fmtDate(d.medicalExpiry)],
+              ["Medical valid to", medicalDateKnown(e) ? fmtDate(d.medicalExpiry) : "—"],
               ["Permit expires", d.permitExpiry ? fmtDate(d.permitExpiry) : "—"],
               ["Earliest trial", d.earliestTrial ? fmtDate(d.earliestTrial) : "—"],
               ["Written attempts", String(e.writtenAttempts)],

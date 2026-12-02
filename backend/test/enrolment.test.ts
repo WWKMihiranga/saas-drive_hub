@@ -210,3 +210,86 @@ describe('enrolment changes', () => {
     }
   });
 });
+
+describe('stage-wise registration', () => {
+  const desk = async (phone: string, extra: Record<string, unknown>, status = 201) => {
+    const owner = await t.signIn(OWNER);
+    return t.http.post(`/api/v1/schools/${LDA}/enrolments`).set(owner.auth).send({ name: 'Stage Learner', phone, packageId: CAR_AUTO, deposit: 20000, method: 'cash', ...extra }).expect(status);
+  };
+  const row = (e: string) =>
+    t.db.query('SELECT stage, start_stage, medical_date::text, written_date::text, written_result, written_attempts, permit_date::text FROM enrolment WHERE id = $1', [e]).then((r) => r.rows[0]);
+
+  it('without a starting point a learner starts from the medical, as before', async () => {
+    const r = await desk('077 666 0301', {});
+    expect(await row(r.body.enrolmentId)).toMatchObject({ stage: 'medical', start_stage: 'medical', medical_date: today().toString(), permit_date: null });
+    expect(Number(await scalar('SELECT COUNT(*) FROM stage_transition WHERE enrolment_id = $1', [r.body.enrolmentId]))).toBe(0);
+  });
+
+  it('medical done: joins at the written test with the real medical date', async () => {
+    const medical = today().minusMonths(2);
+    const r = await desk('077 666 0302', { startStage: 'written', medicalDate: medical.toString() });
+    expect(await row(r.body.enrolmentId)).toMatchObject({ stage: 'written', start_stage: 'written', medical_date: medical.toString(), written_date: null, permit_date: null });
+    const history = (await t.db.query('SELECT from_stage, to_stage, payload FROM stage_transition WHERE enrolment_id = $1', [r.body.enrolmentId])).rows;
+    expect(history).toEqual([{ from_stage: 'medical', to_stage: 'written', payload: { joinedAt: 'written', medicalDate: medical.toString(), declared: 'desk' } }]);
+  });
+
+  it('a permit holder joins at training and can be booked for lessons straight away', async () => {
+    const permit = today().minusMonths(4);
+    const r = await desk('077 666 0303', { startStage: 'training', permitDate: permit.toString() });
+    const e = r.body.enrolmentId;
+    // Without a medical date the permit date stands in for it.
+    expect(await row(e)).toMatchObject({ stage: 'training', start_stage: 'training', medical_date: permit.toString(), written_date: permit.toString(), written_result: 'pass', written_attempts: 1, permit_date: permit.toString() });
+
+    const owner = await t.signIn(OWNER);
+    const book = async (enrolmentId: string) => {
+      const instructorId = await scalar('SELECT instructor_id FROM enrolment WHERE id = $1', [enrolmentId]);
+      const start = LocalDate.now(COLOMBO).plusWeeks(9).with(TemporalAdjusters.nextOrSame(DayOfWeek.WEDNESDAY)).atTime(LocalTime.of(9, 30)).atZone(COLOMBO).toInstant().toString();
+      return t.http.post(`/api/v1/schools/${LDA}/lessons`).set(owner.auth).send({ enrolmentId, start, instructorId, vehicleId: id('veh-02') });
+    };
+    const holder = await book(e);
+    expect(holder.body.problems ?? []).not.toContain('no_permit');
+    // A learner starting from the medical can't be booked yet.
+    const fresh = await desk('077 666 0304', {});
+    expect((await book(fresh.body.enrolmentId)).body.problems).toContain('no_permit');
+  });
+
+  it('trial only: joins at the trial stage, online too', async () => {
+    const s = await t.signInFresh('077 666 0305');
+    const permit = today().minusMonths(5);
+    const medical = permit.minusWeeks(3);
+    const body = { ...online('Trial Only Learner', today().minusYears(24), '200012345679', null, null), startStage: 'trial', permitDate: permit.toString(), medicalDate: medical.toString() };
+    const r = await t.http.post('/api/v1/me/enrolments').set(s.auth).send(body).expect(201);
+    expect(await row(r.body.enrolmentId)).toMatchObject({ stage: 'trial', start_stage: 'trial', medical_date: medical.toString(), permit_date: permit.toString() });
+    const payload = await scalar('SELECT payload FROM stage_transition WHERE enrolment_id = $1', [r.body.enrolmentId]);
+    expect(payload).toMatchObject({ joinedAt: 'trial', declared: 'online' });
+  });
+
+  it('refuses expired, future and inconsistent dates, and an under-age trial', async () => {
+    const bad = async (phone: string, extra: Record<string, unknown>, parameter: string) => {
+      const r = await desk(phone, extra, 400);
+      expect(r.body.parameter).toBe(parameter);
+      return r.body;
+    };
+    await bad('077 666 0306', { startStage: 'flying' }, 'startStage');
+    await bad('077 666 0306', { startStage: 'written' }, 'medicalDate');
+    await bad('077 666 0306', { startStage: 'written', medicalDate: today().plusDays(1).toString() }, 'medicalDate');
+    const expired = await bad('077 666 0306', { startStage: 'written', medicalDate: today().minusMonths(6).minusDays(1).toString() }, 'medicalDate');
+    expect(expired.detail).toContain('valid for 6 months');
+    await bad('077 666 0306', { startStage: 'training' }, 'permitDate');
+    await bad('077 666 0306', { startStage: 'training', permitDate: today().plusDays(2).toString() }, 'permitDate');
+    await bad('077 666 0306', { startStage: 'training', permitDate: today().minusMonths(18).minusDays(1).toString() }, 'permitDate');
+    await bad('077 666 0306', { startStage: 'training', permitDate: today().minusMonths(2).toString(), medicalDate: today().minusMonths(1).toString() }, 'medicalDate');
+    await bad('077 666 0306', { startStage: 'trial', permitDate: today().minusMonths(4).toString(), dob: today().minusYears(17).toString() }, 'startStage');
+    // Nothing was created by the refused requests.
+    expect(Number(await scalar("SELECT COUNT(*) FROM student WHERE phone = '+94776660306'"))).toBe(0);
+  });
+
+  it('the portal shows where the student joined', async () => {
+    const r = await desk('077 666 0307', { startStage: 'training', permitDate: today().minusMonths(1).toString() });
+    const owner = await t.signIn(OWNER);
+    const portal = (await t.http.get(`/api/v1/schools/${LDA}/portal`).set(owner.auth).expect(200)).body;
+    const e = portal.enrolments.find((x: { id: string }) => x.id === r.body.enrolmentId);
+    expect(e).toMatchObject({ stage: 'training', startStage: 'training' });
+    expect(portal.enrolments.find((x: { id: string }) => x.id === id('enr-09')).startStage).toBe('medical');
+  });
+});

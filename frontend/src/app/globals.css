@@ -281,6 +281,48 @@ body {
 .field-border {
   border-color: var(--input-border);
 }
+/* Date and time fields: Safari (macOS and iOS) puts the value at the top of a tall .input and centres
+   or right-aligns it on iOS. Centre it vertically and keep it at the start, as Chrome already does.
+   Plain selector lists: the CSS compiler drops :is() combined with these pseudo-elements. */
+input.input[type="date"]::-webkit-datetime-edit,
+input.input[type="time"]::-webkit-datetime-edit,
+input.input[type="datetime-local"]::-webkit-datetime-edit,
+input.input[type="month"]::-webkit-datetime-edit {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding: 0;
+}
+input.input[type="date"]::-webkit-date-and-time-value,
+input.input[type="time"]::-webkit-date-and-time-value,
+input.input[type="datetime-local"]::-webkit-date-and-time-value,
+input.input[type="month"]::-webkit-date-and-time-value {
+  text-align: start;
+  margin: 0;
+}
+/* Height-auto reveal without JS measuring (grid row 0fr -> 1fr). Components layer, as it sets
+   display; the inner element pads by 2px so input focus rings aren't clipped. */
+@layer components {
+  .expand {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition: grid-template-rows 320ms var(--ease-out-soft), opacity 200ms var(--ease-out-soft);
+  }
+  .expand.is-open {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+  .expand > * {
+    min-height: 0;
+    overflow: hidden;
+    padding: 2px;
+    margin: -2px;
+  }
+}
+.reduce-motion .expand {
+  transition: none;
+}
 .ghost-letter {
   font-family: var(--font-heading);
   font-weight: 800;

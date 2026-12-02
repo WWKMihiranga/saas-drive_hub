@@ -14,6 +14,8 @@ export interface EnrolmentView {
   branchId: string;
   status: string;
   stage: string;
+  /** The stage the student joined at (`medical` unless they registered at a later stage). */
+  startStage: string;
   createdAt: Instant;
   medicalDate: LocalDate;
   writtenDate: LocalDate | null;

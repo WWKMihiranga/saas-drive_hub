@@ -16,6 +16,8 @@ export class Enrolment extends BaseEntity implements CollectionOwner {
   instructorPreference!: string;
   status!: string;
   stage!: string;
+  /** The stage the student joined at; earlier stages were done before enrolling. */
+  startStage = 'medical';
   channel!: string;
   medicalDate!: LocalDate;
   writtenDate: LocalDate | null = null;
@@ -51,6 +53,28 @@ export class Enrolment extends BaseEntity implements CollectionOwner {
     markCollectionsLoaded(e);
     markDirty(e, 'skills');
     return e;
+  }
+
+  /**
+   * Stage-wise registration: the learner already did the earlier stages (checked by the service).
+   * `written`: medical taken. `training` / `trial`: written test passed and learner's permit issued.
+   * Returns what was recorded (for the stage_transition row).
+   */
+  startAt(stage: 'written' | 'training' | 'trial', medicalDate: LocalDate, permitDate: LocalDate | null): Map<string, unknown> {
+    const patch = new Map<string, unknown>([['joinedAt', stage]]);
+    this.stage = stage;
+    this.startStage = stage;
+    this.medicalDate = medicalDate;
+    patch.set('medicalDate', medicalDate.toString());
+    if (permitDate != null) {
+      this.writtenDate = permitDate;
+      this.writtenResult = 'pass';
+      this.writtenAttempts = 1;
+      this.permitDate = permitDate;
+      patch.set('writtenDate', permitDate.toString());
+      patch.set('permitDate', permitDate.toString());
+    }
+    return patch;
   }
 
   addPaid(amount: Decimal) {
@@ -154,6 +178,7 @@ export class Enrolment extends BaseEntity implements CollectionOwner {
       branchId: this.branchId,
       status: this.status,
       stage: this.stage,
+      startStage: this.startStage,
       createdAt: this.createdAt,
       medicalDate: this.medicalDate,
       writtenDate: this.writtenDate,
@@ -183,6 +208,7 @@ export const EnrolmentSchema = defineEntity(Enrolment, 'enrolment', {
   instructorPreference: Col.plain,
   status: Col.plain,
   stage: Col.plain,
+  startStage: Col.plain,
   channel: Col.plain,
   medicalDate: Col.date,
   writtenDate: Col.date,

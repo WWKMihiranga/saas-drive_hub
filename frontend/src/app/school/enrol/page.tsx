@@ -5,19 +5,26 @@ import { MessageSquareText } from "lucide-react";
 import { useSchoolView } from "@/lib/hooks";
 import { useDemo } from "@/lib/store";
 import { USE_API } from "@/lib/data/config";
-import { attempt } from "@/lib/data/attempt";
+import { attemptForm } from "@/lib/data/attempt";
 import { Card, PageHeader } from "@/components/domain/portal";
+import { START_LABEL, StartingPoint } from "@/components/domain/StartingPoint";
 import { Lottie } from "@/components/lottie/Lottie";
 import { successAnimation } from "@/components/lottie/animations";
-import { LICENCE_RULES, monthlyIntake } from "@/lib/rules";
+import { FRESH_START, LICENCE_RULES, checkStartPoint, monthlyIntake, type FieldErrors } from "@/lib/rules";
 import { CLASS_LABEL, METHOD_LABEL, rs } from "@/lib/format";
-import type { PaymentMethod } from "@/lib/types";
+import type { PaymentMethod, StartPoint } from "@/lib/types";
 
 export default function WalkInEnrol() {
   const { data, school, packages } = useSchoolView();
   const enrol = useDemo((s) => s.enrol);
   const [f, setF] = useState({ name: "", phone: "", nic: "", dob: "", pkg: packages[0].id, deposit: 10000, method: "cash" as PaymentMethod });
   const [done, setDone] = useState<string | null>(null);
+  const [start, setStart] = useState<StartPoint>(FRESH_START);
+  const [startErr, setStartErr] = useState<FieldErrors<StartPoint>>({});
+  const changeStart = (patch: Partial<StartPoint>) => {
+    setStart((x) => ({ ...x, ...patch }));
+    setStartErr((e) => ({ ...e, ...Object.fromEntries(Object.keys(patch).map((k) => [k, undefined])), ...(patch.startStage ? { startStage: undefined } : {}) }));
+  };
   const success = useMemo(() => successAnimation(), []);
   const intake = monthlyIntake(data, school.id);
   const pkg = packages.find((p) => p.id === f.pkg)!;
@@ -32,7 +39,7 @@ export default function WalkInEnrol() {
           {done} can now claim their account. We've sent an SMS invite to {f.phone}.
         </p>
         <div className="mt-6 flex justify-center gap-2">
-          <button className="btn btn-text rounded-xl" onClick={() => (setDone(null), setF((x) => ({ ...x, name: "", phone: "", nic: "", dob: "" })))}>
+          <button className="btn btn-text rounded-xl" onClick={() => (setDone(null), setF((x) => ({ ...x, name: "", phone: "", nic: "", dob: "" })), setStart(FRESH_START), setStartErr({}))}>
             Enrol another
           </button>
           <Link href="/school/students/" className="btn btn-primary rounded-xl">
@@ -48,20 +55,24 @@ export default function WalkInEnrol() {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <Card>
           <form
-            className="space-y-5"
+            className="space-y-6"
             onSubmit={async (e) => {
               e.preventDefault();
               if (!valid) return;
+              const found = checkStartPoint(start, f.dob || undefined);
+              setStartErr(found);
+              if (Object.keys(found).length) return;
               // api mode stores a missing date of birth as unknown instead of the demo's placeholder.
               const dob = f.dob || (USE_API ? "" : "2004-01-01");
-              const ok = await attempt(
-                () => enrol({ student: { name: f.name, phone: f.phone, nic: f.nic, dob, language: "si", gender: "female", town: school.town }, schoolId: school.id, packageId: f.pkg, deposit: f.deposit, method: f.method }),
+              const ok = await attemptForm(
+                () => enrol({ student: { name: f.name, phone: f.phone, nic: f.nic, dob, language: "si", gender: "female", town: school.town }, schoolId: school.id, packageId: f.pkg, deposit: f.deposit, method: f.method, start }),
+                (field, message) => setStartErr((e) => ({ ...e, [field]: message })),
                 "Couldn't enrol the student",
               );
               if (ok) setDone(f.name);
             }}
           >
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
               {[
                 ["name", "Full name", "text"],
                 ["phone", "Mobile number", "tel"],
@@ -74,23 +85,28 @@ export default function WalkInEnrol() {
                 </label>
               ))}
             </div>
-            <fieldset>
-              <legend className="mb-2 text-sm font-medium">Package</legend>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {packages.map((p) => (
-                  <label key={p.id} className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 ${f.pkg === p.id ? "border-[#161a2b] bg-base-200 dark:border-primary" : "border-base-300"}`}>
-                    <input type="radio" name="pkg" className="radio radio-sm" checked={f.pkg === p.id} onChange={() => setF((x) => ({ ...x, pkg: p.id }))} />
-                    <span className="flex-1 text-sm">
-                      <span className="block font-semibold">
-                        {CLASS_LABEL[p.cls]} — {p.transmission}
+            <div className="border-t border-base-300 pt-6">
+              <StartingPoint legend="Where are they in the licence process?" audience="desk" value={start} onChange={changeStart} errors={startErr} dob={f.dob || undefined} idPrefix="walkin-start" />
+            </div>
+            <div className="border-t border-base-300 pt-6">
+              <fieldset>
+                <legend className="mb-2 text-sm font-medium">Package</legend>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {packages.map((p) => (
+                    <label key={p.id} className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 ${f.pkg === p.id ? "border-[#161a2b] bg-base-200 dark:border-primary" : "border-base-300"}`}>
+                      <input type="radio" name="pkg" className="radio radio-sm" checked={f.pkg === p.id} onChange={() => setF((x) => ({ ...x, pkg: p.id }))} />
+                      <span className="flex-1 text-sm">
+                        <span className="block font-semibold">
+                          {CLASS_LABEL[p.cls]} — {p.transmission}
+                        </span>
+                        <span className="text-muted">{p.lessons} lessons</span>
                       </span>
-                      <span className="text-muted">{p.lessons} lessons</span>
-                    </span>
-                    <span className="text-sm font-semibold tnum">{rs(p.price)}</span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
+                      <span className="text-sm font-semibold tnum">{rs(p.price)}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <label className="block">
                 <span className="mb-1.5 block text-sm font-medium">Deposit today (LKR)</span>
@@ -115,6 +131,10 @@ export default function WalkInEnrol() {
         <div className="space-y-4">
           <Card title="Summary">
             <dl className="space-y-2 text-sm">
+              <div className="flex justify-between gap-4">
+                <dt className="text-muted">Starting at</dt>
+                <dd className="text-right font-semibold">{START_LABEL[start.startStage]}</dd>
+              </div>
               <div className="flex justify-between">
                 <dt className="text-muted">Package</dt>
                 <dd className="font-semibold">{rs(pkg.price)}</dd>

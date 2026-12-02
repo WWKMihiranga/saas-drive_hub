@@ -7,10 +7,10 @@
  */
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
-import type { CalEvent, DemoData, Enrolment, EventStatus, Locale, Package, PackageInput, PaymentMethod, Role, Session, Skills, Stage, Student, Vehicle, VehicleInput } from "./types";
+import type { CalEvent, DemoData, Enrolment, EventStatus, Locale, Package, PackageInput, PaymentMethod, Role, Session, Skills, Stage, StartPoint, Student, Vehicle, VehicleInput } from "./types";
 import { buildSeed } from "./seed";
 import { isoDay } from "./dates";
-import { normalizeReg } from "./rules";
+import { normalizeReg, startFields } from "./rules";
 import { USE_API } from "./data/config";
 import { EMPTY_DATA, apiActions } from "./data/portal";
 
@@ -51,6 +51,8 @@ interface Actions {
     method: PaymentMethod;
     instructorPreference?: "female" | "any";
     consent?: boolean;
+    /** Stage-wise registration: where the learner is in the licence process (default: from the medical). */
+    start?: StartPoint;
   }) => MaybePromise<{ enrolmentId: string; studentId: string; ref?: string }>;
   setStage: (enrolmentId: string, stage: Stage, patch?: Partial<Enrolment>) => void;
   setSchoolStatus: (schoolId: string, status: "active" | "pending" | "suspended") => void;
@@ -153,7 +155,7 @@ export const useDemo = create<State & Actions>()(
         });
         return ref;
       },
-      enrol: ({ student, schoolId, packageId, deposit, method }) => {
+      enrol: ({ student, schoolId, packageId, deposit, method, start }) => {
         const { data } = get();
         const pkg = data.packages.find((p) => p.id === packageId)!;
         const studentId = student.id ?? uid("stu");
@@ -164,6 +166,7 @@ export const useDemo = create<State & Actions>()(
           id: enrolmentId, studentId, schoolId, packageId, instructorId: instructor.id, branchId: instructor.branchId, status: "active", stage: "medical",
           createdAt: now.toISOString(), medicalDate: isoDay(now), writtenAttempts: 0, trialAttempts: 0, total: pkg.price, paid: deposit, lessonsTotal: pkg.lessons,
           skills: { mirrors: 0, movingOff: 0, steering: 0, reverseParking: 0, lManoeuvre: 0, roadRules: 0, speed: 0, junctions: 0 },
+          ...(start ? startFields(start) : {}),
         };
         const students = student.id ? data.students : [...data.students, { ...student, id: studentId } as Student];
         const pays = [

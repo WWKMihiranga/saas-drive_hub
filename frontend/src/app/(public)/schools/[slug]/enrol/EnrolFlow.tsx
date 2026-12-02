@@ -5,18 +5,28 @@ import { useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, ShieldCheck } from "lucide-react";
 import { useDemo } from "@/lib/store";
 import { PackageCard } from "@/components/domain/PackageCard";
+import { START_LABEL, StartingPoint } from "@/components/domain/StartingPoint";
 import { MockPayHere } from "@/components/domain/MockPayHere";
 import { Lottie } from "@/components/lottie/Lottie";
 import { successAnimation } from "@/components/lottie/animations";
 import { SchoolMark } from "@/components/ui/Brand";
 import { ageOn } from "@/lib/dates";
+import { FRESH_START, LICENCE_RULES, checkStartPoint, type FieldErrors } from "@/lib/rules";
 import { CLASS_LABEL, cn, rs } from "@/lib/format";
-import type { Locale, Package, PaymentMethod, School } from "@/lib/types";
+import type { Locale, Package, PaymentMethod, School, StartPoint, StartStage } from "@/lib/types";
 import { USE_API } from "@/lib/data/config";
 import { ApiError } from "@/lib/data/api";
 import { requestCode, verifyCode } from "@/lib/data/auth";
 
-const STEPS = ["Package", "Your details", "Verify phone", "Deposit", "Done"];
+const STEPS = ["Package", "Your stage", "Your details", "Verify phone", "Deposit", "Done"];
+
+/** What happens next, by where the learner joined (success screen). */
+const NEXT_STEPS: Record<StartStage, string[]> = {
+  medical: ["Book your NTMI medical — bring your NIC", "Register with the DMT for the written test", "Start practical lessons once you have your learner's permit"],
+  written: ["Register with the DMT for the written test — bring your medical", "Practise road signs and rules in the app", "Start practical lessons once you have your learner's permit"],
+  training: ["Bring your learner's permit to your first lesson", "Book your first practical lesson from your dashboard", "We'll tell you the day you can sit the trial"],
+  trial: ["Bring your learner's permit and NIC to the school", "Book a practice run in the trial vehicle", "The school books your DMT trial date with you"],
+};
 const DEMO_OTP = "246810";
 
 interface Details {
@@ -46,6 +56,12 @@ export function EnrolFlow({ school, packages }: { school: School; packages: Pack
   const deposit = Math.round((pkg.price * 0.3) / 500) * 500;
   const [d, setD] = useState<Details>({ name: "", nic: "", dob: "", phone: "", language: "si", gender: "female", town: "", guardianName: "", guardianPhone: "", consent: false });
   const [errors, setErrors] = useState<Partial<Record<keyof Details, string>>>({});
+  const [start, setStart] = useState<StartPoint>(FRESH_START);
+  const [startErr, setStartErr] = useState<FieldErrors<StartPoint>>({});
+  const changeStart = (patch: Partial<StartPoint>) => {
+    setStart((x) => ({ ...x, ...patch }));
+    setStartErr((e) => ({ ...e, ...Object.fromEntries(Object.keys(patch).map((k) => [k, undefined])), ...(patch.startStage ? { startStage: undefined } : {}) }));
+  };
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
   const [otpErr, setOtpErr] = useState("");
   const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
@@ -62,6 +78,7 @@ export function EnrolFlow({ school, packages }: { school: School; packages: Pack
     if (!/^(\d{9}[vVxX]|\d{12})$/.test(d.nic.replace(/\s/g, ""))) e.nic = "Use 9 digits + V/X, or the new 12-digit NIC.";
     if (!d.dob) e.dob = "Enter your date of birth.";
     else if (ageOn(d.dob, new Date()) < 17) e.dob = "You must be 17 or older to register for the written test.";
+    else if (start.startStage === "trial" && ageOn(d.dob, new Date()) < LICENCE_RULES.minAgeTrial) e.dob = `The DMT trial is from age ${LICENCE_RULES.minAgeTrial}. Go back and choose "I have my learner's permit".`;
     if (!/^0?7\d{8}$/.test(d.phone.replace(/\s/g, ""))) e.phone = "Enter a Sri Lankan mobile number, e.g. 077 123 4567.";
     if (minor && !d.guardianName) e.guardianName = "A parent or guardian is required for students under 18.";
     if (minor && !/^0?7\d{8}$/.test(d.guardianPhone.replace(/\s/g, ""))) e.guardianPhone = "Enter the guardian's mobile number.";
@@ -110,6 +127,13 @@ export function EnrolFlow({ school, packages }: { school: School; packages: Pack
         )}
 
         {step === 1 && (
+          <div className="card-surface p-5 sm:p-6">
+            <StartingPoint legend="Where are you in the licence process?" value={start} onChange={changeStart} errors={startErr} idPrefix="enrol-start" />
+            <p className="mt-4 text-xs text-muted">Already done some steps elsewhere? {school.name} checks your medical or permit at your first visit.</p>
+          </div>
+        )}
+
+        {step === 2 && (
           <form
             noValidate
             className="card-surface space-y-5 p-5 sm:p-6"
@@ -128,7 +152,7 @@ export function EnrolFlow({ school, packages }: { school: School; packages: Pack
                   setBusy(false);
                 }
               }
-              setStep(2);
+              setStep(3);
             }}
             id="details-form"
           >
@@ -186,7 +210,7 @@ export function EnrolFlow({ school, packages }: { school: School; packages: Pack
           </form>
         )}
 
-        {step === 2 && (
+        {step === 3 && (
           <div className="card-surface p-6 text-center">
             <ShieldCheck className="mx-auto size-10 text-success" aria-hidden />
             <p className="mt-3 font-semibold">Enter the 6-digit code sent to {d.phone || "your phone"}</p>
@@ -230,7 +254,7 @@ export function EnrolFlow({ school, packages }: { school: School; packages: Pack
           </div>
         )}
 
-        {step === 3 && (
+        {step === 4 && (
           <div className="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
             <div className="card-surface h-fit p-5">
               <p className="t-eyebrow text-muted">Summary</p>
@@ -238,6 +262,7 @@ export function EnrolFlow({ school, packages }: { school: School; packages: Pack
                 {CLASS_LABEL[pkg.cls]} — {pkg.transmission === "auto" ? "automatic" : "manual"}
               </p>
               <dl className="mt-4 space-y-2 text-sm">
+                <Row k="Starting at" v={START_LABEL[start.startStage]} />
                 <Row k="Lessons" v={`${pkg.lessons} practical + ${pkg.theoryHours} h theory`} />
                 <Row k="Package price" v={rs(pkg.price)} />
                 <Row k="Deposit today" v={rs(deposit)} strong />
@@ -259,12 +284,20 @@ export function EnrolFlow({ school, packages }: { school: School; packages: Pack
                     // The form's "Instructor preference" (not the learner's gender).
                     instructorPreference: d.gender === "female" ? "female" : "any",
                     consent: d.consent,
+                    start,
                   });
                   setSession({ studentId: r.studentId, role: "student" });
                   setResult({ ref: r.ref ?? `PH-${Math.floor(100000 + Math.random() * 899999)}`, method });
-                  setStep(4);
+                  setStep(5);
                 } catch (err) {
-                  setStep(1);
+                  // A starting-point date the API refused goes back to that step, anything else to the details.
+                  const field = err instanceof ApiError ? err.problem?.parameter : undefined;
+                  if (field === "startStage" || field === "medicalDate" || field === "permitDate") {
+                    setStep(1);
+                    setStartErr({ [field]: (err as ApiError).message });
+                    return;
+                  }
+                  setStep(2);
                   setErrors({ name: err instanceof ApiError ? err.message : "Enrolment didn't go through. Please try again." });
                 }
               }}
@@ -272,7 +305,7 @@ export function EnrolFlow({ school, packages }: { school: School; packages: Pack
           </div>
         )}
 
-        {step === 4 && result && (
+        {step === 5 && result && (
           <div className="card-surface p-6 text-center sm:p-10">
             <Lottie data={success} className="mx-auto w-40" label="Payment successful" />
             <h2 className="t-h2 mt-2">You're enrolled</h2>
@@ -280,7 +313,7 @@ export function EnrolFlow({ school, packages }: { school: School; packages: Pack
               {school.name} has your details. Receipt {result.ref} for {rs(deposit)} was sent by SMS.
             </p>
             <ol className="mx-auto mt-8 max-w-md space-y-3 text-left">
-              {["Book your NTMI medical — bring your NIC", "Register with the DMT for the written test", "Start practical lessons once you have your learner's permit"].map((s, i) => (
+              {NEXT_STEPS[start.startStage].map((s, i) => (
                 <li key={s} className="flex items-center gap-3 rounded-2xl bg-base-200 p-3 text-sm">
                   <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary font-heading text-xs font-extrabold text-[#161a2b]">{i + 1}</span>
                   {s}
@@ -295,7 +328,7 @@ export function EnrolFlow({ school, packages }: { school: School; packages: Pack
       </div>
 
       {/* Step controls */}
-      {step < 3 && (
+      {step < 4 && (
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-base-300 bg-base-100/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur-md sm:static sm:mt-8 sm:border-0 sm:bg-transparent sm:p-0">
           <div className="mx-auto flex max-w-3xl items-center gap-3">
             {step > 0 && (
@@ -309,21 +342,27 @@ export function EnrolFlow({ school, packages }: { school: School; packages: Pack
             </div>
             <button
               className="btn btn-primary h-12 rounded-xl px-6"
-              type={step === 1 ? "submit" : "button"}
-              form={step === 1 ? "details-form" : undefined}
+              type={step === 2 ? "submit" : "button"}
+              form={step === 2 ? "details-form" : undefined}
               disabled={busy}
               onClick={async () => {
                 if (step === 0) setStep(1);
-                if (step === 2) {
+                if (step === 1) {
+                  const found = checkStartPoint(start);
+                  setStartErr(found);
+                  if (Object.keys(found).length === 0) setStep(2);
+                  return;
+                }
+                if (step === 3) {
                   if (!USE_API) {
-                    if (otp.join("") === DEMO_OTP) setStep(3);
+                    if (otp.join("") === DEMO_OTP) setStep(4);
                     else setOtpErr("That code doesn't match. Use the demo code above.");
                     return;
                   }
                   setBusy(true);
                   try {
                     await verifyCode(d.phone, otp.join("")); // signs the learner in
-                    setStep(3);
+                    setStep(4);
                   } catch (err) {
                     setOtpErr(err instanceof ApiError ? err.message : "That code doesn't match.");
                   } finally {
@@ -332,7 +371,7 @@ export function EnrolFlow({ school, packages }: { school: School; packages: Pack
                 }
               }}
             >
-              {step === 2 ? (
+              {step === 3 ? (
                 <>
                   <Check className="size-4" aria-hidden /> Verify
                 </>

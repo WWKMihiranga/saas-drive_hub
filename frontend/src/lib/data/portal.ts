@@ -3,7 +3,7 @@
  * "api" mode: the portals keep reading the same DemoData shape from the store; it is filled from
  * the API snapshot for the signed-in area (already filtered by the server to what the user may see).
  */
-import type { CalEvent, DemoData, Package, PackageInput, PaymentMethod, Role, Session, Skills, Stage, Student, Vehicle, VehicleInput } from "@/lib/types";
+import type { CalEvent, DemoData, Package, PackageInput, PaymentMethod, Role, Session, Skills, Stage, StartPoint, Student, Vehicle, VehicleInput } from "@/lib/types";
 import { LICENCE_RULES } from "@/lib/rules";
 import { ApiError, apiFetch } from "./api";
 import { refresh, type ApiRole, type Me } from "./auth";
@@ -89,12 +89,15 @@ export function apiActions(set: Set, get: Get) {
       method: PaymentMethod;
       instructorPreference?: "female" | "any";
       consent?: boolean;
+      start?: StartPoint;
     }): Promise<{ enrolmentId: string; studentId: string; ref?: string }> {
       const s = a.student;
+      // Stage-wise registration: only the dates that starting point asks for.
+      const start = a.start && a.start.startStage !== "medical" ? { startStage: a.start.startStage, medicalDate: a.start.medicalDate || null, permitDate: a.start.startStage === "written" ? null : a.start.permitDate || null } : {};
       if (get().session.role === "owner") {
         const r = await apiFetch<{ enrolmentId: string; studentId: string }>(`/schools/${a.schoolId}/enrolments`, {
           method: "POST",
-          body: JSON.stringify({ name: s.name, phone: s.phone, nic: s.nic || null, dob: s.dob || null, packageId: a.packageId, deposit: a.deposit, method: a.method }),
+          body: JSON.stringify({ name: s.name, phone: s.phone, nic: s.nic || null, dob: s.dob || null, packageId: a.packageId, deposit: a.deposit, method: a.method, ...start }),
         });
         await reload();
         return r;
@@ -113,6 +116,7 @@ export function apiActions(set: Set, get: Get) {
           guardianName: s.guardian?.name,
           guardianPhone: s.guardian?.phone,
           consent: a.consent ?? true,
+          ...start,
         }),
       });
       // The new enrolment gave this account a student profile: pick up the STUDENT grant first.

@@ -3,7 +3,7 @@ import { CheckCircle2, Circle, FileText } from "lucide-react";
 import { useStudentView } from "@/lib/hooks";
 import { Card, PageHeader } from "@/components/domain/portal";
 import { StageTracker } from "@/components/domain/StageTracker";
-import { computeLicenceDates, stageIndex } from "@/lib/rules";
+import { computeLicenceDates, medicalDateKnown, stageIndex } from "@/lib/rules";
 import { CLASS_LABEL, cn, fmtDate } from "@/lib/format";
 import type { Stage } from "@/lib/types";
 
@@ -27,18 +27,23 @@ export default function JourneyPage() {
           const p = data.packages.find((x) => x.id === e.packageId)!;
           const d = computeLicenceDates(e, student);
           const idx = stageIndex(e.stage);
+          // Registered at a later stage: those dates are from before enrolling. Without a medical date
+          // the permit date stands in for it, so it isn't shown as the medical.
+          const joined = stageIndex(e.startStage ?? "medical");
+          const prior = (stage: Stage, note: string) => (stageIndex(stage) < joined ? "Before enrolling" : note);
+          const medicalKnown = medicalDateKnown(e);
           const rows: [string, Date | string | undefined, string][] = [
-            ["Medical taken", e.medicalDate, "NTMI aptitude medical"],
-            ["Medical valid until", d.medicalExpiry, "Valid for 6 months"],
-            ["Written test passed", e.writtenDate, e.writtenAttempts > 1 ? `Passed on attempt ${e.writtenAttempts}` : "Passed first time"],
-            ["Learner's permit from", e.permitDate, "Valid for 18 months"],
+            ["Medical taken", medicalKnown ? e.medicalDate : undefined, prior("medical", "NTMI aptitude medical")],
+            ["Medical valid until", medicalKnown ? d.medicalExpiry : undefined, "Valid for 6 months"],
+            ["Written test passed", e.writtenDate, prior("written", e.writtenAttempts > 1 ? `Passed on attempt ${e.writtenAttempts}` : "Passed first time")],
+            ["Learner's permit from", e.permitDate, prior("permit", "Valid for 18 months")],
             ["Earliest trial date", d.earliestTrial, d.trialEligibleReason === "age" ? "When you turn 18" : "3 months after your permit"],
             ["Permit expires", d.permitExpiry, "Renew if you haven't passed by then"],
             ["Trial booked", e.trialDate, "DMT practical trial"],
           ];
           return (
             <Card key={e.id} title={`${CLASS_LABEL[p.cls]} · ${s.name}`}>
-              <StageTracker stage={e.stage} dates={{ medical: e.medicalDate, written: e.writtenDate, permit: e.permitDate, trial: e.trialDate, licensed: e.licensedDate }} />
+              <StageTracker stage={e.stage} startStage={e.startStage} dates={{ medical: e.medicalDate, written: e.writtenDate, permit: e.permitDate, trial: e.trialDate, licensed: e.licensedDate }} />
               <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
                 <div>
                   <p className="t-eyebrow text-muted">Key dates</p>

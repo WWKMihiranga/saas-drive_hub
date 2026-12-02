@@ -6,7 +6,7 @@ import { AppClock, BusinessZone } from '../../shared/time/time.js';
 import { AuditTrail } from '../../shared/audit/audit-trail.js';
 import { Events } from '../../shared/events.js';
 import { BusinessRuleException, ConflictException, InvalidParameterException, NotFoundException, UnauthorizedException } from '../../shared/error/errors.js';
-import { isBlank, javaRound, JS, Money, PhoneNumbers, strip } from '../../shared/domain/domain.js';
+import { isBlank, javaRound, JS, Money, PhoneNumbers, strip, type VehicleClass } from '../../shared/domain/domain.js';
 import { Roles, type CurrentUser } from '../../shared/security/current-user.js';
 import { uuid4 } from '../../shared/persistence/uuid.js';
 import { writeJson } from '../../shared/json.js';
@@ -28,7 +28,24 @@ const NIC = /^(\d{9}[vVxX]|\d{12})$/;
 /** Below this many trial results the school's own (imported) pass rate is kept. */
 const PASS_RATE_MIN_RESULTS = 10;
 
-export interface OnlineEnrolment {
+/** Stages a learner can register at (stage-wise registration). Earlier stages were done before enrolling. */
+export const START_STAGES = ['medical', 'written', 'training', 'trial'];
+
+/** Where the learner is in the licence process when they register. All optional: default `medical`. */
+export interface StartPoint {
+  startStage: string | null;
+  medicalDate: LocalDate | null;
+  permitDate: LocalDate | null;
+}
+
+/** A checked later start. */
+interface LaterStart {
+  stage: 'written' | 'training' | 'trial';
+  medicalDate: LocalDate;
+  permitDate: LocalDate | null;
+}
+
+export interface OnlineEnrolment extends StartPoint {
   schoolSlug: string;
   packageId: string;
   name: string | null;
@@ -42,7 +59,7 @@ export interface OnlineEnrolment {
   consent: boolean;
 }
 
-export interface WalkIn {
+export interface WalkIn extends StartPoint {
   name: string;
   phone: string;
   nic: string | null;
@@ -135,6 +152,7 @@ export class EnrolmentService extends Enrolments implements OnModuleInit {
       if (!r.consent) throw new InvalidParameterException('consent', 'Please agree so the school can see your details.');
       const language = r.language != null && ['en', 'si', 'ta'].includes(r.language) ? r.language : 'si';
       const preference = r.instructorPreference === 'female' ? 'female' : 'any';
+      const start = await this.startPoint(r, r.dob, school.id, pkg.cls, today);
       await this.checkIntake(school.id, pkg);
       const studentId = await this.learners.findOrCreate({
         name: strip(r.name),
@@ -149,6 +167,7 @@ export class EnrolmentService extends Enrolments implements OnModuleInit {
         userId: user.userId,
       });
       const e = await this.create(studentId, school, pkg, preference, 'pending', 'online', today);
+      if (start) await this.joinAt(e, start, 'online', user.userId);
       await this.learners.grantConsent(studentId, school.id);
       const settings = await this.schools.settingsOf(school.id);
       const deposit = depositOf(pkg.price, settings.depositPercent, settings.depositRoundTo);
@@ -178,10 +197,12 @@ export class EnrolmentService extends Enrolments implements OnModuleInit {
       const deposit = r.deposit ?? new Decimal(0);
       if (deposit.lt(0) || deposit.gt(pkg.price)) throw new InvalidParameterException('deposit', 'The deposit must be between 0 and the package price.');
       const today = this.today();
+      const start = await this.startPoint(r, r.dob, schoolId, pkg.cls, today);
       await this.checkIntake(schoolId, pkg);
       const userId = await this.memberships.userIdForPhone(phone);
       const studentId = await this.learners.findOrCreate({ name: strip(r.name), nic: r.nic, dob: r.dob, phone, email: null, language: 'si', gender: null, town: school.town, guardian: null, userId });
       const e = await this.create(studentId, school, pkg, 'any', 'active', 'desk', today);
+      if (start) await this.joinAt(e, start, 'desk', user.userId);
       await this.learners.grantConsent(studentId, schoolId);
       await this.billing.openAccount(e.id, schoolId, studentId, [
         { label: 'Deposit', amount: deposit, dueDate: today },
@@ -409,6 +430,46 @@ export class EnrolmentService extends Enrolments implements OnModuleInit {
     const instructor = await this.instructors.assign(school.id, pkg.cls, preference === 'female');
     if (!instructor) throw new BusinessRuleException('no-instructor', 'This school has no instructor for that course yet.');
     return this.db.persist(Enrolment.create(studentId, school.id, pkg.id, instructor.id, instructor.branchId, preference, status, channel, today, pkg.price, pkg.lessons));
+  }
+
+  /**
+   * Stage-wise registration: checks a later start against the licence rules (same wording as the
+   * enrolment forms). Null for a learner starting from the medical.
+   */
+  private async startPoint(r: StartPoint, dob: LocalDate | null, schoolId: string, cls: VehicleClass, today: LocalDate): Promise<LaterStart | null> {
+    const stage = r.startStage == null || isBlank(r.startStage) ? 'medical' : r.startStage;
+    if (!START_STAGES.includes(stage)) throw new InvalidParameterException('startStage', 'Choose where the student is in the licence process.');
+    if (stage === 'medical') return null;
+    const months = (key: string) => this.rules.intValue(key, schoolId, cls, today);
+    const start: LaterStart = { stage: stage as LaterStart['stage'], medicalDate: today, permitDate: null };
+    if (stage === 'written') {
+      if (r.medicalDate == null) throw new InvalidParameterException('medicalDate', 'Enter the date of the medical.');
+      if (r.medicalDate.isAfter(today)) throw new InvalidParameterException('medicalDate', "The medical date can't be in the future.");
+      const valid = await months(LicenceRules.MEDICAL_VALID_MONTHS);
+      if (r.medicalDate.plusMonths(valid).isBefore(today)) throw new InvalidParameterException('medicalDate', `A medical is valid for ${valid} months, so this one has expired. Start from the beginning instead.`);
+      start.medicalDate = r.medicalDate;
+      return start;
+    }
+    if (r.permitDate == null) throw new InvalidParameterException('permitDate', "Enter the date on the learner's permit.");
+    if (r.permitDate.isAfter(today)) throw new InvalidParameterException('permitDate', "The permit date can't be in the future.");
+    const valid = await months(LicenceRules.PERMIT_VALID_MONTHS);
+    if (r.permitDate.plusMonths(valid).isBefore(today)) throw new InvalidParameterException('permitDate', `A learner's permit is valid for ${valid} months, so this one has expired. Start from the beginning instead.`);
+    if (r.medicalDate != null && r.medicalDate.isAfter(r.permitDate)) throw new InvalidParameterException('medicalDate', "The medical comes before the learner's permit. Check the dates.");
+    if (stage === 'trial' && dob != null) {
+      const min = await months(LicenceRules.MIN_AGE_TRIAL);
+      if (Period.between(dob, today).years() < min) throw new InvalidParameterException('startStage', `The DMT trial is from age ${min}. Choose "I have my learner's permit" instead.`);
+    }
+    start.permitDate = r.permitDate;
+    // Without a medical date the permit date stands in (the medical expiry no longer matters once the permit is issued).
+    start.medicalDate = r.medicalDate ?? r.permitDate;
+    return start;
+  }
+
+  /** Applies a later start to a new enrolment and records it in the stage history. */
+  private async joinAt(e: Enrolment, start: LaterStart, declared: 'online' | 'desk', byUser: string) {
+    const patch = e.startAt(start.stage, start.medicalDate, start.permitDate);
+    patch.set('declared', declared);
+    await this.transition(e.id, 'medical', start.stage, patch, byUser);
   }
 
   /** DMT cap on new learners per school per calendar month (Asia/Colombo). Serialised per school. */

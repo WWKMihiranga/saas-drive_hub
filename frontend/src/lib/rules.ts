@@ -2,7 +2,7 @@
  * Business rules shared by the mock adapter and (later) the real API.
  * Pure functions — unit tested in rules.test.ts.
  */
-import type { CalEvent, DemoData, Enrolment, Skills, SkillKey, Stage, Student, Vehicle, Instructor, Package, PackageInput, VehicleInput } from "./types";
+import type { CalEvent, DemoData, Enrolment, Skills, SkillKey, Stage, StartPoint, StartStage, Student, Vehicle, Instructor, Package, PackageInput, VehicleInput } from "./types";
 import { addDays, addMonths, ageOn, isoDay, overlaps, startOfDay } from "./dates";
 
 /** Configurable licence rules (would come from the platform rule library, PA-07). */
@@ -221,4 +221,78 @@ export function checkPackage(p: PackageInput): FieldErrors<PackageInput> {
   if (!whole(p.durationWeeks, 1, 104)) errors.durationWeeks = "Choose 1 to 104 weeks.";
   if (!whole(p.price, 1, 1_000_000)) errors.price = "Enter a price from Rs 1 to Rs 1,000,000, in whole rupees.";
   return errors;
+}
+
+/* ------------------------------------------------------------------ */
+/* Stage-wise registration. Same rules and wording as drivehub-api (EnrolmentService.startPoint). */
+
+export const START_STAGES: StartStage[] = ["medical", "written", "training", "trial"];
+
+/** "2026-06-02" as local midnight (Date parses a bare date as UTC). */
+const localDay = (d: string) => new Date(`${d}T00:00:00`);
+
+export const FRESH_START: StartPoint = { startStage: "medical", medicalDate: "", permitDate: "" };
+
+/** Which dates a starting point asks for. */
+export const startNeeds = (stage: StartStage) => ({ medical: stage !== "medical", permit: stage === "training" || stage === "trial" });
+
+/**
+ * Field errors for the starting point; empty when it can be saved. `dob` (yyyy-mm-dd) is checked for
+ * "just the trial" when known.
+ */
+export function checkStartPoint(p: StartPoint, dob?: string, now = new Date()): FieldErrors<StartPoint> {
+  const errors: FieldErrors<StartPoint> = {};
+  const today = isoDay(now);
+  const expired = (date: string, months: number) => isoDay(addMonths(localDay(date), months)) < today;
+  if (p.startStage === "medical") return errors;
+  if (p.startStage === "written") {
+    const m = LICENCE_RULES.medicalValidMonths;
+    if (!p.medicalDate) errors.medicalDate = "Enter the date of the medical.";
+    else if (p.medicalDate > today) errors.medicalDate = "The medical date can't be in the future.";
+    else if (expired(p.medicalDate, m)) errors.medicalDate = `A medical is valid for ${m} months, so this one has expired. Start from the beginning instead.`;
+    return errors;
+  }
+  const m = LICENCE_RULES.permitValidMonths;
+  if (!p.permitDate) errors.permitDate = "Enter the date on the learner's permit.";
+  else if (p.permitDate > today) errors.permitDate = "The permit date can't be in the future.";
+  else if (expired(p.permitDate, m)) errors.permitDate = `A learner's permit is valid for ${m} months, so this one has expired. Start from the beginning instead.`;
+  if (p.medicalDate && p.permitDate && p.medicalDate > p.permitDate) errors.medicalDate = "The medical comes before the learner's permit. Check the dates.";
+  if (p.startStage === "trial" && dob && ageOn(dob, now) < LICENCE_RULES.minAgeTrial)
+    errors.startStage = `The DMT trial is from age ${LICENCE_RULES.minAgeTrial}. Choose "learner's permit" instead.`;
+  return errors;
+}
+
+/** The dates that follow from a starting point (shown under the form), or null without enough input. */
+export function startOutlook(p: StartPoint, dob?: string): { medicalValidUntil?: Date; permitValidUntil?: Date; earliestTrial?: Date } | null {
+  if (p.startStage === "written" && p.medicalDate) return { medicalValidUntil: addMonths(localDay(p.medicalDate), LICENCE_RULES.medicalValidMonths) };
+  if ((p.startStage === "training" || p.startStage === "trial") && p.permitDate) {
+    const permit = localDay(p.permitDate);
+    const afterWait = addMonths(permit, LICENCE_RULES.minWaitAfterPermitMonths);
+    const ofAge = dob ? addMonths(localDay(dob), 12 * LICENCE_RULES.minAgeTrial) : afterWait;
+    return { permitValidUntil: addMonths(permit, LICENCE_RULES.permitValidMonths), earliestTrial: ofAge > afterWait ? ofAge : afterWait };
+  }
+  return null;
+}
+
+/** The enrolment fields a starting point sets (mock mode; the API does the same). */
+export function startFields(p: StartPoint): Partial<Enrolment> {
+  if (p.startStage === "medical") return {};
+  if (p.startStage === "written") return { stage: "written", startStage: "written", medicalDate: p.medicalDate };
+  return {
+    stage: p.startStage,
+    startStage: p.startStage,
+    medicalDate: p.medicalDate || p.permitDate,
+    writtenDate: p.permitDate,
+    writtenResult: "pass",
+    writtenAttempts: 1,
+    permitDate: p.permitDate,
+  };
+}
+
+/**
+ * False when a student who registered with a learner's permit gave no medical date: the permit date
+ * stands in for it, so it shouldn't be shown as the medical (or its expiry).
+ */
+export function medicalDateKnown(e: Pick<Enrolment, "startStage" | "medicalDate" | "permitDate">): boolean {
+  return !((e.startStage === "training" || e.startStage === "trial") && e.medicalDate === e.permitDate);
 }
