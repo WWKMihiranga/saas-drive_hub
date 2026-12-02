@@ -9,9 +9,9 @@ import { Menu, MenuAction } from "@/components/ui/Popover";
 import { Select } from "@/components/ui/Select";
 import { toast } from "@/components/ui/Toast";
 import { attempt } from "@/lib/data/attempt";
-import { accountName, ledger, ledgerFor, ledgerTable, type LedgerRow, type LedgerSources } from "@/lib/cashbook";
+import { accountName, ledgerFor, ledgerTable, type LedgerRow } from "@/lib/cashbook";
 import { PERIOD_LABEL, periodRange, type Period } from "@/lib/payments";
-import { useMoneyAccess, useSchoolView } from "@/lib/hooks";
+import { useLedgers, useMoneyAccess, useSchoolView } from "@/lib/hooks";
 import { useDemo } from "@/lib/store";
 import { isoDay } from "@/lib/dates";
 import { cn, fmtDate, rs } from "@/lib/format";
@@ -37,7 +37,7 @@ function CashBook() {
   const router = useRouter();
   const allowed = useMoneyAccess();
   const hydrated = useDemo((s) => s.hydrated);
-  const { school, payments, vehicles, data } = useSchoolView();
+  const { school, data } = useSchoolView();
   const accounts = useMemo(() => data.accounts ?? [], [data.accounts]);
   const removeTransfer = useDemo((s) => s.deleteTransfer);
   const [period, setPeriod] = useState<Period>("thisMonth");
@@ -48,12 +48,7 @@ function CashBook() {
   const [deleting, setDeleting] = useState<LedgerRow | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const sources: LedgerSources = useMemo(
-    () => ({ accounts, payments, expenses: data.expenses ?? [], transfers: data.transfers ?? [], vehicles, nameOf: (id: string) => data.students.find((s) => s.id === id)?.name ?? "Student" }),
-    [accounts, payments, data.expenses, data.transfers, data.students, vehicles],
-  );
-  const ledgers = useMemo(() => Object.fromEntries(accounts.map((a) => [a.id, ledger(a, sources)])), [accounts, sources]);
-  const balances = useMemo(() => Object.fromEntries(accounts.map((a) => [a.id, ledgers[a.id].at(-1)?.balance ?? 0])), [accounts, ledgers]);
+  const { ledgers, balances } = useLedgers();
   const shown = accounts.filter((a) => a.active || params.get("account") === a.id);
   const account = accounts.find((a) => a.id === params.get("account")) ?? accounts[0];
   const total = shown.reduce((s, a) => s + balances[a.id], 0);

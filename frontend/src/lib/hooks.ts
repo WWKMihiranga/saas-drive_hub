@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import { useDemo } from "./store";
 import { computeLicenceDates, deadlinesFor } from "./rules";
 import { isHeavy } from "./licence";
+import { ledger, type LedgerSources } from "./cashbook";
 import type { CalEvent, EventType } from "./types";
 
 /** Everything the signed-in demo student needs, across all their schools. */
@@ -60,4 +61,16 @@ export function eventsOfType(events: CalEvent[], types: EventType[]) {
  */
 export function useMoneyAccess(): boolean {
   return useDemo((s) => s.data.expenses !== undefined);
+}
+
+/** Every account's ledger (main cash book and banks), with balances: owner and accountant only. */
+export function useLedgers() {
+  const { data, payments, vehicles } = useSchoolView();
+  return useMemo(() => {
+    const accounts = data.accounts ?? [];
+    const sources: LedgerSources = { accounts, payments, expenses: data.expenses ?? [], transfers: data.transfers ?? [], vehicles, nameOf: (id: string) => data.students.find((s) => s.id === id)?.name ?? "Student" };
+    const ledgers = Object.fromEntries(accounts.map((a) => [a.id, ledger(a, sources)]));
+    const balances: Record<string, number> = Object.fromEntries(accounts.map((a) => [a.id, ledgers[a.id].at(-1)?.balance ?? 0]));
+    return { accounts, sources, ledgers, balances };
+  }, [data.accounts, data.expenses, data.transfers, data.students, payments, vehicles]);
 }

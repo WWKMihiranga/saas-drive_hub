@@ -50,7 +50,7 @@ export function KpiTile({ label, value, delta, hint, icon: Icon, tone = "default
         className={cn(
           "mt-2 whitespace-nowrap font-heading font-extrabold leading-none tnum",
           // Long amounts ("Rs 686,500") scale with the tile (container query) so they fit two-up on a 320px phone.
-          typeof value === "string" && value.length > 7 ? "text-[clamp(1.05rem,15.5cqi,1.75rem)]" : "text-[1.35rem] sm:text-[1.75rem]",
+          typeof value === "string" && value.length > 10 ? "text-[clamp(0.95rem,12cqi,1.75rem)]" : typeof value === "string" && value.length > 7 ? "text-[clamp(1.05rem,15.5cqi,1.75rem)]" : "text-[1.35rem] sm:text-[1.75rem]",
         )}
       >
         {value}

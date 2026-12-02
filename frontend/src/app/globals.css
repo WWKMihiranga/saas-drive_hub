@@ -92,8 +92,13 @@
   --shadow-card: 0 1px 2px rgb(22 26 43 / 0.04), 0 8px 24px rgb(22 26 43 / 0.06);
   --shadow-float: 0 24px 48px rgb(22 26 43 / 0.1);
   --header-h: 4rem;
+  /* Charts: money in (amber) and money out (indigo), validated for colour-blind separation and 3:1 on the card. */
+  --viz-in: #c98200;
+  --viz-out: #4560c9;
 }
 [data-theme="drivehub-dark"] {
+  --viz-in: #c98d1c;
+  --viz-out: #6a84e6;
   --page: #0e111b;
   --muted-fg: #a3a9bc;
   --input-border: #767e9c;
@@ -113,6 +118,8 @@
   --color-ink: var(--ink);
   --color-band: var(--band);
   --color-band-fg: var(--band-fg);
+  --color-viz-in: var(--viz-in);
+  --color-viz-out: var(--viz-out);
   --color-accent-text: var(--accent-text);
   --color-field: var(--input-border);
   --shadow-card: var(--shadow-card);
@@ -636,4 +643,27 @@ input.input[type="month"]::-webkit-date-and-time-value {
 .badge.bg-base-100,
 .badge.bg-base-200 {
   color: var(--color-base-content);
+}
+
+/* Charts: marks grow in from their baseline once (off for reduced motion). */
+.dh-grow {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: dh-grow 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.dh-grow-x {
+  transform-origin: left;
+  animation: dh-grow-x 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes dh-grow {
+  from { transform: scaleY(0); }
+}
+@keyframes dh-grow-x {
+  from { transform: scaleX(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dh-grow,
+  .dh-grow-x {
+    animation: none;
+  }
 }

@@ -74,27 +74,30 @@ export function ReviewPrompt({ enrolments, events, reviews, schools }: { enrolme
 
   return (
     <section className="card-surface mb-5 p-4 sm:px-5" aria-label="Review your school">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <p className="min-w-0 flex-1 text-sm">
-          <span className="font-semibold">How is {school?.name ?? "your school"}?</span>{" "}
-          <span className="text-muted">Rate it to help other learners choose.</span>
-        </p>
-        <div className="flex items-center" role="radiogroup" aria-label="Stars">
-          {[1, 2, 3, 4, 5].map((n) => (
-            <button
-              key={n}
-              type="button"
-              role="radio"
-              aria-checked={rating === n}
-              aria-label={`${n} star${n === 1 ? "" : "s"}`}
-              onClick={() => setRating(n)}
-              className="flex size-9 items-center justify-center rounded-lg hover:bg-base-200"
-            >
-              <Star className={cn("size-5", n <= rating ? "fill-primary text-primary" : "text-base-300")} aria-hidden />
-            </button>
-          ))}
+      {/* Phones: the question with the close button, then the stars on their own row. Tablets up: one row. */}
+      <div className="flex items-start gap-2 sm:items-center sm:gap-4">
+        <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+          <p className="min-w-0 text-sm leading-snug sm:flex-1">
+            <span className="block font-semibold sm:inline">How is {school?.name ?? "your school"}?</span>{" "}
+            <span className="text-muted">Rate it to help other learners choose.</span>
+          </p>
+          <div className="-ml-2 flex items-center sm:ml-0" role="radiogroup" aria-label="Stars">
+            {[1, 2, 3, 4, 5].map((n) => (
+              <button
+                key={n}
+                type="button"
+                role="radio"
+                aria-checked={rating === n}
+                aria-label={`${n} star${n === 1 ? "" : "s"}`}
+                onClick={() => setRating(n)}
+                className="flex size-11 items-center justify-center rounded-lg transition-colors hover:bg-base-200 sm:size-9"
+              >
+                <Star className={cn("size-6 sm:size-5", n <= rating ? "fill-primary text-primary" : "text-base-300")} aria-hidden />
+              </button>
+            ))}
+          </div>
         </div>
-        <button className="btn btn-text btn-sm rounded-lg text-muted" onClick={notNow} aria-label="Not now">
+        <button className="btn btn-text btn-sm -mr-1 -mt-1 shrink-0 rounded-lg text-muted sm:m-0" onClick={notNow} aria-label="Not now">
           <X className="size-4" aria-hidden /> <span className="hidden sm:inline">Not now</span>
         </button>
       </div>
