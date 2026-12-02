@@ -5,6 +5,46 @@
  */
 import type { Instant } from '@js-joda/core';
 
+/** What an in-app notice is about: the app picks its icon and the page it opens. */
+export type NoticeKind = 'general' | 'exam' | 'lesson' | 'deadline' | 'trial' | 'payment' | 'vehicle' | 'instructor';
+export type NoticeTone = 'info' | 'warning' | 'success' | 'error';
+
+/**
+ * Also show a message in the app's notifications (the bell): to a student (and their guardian) or to
+ * a school's staff. The title is a template key; the body is the message text.
+ */
+export interface NoticeSpec {
+  audience: 'student' | 'school';
+  /** student id or school id */
+  ownerId: string;
+  kind: NoticeKind;
+  tone: NoticeTone;
+  title: string;
+}
+
+/** A notice with no SMS (in-app reminders that would cost the school nothing). */
+export interface InAppNotice extends NoticeSpec {
+  /** Template key of the body, filled with `params` in `locale`. */
+  template: string;
+  params: ReadonlyMap<string, unknown>;
+  locale: string;
+  /** A notice with the same key is never created twice. */
+  dedupeKey: string | null;
+}
+
+/** As the frontend's Notice type. */
+export interface NoticeView {
+  id: string;
+  audience: string;
+  ownerId: string;
+  kind: string;
+  tone: string;
+  title: string;
+  body: string;
+  date: Instant;
+  read: boolean;
+}
+
 /** See the schema notes for what each kind is allowed to do. */
 export type SmsKind = 'TRANSACTIONAL' | 'REMINDER' | 'SCHOOL' | 'STAFF';
 
@@ -29,13 +69,14 @@ export class Sms {
     readonly userId: string | null,
     readonly dedupeKey: string | null,
     readonly sendAfter: Instant | null,
+    readonly inApp: NoticeSpec | null,
   ) {}
 
   static to(phoneE164: string, template: string): Sms {
-    return new Sms(phoneE164, template, 'en', new Map(), 'TRANSACTIONAL', null, null, null, null);
+    return new Sms(phoneE164, template, 'en', new Map(), 'TRANSACTIONAL', null, null, null, null, null);
   }
 
-  private with(p: Partial<Pick<Sms, 'locale' | 'params' | 'kind' | 'schoolId' | 'userId' | 'dedupeKey' | 'sendAfter'>>): Sms {
+  private with(p: Partial<Pick<Sms, 'locale' | 'params' | 'kind' | 'schoolId' | 'userId' | 'dedupeKey' | 'sendAfter' | 'inApp'>>): Sms {
     return new Sms(
       this.phone,
       this.template,
@@ -46,7 +87,16 @@ export class Sms {
       p.userId !== undefined ? p.userId : this.userId,
       p.dedupeKey !== undefined ? p.dedupeKey : this.dedupeKey,
       p.sendAfter !== undefined ? p.sendAfter : this.sendAfter,
+      p.inApp !== undefined ? p.inApp : this.inApp,
     );
+  }
+
+  /**
+   * Also add it to the app's notifications, with the same text. The notice is created even when the
+   * SMS isn't sent (reminders turned off, SMS allowance used), and once per dedupe key.
+   */
+  notice(spec: NoticeSpec): Sms {
+    return this.with({ inApp: spec });
   }
 
   withLocale(l: string | null): Sms {
@@ -101,6 +151,15 @@ export type Outcome =
  */
 export abstract class Notifier {
   abstract sms(message: Sms): Promise<Outcome>;
+  /** An in-app notice only (no SMS). False when one with the same dedupe key exists. */
+  abstract notice(n: InAppNotice): Promise<boolean>;
+}
+
+/** The app's notifications (the bell): newest first. */
+export abstract class Notices {
+  abstract of(audience: 'student' | 'school', ownerId: string, limit?: number): Promise<NoticeView[]>;
+  /** Marks every unread notice read; returns how many. */
+  abstract markRead(audience: 'student' | 'school', ownerId: string): Promise<number>;
 }
 
 export interface Prefs {

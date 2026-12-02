@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   Bell, BookOpenCheck, Building2, CalendarDays, Car, ChartColumn, CirclePlus, ClipboardList, CreditCard, Gauge, GraduationCap,
   Home, LayoutDashboard, ListChecks, Menu as MenuIcon, PanelLeftClose, PanelLeftOpen, Route, Settings,
-  UserRound, Users, Wallet, X, Clock3, Scale,
+  UserRound, Users, Wallet, X, Clock3, Scale, AlarmClock, BellOff, CalendarClock, FileWarning, Flag, IdCard,
 } from "lucide-react";
 import { Logo, PersonAvatar } from "@/components/ui/Brand";
 import { InlinePreferences, LocaleSwitcher, RoleSwitcher, ThemeToggle } from "./Controls";
@@ -15,7 +15,9 @@ import { usePortalSync } from "@/lib/data/usePortalSync";
 import { useDemo } from "@/lib/store";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/format";
-import type { Role } from "@/lib/types";
+import type { Notice, NoticeKind, Role } from "@/lib/types";
+import { ago, noticeHref } from "@/lib/notices";
+import { useNotices } from "@/lib/useNotices";
 import { Skeleton } from "@/components/ui/Skeleton";
 
 type Area = Exclude<Role, "visitor">;
@@ -290,8 +292,38 @@ export function AppShell({ area, children }: { area: Area; children: React.React
   );
 }
 
+/** What each kind of notification shows: solid tone chip with a contrasting icon (never a tint of its own colour). */
+const NOTICE_ICON: Record<NoticeKind, typeof Bell> = {
+  general: Bell,
+  exam: CalendarClock,
+  lesson: Car,
+  deadline: AlarmClock,
+  trial: Flag,
+  payment: Wallet,
+  vehicle: FileWarning,
+  instructor: IdCard,
+};
+const TONE_CHIP: Record<Notice["tone"], string> = {
+  info: "bg-info text-info-content",
+  warning: "bg-warning text-warning-content",
+  success: "bg-success text-success-content",
+  error: "bg-error text-error-content",
+};
+
+/** Instructor and platform admin: no stored notifications yet (fixed reminders, as before). */
+const STATIC_NOTICES: Partial<Record<Area, Notice[]>> = {
+  admin: [{ id: "a1", audience: "school", ownerId: "", kind: "general", tone: "info", title: "New school application", body: "Pearl City Heavy Vehicle School", date: "", read: false }],
+  instructor: [{ id: "i1", audience: "school", ownerId: "", kind: "lesson", tone: "info", title: "Today: lessons scheduled", body: "First pickup at 6.30 am", date: "", read: false }],
+};
+
 function NotificationsBell({ area }: { area: Area }) {
+  const stored = useNotices(area === "student" ? "student" : "owner");
+  const own = area === "student" || area === "owner";
+  const items = own ? stored.items : (STATIC_NOTICES[area] ?? []);
+  const unread = own ? stored.unread : items.length;
   const [open, setOpen] = useState(false);
+  // Unread when the panel opened: they keep their marker until it closes, then show as read.
+  const [fresh, setFresh] = useState<Set<string>>(new Set());
   const ref = useRef<HTMLDivElement>(null);
   // Close on outside press / Escape. (A fixed click-catcher can't be used here: the header's
   // backdrop-filter would confine it to the header's own box.)
@@ -306,44 +338,70 @@ function NotificationsBell({ area }: { area: Area }) {
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);
-  const items =
-    area === "student"
-      ? [
-          { t: "Lesson confirmed", b: "Tomorrow, 7.30 am with Chandani", tone: "bg-info" },
-          { t: "Earliest trial date is near", b: "You can sit your trial from next fortnight", tone: "bg-warning" },
-        ]
-      : area === "owner"
-        ? [
-            { t: "Insurance expiring", b: "WP CAX-1094 — within 3 weeks", tone: "bg-warning" },
-            { t: "3 instalments overdue", b: "Reminders sent by SMS", tone: "bg-error" },
-            { t: "New online enrolment", b: "Car — automatic package", tone: "bg-success" },
-          ]
-        : area === "admin"
-          ? [{ t: "New school application", b: "Pearl City Heavy Vehicle School", tone: "bg-info" }]
-          : [{ t: "Today: lessons scheduled", b: "First pickup at 6.30 am", tone: "bg-info" }];
+  const toggle = () => {
+    if (!open) {
+      setFresh(new Set(items.filter((n) => !n.read).map((n) => n.id)));
+      if (own) stored.markRead();
+    }
+    setOpen((o) => !o);
+  };
+  const isNew = (n: Notice) => (open ? fresh.has(n.id) : !n.read);
+
   return (
     <div ref={ref} className="relative">
-      <button className="btn btn-text btn-circle relative size-10" aria-label={`Notifications, ${items.length} new`} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      <button className="btn btn-text btn-circle relative size-10" aria-label={unread ? `Notifications, ${unread} new` : "Notifications"} aria-expanded={open} aria-haspopup="dialog" onClick={toggle}>
         <Bell className="icon-hover-wiggle size-5" aria-hidden />
-        <span className="absolute right-2 top-2 size-2 rounded-full bg-accent ring-2 ring-base-100" aria-hidden />
+        {unread > 0 && <span className="absolute right-2 top-2 size-2 rounded-full bg-accent ring-2 ring-base-100" aria-hidden />}
       </button>
       {open && (
-        <>
-          <div className="absolute right-0 top-full z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-base-300 bg-base-100 p-2 shadow-float">
-            <p className="px-3 py-2 text-sm font-semibold">Notifications</p>
-            <ul>
-              {items.map((n) => (
-                <li key={n.t} className="flex gap-3 rounded-xl px-3 py-2.5 hover:bg-base-200">
-                  <span className={cn("mt-1.5 size-2 shrink-0 rounded-full", n.tone)} aria-hidden />
-                  <div>
-                    <p className="text-sm font-medium">{n.t}</p>
-                    <p className="text-xs text-muted">{n.b}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
+        <div role="dialog" aria-label="Notifications" className="absolute right-0 top-full z-50 mt-2 w-[22rem] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl border border-base-300 bg-base-100 shadow-float">
+          <div className="flex items-center justify-between gap-3 border-b border-base-300 px-4 py-3">
+            <p className="text-sm font-semibold">Notifications</p>
+            {fresh.size > 0 && <span className="rounded-full bg-base-200 px-2 py-0.5 text-xs font-medium tnum">{fresh.size} new</span>}
           </div>
-        </>
+          {items.length === 0 ? (
+            <div className="flex flex-col items-center gap-2 px-6 py-10 text-center">
+              <span className="flex size-11 items-center justify-center rounded-2xl bg-base-200">
+                <BellOff className="size-5 text-muted" aria-hidden />
+              </span>
+              <p className="text-sm font-semibold">You&apos;re all caught up</p>
+              <p className="text-xs text-muted">{area === "student" ? "Exam dates, deadlines and payment reminders show up here." : "Document expiry and school alerts show up here."}</p>
+            </div>
+          ) : (
+            <ul className="max-h-[min(70vh,26rem)] overflow-y-auto overscroll-contain p-1.5">
+              {items.map((n) => {
+                const Icon = NOTICE_ICON[n.kind ?? "general"];
+                const href = own ? noticeHref(area === "student" ? "student" : "owner", n.kind) : undefined;
+                const body = (
+                  <>
+                    <span className={cn("mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg", TONE_CHIP[n.tone])}>
+                      <Icon className="size-4" aria-hidden />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-start justify-between gap-2">
+                        <span className={cn("text-sm leading-snug", isNew(n) ? "font-semibold" : "font-medium")}>{n.title}</span>
+                        {isNew(n) && <span className="mt-1.5 size-2 shrink-0 rounded-full bg-accent" aria-label="New" />}
+                      </span>
+                      <span className="mt-0.5 line-clamp-2 block text-xs leading-relaxed text-muted">{n.body}</span>
+                      {n.date && <span className="mt-1 block text-[0.7rem] text-muted">{ago(n.date)}</span>}
+                    </span>
+                  </>
+                );
+                return (
+                  <li key={n.id}>
+                    {href ? (
+                      <Link href={href} onClick={() => setOpen(false)} className="flex gap-3 rounded-xl px-2.5 py-2.5 transition-colors hover:bg-base-200 focus-visible:bg-base-200">
+                        {body}
+                      </Link>
+                    ) : (
+                      <div className="flex gap-3 rounded-xl px-2.5 py-2.5">{body}</div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
       )}
     </div>
   );

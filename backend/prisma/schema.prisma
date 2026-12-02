@@ -479,6 +479,8 @@ model Notice {
   body      String    @db.VarChar(1000)
   readAt    DateTime? @map("read_at") @db.Timestamptz(6)
   createdAt DateTime  @map("created_at") @db.Timestamptz(6)
+  kind      String    @default("general") @db.VarChar(20)
+  dedupeKey String?   @unique(map: "uq_notice_dedupe") @map("dedupe_key") @db.VarChar(200)
 
   @@index([audience, ownerId, createdAt], map: "ix_notice_owner")
   @@map("notice")

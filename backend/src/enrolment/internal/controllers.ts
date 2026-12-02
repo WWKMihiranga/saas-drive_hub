@@ -151,11 +151,14 @@ export class ReminderController {
 /**
  * Licence deadlines (the student journey's "key dates"): the medical certificate expiring before the
  * learner's permit is issued, and the permit expiring before the trial. SMS at 30, 14 and 3 days
- * before, once per step, between 08:00 and 20:00 Colombo time.
+ * before, once per step, between 08:00 and 20:00 Colombo time, each also in the student's in-app
+ * notifications; plus an in-app "your trial is near" a week before the earliest trial date.
  */
 @Injectable()
 export class DeadlineReminderJob implements ScheduledJob, OnModuleInit {
   static readonly STEPS = [30, 14, 3];
+  /** In-app "your trial is near": a week before the earliest trial date, and on the day. */
+  static readonly TRIAL_STEPS = [7, 0];
 
   constructor(
     private readonly enrolments: Enrolments,
@@ -186,6 +189,30 @@ export class DeadlineReminderJob implements ScheduledJob, OnModuleInit {
       const school = schoolCache.get(e.schoolId);
       if (!school || school.status !== 'active') continue;
       const cls = (await this.packages.byId(e.packageId))?.cls ?? null;
+      const student = await this.learners.byId(e.studentId);
+      if (student == null) continue;
+      // In-app (no SMS): the trial is near, 7 days before the earliest trial date and on the day.
+      if (e.stage === 'training' && e.permitDate != null) {
+        let from = e.permitDate.plusMonths(await this.rules.intValue(LicenceRules.MIN_WAIT_AFTER_PERMIT_MONTHS, e.schoolId, cls, today));
+        if (student.dob != null) {
+          const ofAge = student.dob.plusYears(await this.rules.intValue(LicenceRules.MIN_AGE_TRIAL, e.schoolId, cls, today));
+          if (ofAge.isAfter(from)) from = ofAge;
+        }
+        const near = Thresholds.step(today.until(from, ChronoUnit.DAYS), ...DeadlineReminderJob.TRIAL_STEPS);
+        if (near !== null) {
+          await this.notifier.notice({
+            audience: 'student',
+            ownerId: e.studentId,
+            kind: 'trial',
+            tone: 'success',
+            title: 'notice.trial.eligible',
+            template: 'trial.eligible',
+            params: new Map<string, unknown>([['school', school.name], ['date', from]]),
+            locale: student.language,
+            dedupeKey: `notice:trial:${e.id}:${from.toString()}:${near}`,
+          });
+        }
+      }
       let kind: string;
       let date;
       if (e.permitDate == null) {
@@ -198,9 +225,14 @@ export class DeadlineReminderJob implements ScheduledJob, OnModuleInit {
       const days = today.until(date, ChronoUnit.DAYS);
       const step = Thresholds.step(days, ...DeadlineReminderJob.STEPS);
       if (step === null) continue;
-      const student = await this.learners.byId(e.studentId);
-      const phone = student == null ? null : PhoneNumbers.normalizeMobile(student.phone);
-      if (phone === null || student == null) continue;
+      const spec = { audience: 'student', ownerId: e.studentId, kind: 'deadline', tone: 'warning', title: 'notice.deadline.' + kind } as const;
+      const dedupe = `deadline:${e.id}:${kind}:${date.toString()}:${step}`;
+      const phone = PhoneNumbers.normalizeMobile(student.phone);
+      if (phone === null) {
+        // No mobile on file: the reminder still reaches the app.
+        await this.notifier.notice({ ...spec, template: 'deadline.' + kind, params: new Map<string, unknown>([['school', school.name], ['date', date], ['days', days]]), locale: student.language, dedupeKey: `sms:${dedupe}` });
+        continue;
+      }
       const outcome = await this.notifier.sms(
         Sms.to(phone, 'deadline.' + kind)
           .withLocale(student.language)
@@ -210,7 +242,8 @@ export class DeadlineReminderJob implements ScheduledJob, OnModuleInit {
           .school(e.schoolId)
           .user(student.userId)
           .withKind('REMINDER')
-          .dedupe(`deadline:${e.id}:${kind}:${date.toString()}:${step}`),
+          .dedupe(dedupe)
+          .notice(spec),
       );
       if (outcome === 'QUEUED') queued++;
     }

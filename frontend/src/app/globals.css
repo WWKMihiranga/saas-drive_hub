@@ -323,6 +323,55 @@ input.input[type="month"]::-webkit-date-and-time-value {
 .reduce-motion .expand {
   transition: none;
 }
+
+/* Select (components/ui/Select): the floating list drops in from the field; the phone sheet slides up. */
+@keyframes dh-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+@keyframes dh-pop-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+@keyframes dh-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes dh-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+.dh-pop {
+  transform-origin: top;
+  animation: dh-pop-in 140ms var(--ease-out-soft);
+}
+.dh-pop[data-side="top"] {
+  transform-origin: bottom;
+  animation-name: dh-pop-up;
+}
+.dh-sheet {
+  animation: dh-sheet-in 260ms var(--ease-out-soft);
+}
+.dh-fade {
+  animation: dh-fade-in 200ms ease-out;
+}
+.reduce-motion :is(.dh-pop, .dh-sheet, .dh-fade) {
+  animation: none;
+}
+/* Inside an open list the search box already has focus by design: a soft ring, not the page outline. */
+.dh-search:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-base-content) 22%, transparent);
+}
+.dh-list:focus-visible {
+  outline: none;
+}
 .ghost-letter {
   font-family: var(--font-heading);
   font-weight: 800;

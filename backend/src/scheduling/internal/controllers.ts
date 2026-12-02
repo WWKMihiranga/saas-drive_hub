@@ -115,6 +115,8 @@ export class SchedulingController {
 }
 
 const DAY_AHEAD = Duration.ofHours(24);
+/** In-app only: DMT tests, trials and NTMI medicals coming up within 3 days. */
+const EXAM_AHEAD = Duration.ofHours(72);
 const DAY_MIN = Duration.ofHours(3);
 const SOON = Duration.ofHours(2);
 const JUST_BOOKED = Duration.ofHours(1);
@@ -123,7 +125,8 @@ const JUST_BOOKED = Duration.ofHours(1);
  * "SMS reminders: 24 hours and 2 hours before each lesson" (student profile). Every 5 minutes:
  * 24 h: lessons and DMT/NTMI appointments starting in (3 h, 24 h]; 2 h: lessons starting in (0, 2 h].
  * Not sent for events booked in the last hour, cancelled events, or students who turned SMS
- * reminders off. Dedupe keys make each reminder go once.
+ * reminders off. Dedupe keys make each reminder go once. Exam and medical reminders also go to the
+ * student's in-app notifications, plus an in-app (no SMS) one when they are 3 days away.
  */
 @Injectable()
 export class LessonReminderJob implements ScheduledJob, OnModuleInit {
@@ -151,7 +154,7 @@ export class LessonReminderJob implements ScheduledJob, OnModuleInit {
        WHERE status = 'scheduled' AND student_id IS NOT NULL AND type IN ('lesson', 'simulator', 'written', 'trial', 'medical')
          AND start_at > ? AND start_at <= ?
        ORDER BY start_at`,
-      [now, now.plus(DAY_AHEAD)],
+      [now, now.plus(EXAM_AHEAD)],
     );
     const schoolCache = new Map<string, SchoolView | null>();
     let queued = 0;
@@ -160,6 +163,26 @@ export class LessonReminderJob implements ScheduledJob, OnModuleInit {
       if (e.createdAt.isAfter(now.minus(JUST_BOOKED)) && !e.createdAt.isAfter(now)) continue;
       const lesson = e.type === 'lesson' || e.type === 'simulator';
       const left = Duration.between(now, e.start);
+      if (left.compareTo(DAY_AHEAD) > 0) {
+        // 3 days to go: an in-app reminder for exams and medicals (lessons only get the SMS ones).
+        if (lesson) continue;
+        if (!schoolCache.has(e.schoolId)) schoolCache.set(e.schoolId, await this.schools.byId(e.schoolId));
+        const school = schoolCache.get(e.schoolId);
+        const student = school?.status === 'active' ? await this.learners.byId(e.studentId) : null;
+        if (!school || !student) continue;
+        await this.notifier.notice({
+          audience: 'student',
+          ownerId: e.studentId,
+          kind: 'exam',
+          tone: 'info',
+          title: 'notice.exam.soon',
+          template: 'exam.reminder',
+          params: new Map<string, unknown>([['school', school.name], ['exam', new Phrase('exam.' + e.type)], ['when', e.start]]),
+          locale: student.language,
+          dedupeKey: `notice:event:${e.id}:3d`,
+        });
+        continue;
+      }
       const step = left.compareTo(SOON) <= 0 ? '2h' : left.compareTo(DAY_MIN) > 0 ? '24h' : null;
       if (step == null || (step === '2h' && !lesson)) continue;
       if (!schoolCache.has(e.schoolId)) schoolCache.set(e.schoolId, await this.schools.byId(e.schoolId));
@@ -177,7 +200,10 @@ export class LessonReminderJob implements ScheduledJob, OnModuleInit {
             : Sms.to(phone, 'lesson.reminder.24h').param('when', e.start).param('cutoff', (await this.schools.settingsOf(e.schoolId)).cancelCutoffHours);
         m = m.param('instructor', teacher);
       } else {
-        m = Sms.to(phone, 'exam.reminder').param('when', e.start).param('exam', new Phrase('exam.' + e.type));
+        m = Sms.to(phone, 'exam.reminder')
+          .param('when', e.start)
+          .param('exam', new Phrase('exam.' + e.type))
+          .notice({ audience: 'student', ownerId: e.studentId, kind: 'exam', tone: 'warning', title: 'notice.exam.tomorrow' });
       }
       const outcome = await this.notifier.sms(m.param('school', school.name).withLocale(student.language).school(e.schoolId).user(student.userId).withKind('REMINDER').dedupe(`event:${e.id}:${step}`));
       if (outcome === 'QUEUED') queued++;

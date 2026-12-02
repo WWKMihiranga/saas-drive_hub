@@ -20,7 +20,7 @@ import { Learners, type StudentRecord } from '../learners/api.js';
 import { Enrolments, type EnrolmentView } from '../enrolment/api.js';
 import { Calendar, type EventView } from '../scheduling/api.js';
 import { Billing } from '../billing/api.js';
-import { NotificationPrefs, SmsUsage } from '../notifications/api.js';
+import { Notices, NotificationPrefs, SmsUsage } from '../notifications/api.js';
 
 /** Calendar window sent to portals: 13 weeks back (reports, history) to 17 weeks ahead. */
 const BACK = Duration.ofDays(91);
@@ -45,6 +45,7 @@ export class PortalService {
     private readonly rules: LicenceRules,
     private readonly prefs: NotificationPrefs,
     private readonly smsUsage: SmsUsage,
+    private readonly notices: Notices,
     private readonly reviews: Reviews,
     private readonly zone: BusinessZone,
     private readonly clock: AppClock,
@@ -82,7 +83,7 @@ export class PortalService {
         payments: await this.billing.rowsForEnrolments(mine.map((e) => e.id)),
         reviews: (await this.reviews.ofEnrolments(mine.map((e) => e.id))).map(reviewJson),
         leads: [],
-        notices: [],
+        notices: await this.notices.of('student', studentId),
       });
       data.licenceRules = await this.licenceRules();
       data.privacy = {
@@ -115,7 +116,7 @@ export class PortalService {
         payments: await this.billing.rowsForSchool(schoolId),
         reviews: [],
         leads: [],
-        notices: [],
+        notices: await this.notices.of('school', schoolId),
       });
       data.licenceRules = await this.licenceRules();
       data.settings = {

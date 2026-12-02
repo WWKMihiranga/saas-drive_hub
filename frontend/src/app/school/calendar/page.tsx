@@ -1,18 +1,25 @@
 "use client";
-import { useMemo, useState } from "react";
-import { CalendarPlus, Plus } from "lucide-react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useMemo, useState } from "react";
+import { ArrowRight, CalendarPlus, Car, GraduationCap, Plus, Shapes, UserRound, X } from "lucide-react";
 import { AppointmentDialog } from "@/components/domain/AppointmentDialog";
 import { useSchoolView } from "@/lib/hooks";
 import { useDemo } from "@/lib/store";
 import { CalendarView } from "@/components/domain/CalendarView";
 import { EventDetails } from "@/components/domain/EventDetails";
-import { PageHeader } from "@/components/domain/portal";
+import { EVENT_ICON, PageHeader } from "@/components/domain/portal";
+import { ClassIcon } from "@/components/domain/bits";
+import { Select } from "@/components/ui/Select";
+import { PersonAvatar } from "@/components/ui/Brand";
+import { useT, type I18nKey } from "@/lib/i18n";
 import { Dialog } from "@/components/ui/Dialog";
+import { Field } from "@/components/ui/Field";
 import { toast } from "@/components/ui/Toast";
 import { ApiError } from "@/lib/data/api";
 import { checkSlot, type SlotProblem } from "@/lib/rules";
 import { addDays, isoDay } from "@/lib/dates";
-import { CLASS_LABEL } from "@/lib/format";
+import { CLASS_LABEL, EVENT_LABEL, fmtDay, fmtTime } from "@/lib/format";
 import type { CalEvent, EventType } from "@/lib/types";
 
 const PROBLEM: Record<SlotProblem, string> = {
@@ -31,8 +38,27 @@ const PROBLEM: Record<SlotProblem, string> = {
   instructor_leave: "The instructor is on leave that day.",
 };
 
-export default function SchoolCalendar() {
-  const { data, events, instructors, vehicles, enrolments } = useSchoolView();
+/** The calendar's icon for an event type (filter options). */
+function TypeIcon({ type }: { type: EventType }) {
+  const I = EVENT_ICON[type];
+  return <I className="size-4" aria-hidden />;
+}
+
+export default function Page() {
+  // useSearchParams (?student=) needs a Suspense boundary in a static export.
+  return (
+    <Suspense>
+      <SchoolCalendar />
+    </Suspense>
+  );
+}
+
+function SchoolCalendar() {
+  const t = useT();
+  const { data, events, instructors, vehicles, enrolments, students } = useSchoolView();
+  // Student-wise view: ?student=<id> from the student file, or the filter below.
+  const params = useSearchParams();
+  const [stu, setStu] = useState(() => params.get("student") ?? "");
   const book = useDemo((s) => s.bookLesson);
   const [ins, setIns] = useState("");
   const [veh, setVeh] = useState("");
@@ -46,9 +72,21 @@ export default function SchoolCalendar() {
   const [appt, setAppt] = useState({ open: false, n: 0 });
 
   const shown = useMemo(
-    () => events.filter((e) => e.status !== "cancelled" && (!ins || e.instructorId === ins) && (!veh || e.vehicleId === veh) && (!type || e.type === type)),
-    [events, ins, veh, type],
+    () =>
+      events.filter(
+        (e) =>
+          e.status !== "cancelled" &&
+          (!ins || e.instructorId === ins) &&
+          (!veh || e.vehicleId === veh) &&
+          (!type || e.type === type) &&
+          (!stu || e.studentId === stu || !!e.attendees?.includes(stu)),
+      ),
+    [events, ins, veh, type, stu],
   );
+  const byName = useMemo(() => [...students].sort((a, b) => a.name.localeCompare(b.name)), [students]);
+  const picked = students.find((s) => s.id === stu);
+  const pickedEnrolment = picked && (enrolments.find((e) => e.studentId === picked.id && e.status === "active") ?? enrolments.find((e) => e.studentId === picked.id));
+  const nextUp = picked ? shown.filter((e) => e.status === "scheduled" && new Date(e.end) > new Date()).sort((a, b) => a.start.localeCompare(b.start))[0] : undefined;
   const name = (id?: string) => data.students.find((s) => s.id === id)?.name;
 
   const enr = training.find((e) => e.id === form.enrolmentId);
@@ -82,32 +120,62 @@ export default function SchoolCalendar() {
     toast("Lesson booked", `${name(enr.studentId)} has been sent an SMS confirmation.`);
   };
 
+  const TYPES: [EventType | "", string][] = [
+    ["", "All types"],
+    ["lesson", "Lessons"],
+    ["theory", "Theory classes"],
+    ["written", "Written exams"],
+    ["trial", "Trials"],
+    ["medical", "Medicals"],
+  ];
+
+  // One even grid under the week navigation. Phones: student, instructor, then vehicle | type;
+  // tablets: student, then three across; desktop: four across.
   const Filters = (
-    <div className="hidden items-center gap-2 lg:flex">
-      <select className="select field-border select-sm h-9 w-40 rounded-full" value={ins} onChange={(e) => setIns(e.target.value)} aria-label="Filter by instructor">
-        <option value="">All instructors</option>
-        {instructors.map((i) => (
-          <option key={i.id} value={i.id}>
-            {i.name}
-          </option>
-        ))}
-      </select>
-      <select className="select field-border select-sm h-9 w-36 rounded-full" value={veh} onChange={(e) => setVeh(e.target.value)} aria-label="Filter by vehicle">
-        <option value="">All vehicles</option>
-        {vehicles.map((x) => (
-          <option key={x.id} value={x.id}>
-            {x.reg}
-          </option>
-        ))}
-      </select>
-      <select className="select field-border select-sm h-9 w-36 rounded-full" value={type} onChange={(e) => setType(e.target.value as EventType)} aria-label="Filter by type">
-        <option value="">All types</option>
-        <option value="lesson">Lessons</option>
-        <option value="theory">Theory</option>
-        <option value="written">Written exams</option>
-        <option value="trial">Trials</option>
-        <option value="medical">Medicals</option>
-      </select>
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+      <Select
+        size="sm"
+        className="col-span-2 h-10 sm:col-span-3 lg:col-span-1"
+        label="Student"
+        icon={<UserRound className="size-4" />}
+        searchable
+        value={stu}
+        onChange={setStu}
+        options={[
+          { value: "", label: "All students" },
+          ...byName.map((s) => {
+            const e = enrolments.find((x) => x.studentId === s.id && x.status === "active") ?? enrolments.find((x) => x.studentId === s.id);
+            return { value: s.id, label: s.name, hint: e ? t(`stage.${e.stage}` as I18nKey) : undefined, icon: <PersonAvatar name={s.name} size="xs" /> };
+          }),
+        ]}
+      />
+      <Select
+        size="sm"
+        className="col-span-2 h-10 sm:col-span-1"
+        label="Instructor"
+        icon={<GraduationCap className="size-4" />}
+        value={ins}
+        onChange={setIns}
+        options={[{ value: "", label: "All instructors" }, ...instructors.map((i) => ({ value: i.id, label: i.name, icon: <PersonAvatar name={i.name} size="xs" /> }))]}
+      />
+      <Select
+        size="sm"
+        className="h-10"
+        label="Vehicle"
+        icon={<Car className="size-4" />}
+        value={veh}
+        onChange={setVeh}
+        options={[{ value: "", label: "All vehicles" }, ...vehicles.filter((x) => x.status !== "retired").map((x) => ({ value: x.id, label: x.reg, hint: x.model, icon: <ClassIcon cls={x.cls} className="size-4" /> }))]}
+      />
+      <Select
+        size="sm"
+        className="h-10"
+        label="Type"
+        icon={<Shapes className="size-4" />}
+        value={type}
+        onChange={setType}
+        options={TYPES.map(([v, l]) => ({ value: v, label: l, icon: v ? <TypeIcon type={v} /> : undefined }))}
+      />
     </div>
   );
 
@@ -128,25 +196,33 @@ export default function SchoolCalendar() {
           </>
         }
       />
-      <div className="mb-4 grid grid-cols-2 gap-2 lg:hidden">
-        <select className="select field-border h-11 rounded-xl" value={ins} onChange={(e) => setIns(e.target.value)} aria-label="Filter by instructor">
-          <option value="">All instructors</option>
-          {instructors.map((i) => (
-            <option key={i.id} value={i.id}>
-              {i.name}
-            </option>
-          ))}
-        </select>
-        <select className="select field-border h-11 rounded-xl" value={veh} onChange={(e) => setVeh(e.target.value)} aria-label="Filter by vehicle">
-          <option value="">All vehicles</option>
-          {vehicles.map((x) => (
-            <option key={x.id} value={x.id}>
-              {x.reg}
-            </option>
-          ))}
-        </select>
-      </div>
-      <CalendarView events={shown} onSelect={setSel} extra={Filters} subtitle={(ev) => (ev.type === "lesson" ? `${name(ev.studentId)} · ${data.vehicles.find((x) => x.id === ev.vehicleId)?.reg ?? ""}` : ev.note)} />
+      {picked && (
+        <div className="card-surface mb-4 flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <PersonAvatar name={picked.name} size="sm" />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold">
+                {picked.name}
+                {pickedEnrolment && <span className="ml-2 rounded-full bg-base-200 px-2 py-0.5 text-xs font-medium">{t(`stage.${pickedEnrolment.stage}` as I18nKey)}</span>}
+              </p>
+              <p className="text-xs text-muted sm:truncate">
+                {nextUp ? `Next: ${nextUp.type === "lesson" ? nextUp.title : EVENT_LABEL[nextUp.type]} · ${fmtDay(nextUp.start)}, ${fmtTime(nextUp.start)}` : "Nothing booked from today."} · {shown.length} {shown.length === 1 ? "booking" : "bookings"}
+              </p>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            {pickedEnrolment && (
+              <Link href={`/school/student/?id=${pickedEnrolment.id}`} className="btn btn-sm h-9 rounded-lg border-base-300 bg-base-100">
+                Student file <ArrowRight className="size-4 text-accent" aria-hidden />
+              </Link>
+            )}
+            <button className="btn btn-text btn-sm btn-square size-9 rounded-lg" onClick={() => setStu("")} aria-label="Show all students">
+              <X className="size-4" aria-hidden />
+            </button>
+          </div>
+        </div>
+      )}
+      <CalendarView key={stu || "all"} initialDate={nextUp?.start} events={shown} onSelect={setSel} extra={Filters} subtitle={(ev) => (ev.type === "lesson" ? `${name(ev.studentId)} · ${data.vehicles.find((x) => x.id === ev.vehicleId)?.reg ?? ""}` : ev.note)} />
       <EventDetails ev={sel} onClose={() => setSel(null)} audience="owner" />
       <AppointmentDialog key={appt.n} open={appt.open} onClose={() => setAppt((a) => ({ ...a, open: false }))} />
 
@@ -168,19 +244,19 @@ export default function SchoolCalendar() {
         }
       >
         <div className="space-y-4">
-          <label className="block">
-            <span className="mb-1.5 block text-sm font-medium">Student</span>
-            <select className="select field-border h-12" value={form.enrolmentId} onChange={(e) => (setForm((f) => ({ ...f, enrolmentId: e.target.value, instructorId: "", vehicleId: "" })), setProblems([]))}>
-              {training.map((e) => {
+          <Field label="Student" id="nl-student">
+            <Select
+              id="nl-student"
+              label="Student"
+              value={form.enrolmentId}
+              onChange={(v) => (setForm((f) => ({ ...f, enrolmentId: v, instructorId: "", vehicleId: "" })), setProblems([]))}
+              options={training.map((e) => {
                 const p = data.packages.find((x) => x.id === e.packageId)!;
-                return (
-                  <option key={e.id} value={e.id}>
-                    {name(e.studentId)} — {CLASS_LABEL[p.cls]} ({p.transmission})
-                  </option>
-                );
+                const n = name(e.studentId) ?? "Student";
+                return { value: e.id, label: n, hint: `${CLASS_LABEL[p.cls]} · ${p.transmission}`, icon: <PersonAvatar name={n} size="xs" /> };
               })}
-            </select>
-          </label>
+            />
+          </Field>
           <div className="grid grid-cols-2 gap-3">
             <label className="block">
               <span className="mb-1.5 block text-sm font-medium">Date</span>
@@ -192,27 +268,24 @@ export default function SchoolCalendar() {
             </label>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label className="block">
-              <span className="mb-1.5 block text-sm font-medium">Instructor</span>
-              <select className="select field-border h-12" value={insId} onChange={(e) => (setForm((f) => ({ ...f, instructorId: e.target.value })), setProblems([]))}>
-                {instructors.map((i) => (
-                  <option key={i.id} value={i.id}>
-                    {i.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="block">
-              <span className="mb-1.5 block text-sm font-medium">Vehicle</span>
-              <select className="select field-border h-12" value={vehId} onChange={(e) => (setForm((f) => ({ ...f, vehicleId: e.target.value })), setProblems([]))}>
-                {vehOptions.map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.model} · {x.reg}
-                    {x.status === "maintenance" ? " (maintenance)" : ""}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <Field label="Instructor" id="nl-instructor">
+              <Select
+                id="nl-instructor"
+                label="Instructor"
+                value={insId}
+                onChange={(v) => (setForm((f) => ({ ...f, instructorId: v })), setProblems([]))}
+                options={instructors.map((i) => ({ value: i.id, label: i.name, icon: <PersonAvatar name={i.name} size="xs" /> }))}
+              />
+            </Field>
+            <Field label="Vehicle" id="nl-vehicle">
+              <Select
+                id="nl-vehicle"
+                label="Vehicle"
+                value={vehId}
+                onChange={(v) => (setForm((f) => ({ ...f, vehicleId: v })), setProblems([]))}
+                options={vehOptions.map((x) => ({ value: x.id, label: x.reg, hint: `${x.model}${x.status === "maintenance" ? " · in maintenance" : ""}`, icon: <ClassIcon cls={x.cls} className="size-4" /> }))}
+              />
+            </Field>
           </div>
           {problems.length > 0 && (
             <div role="alert" className="rounded-2xl border border-error/40 bg-error/10 p-4">

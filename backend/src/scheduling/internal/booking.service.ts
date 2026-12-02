@@ -17,7 +17,7 @@ import { InstructorDirectory, type InstructorView } from '../../instructors/api.
 import { Fleet, type VehicleView } from '../../fleet/api.js';
 import { Learners } from '../../learners/api.js';
 import { balance, EnrolmentCancelled, Enrolments, type EnrolmentView } from '../../enrolment/api.js';
-import { Notifier, Phrase, Sms } from '../../notifications/api.js';
+import { Notifier, Phrase, Sms, type NoticeSpec } from '../../notifications/api.js';
 import type { EventView } from '../api.js';
 import { CalendarEvent, CalendarEventRepository } from './calendar-event.js';
 import { check } from './slot-rules.js';
@@ -44,6 +44,13 @@ export interface Slot {
   ok: boolean;
   problems: string[];
 }
+
+/** Messages to a student that also go to their in-app notifications (the bell). */
+const IN_APP = new Map<string, Omit<NoticeSpec, 'audience' | 'ownerId'>>([
+  ['exam.booked', { kind: 'exam', tone: 'info', title: 'notice.exam.booked' }],
+  ['lesson.cancelled', { kind: 'lesson', tone: 'warning', title: 'notice.lesson.cancelled' }],
+  ['lesson.moved', { kind: 'lesson', tone: 'info', title: 'notice.lesson.moved' }],
+]);
 
 export const APPOINTMENT_TITLES = new Map([
   ['theory', 'Theory class'],
@@ -470,6 +477,8 @@ export class BookingService implements OnModuleInit {
     if (phone === null) return;
     let m = Sms.to(phone, template).withLocale(s.language).school(schoolId).user(s.userId);
     for (const [k, v] of params) m = m.param(k, v);
+    const inApp = IN_APP.get(template);
+    if (inApp) m = m.notice({ audience: 'student', ownerId: studentId, ...inApp });
     await this.sms.sms(m);
   }
 }

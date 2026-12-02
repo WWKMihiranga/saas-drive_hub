@@ -1,7 +1,8 @@
 "use client";
+import { Select } from "@/components/ui/Select";
 import { useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { List, Map as MapIcon, SlidersHorizontal, X } from "lucide-react";
+import { List, Map as MapIcon, SlidersHorizontal, X, MapPin as MapPinIcon, ArrowDownUp } from "lucide-react";
 import { SchoolCard, ClassIcon, fromPrice } from "@/components/domain/bits";
 import { SchoolMap, type MapPin } from "@/components/domain/SchoolMap";
 import { Lottie } from "@/components/lottie/Lottie";
@@ -53,15 +54,17 @@ export function SchoolSearch({ schools }: { schools: SchoolSummary[] }) {
 
   const Filters = (
     <div className="space-y-5">
-      <label className="block">
+      <div>
         <span className="mb-1.5 block text-sm font-medium">Town or area</span>
-        <select className="select field-border h-11 rounded-xl" value={town} onChange={(e) => (setTown(e.target.value), updateUrl({ town: e.target.value }))}>
-          <option value="">All areas</option>
-          {TOWNS.map((x) => (
-            <option key={x}>{x}</option>
-          ))}
-        </select>
-      </label>
+        <Select
+          label="Town or area"
+          className="h-11 rounded-xl"
+          icon={<MapPinIcon className="size-4" />}
+          value={town}
+          onChange={(v) => (setTown(v), updateUrl({ town: v }))}
+          options={[{ value: "", label: "All areas" }, ...TOWNS.map((x) => ({ value: x, label: x }))]}
+        />
+      </div>
       <div>
         <span className="mb-1.5 block text-sm font-medium">Lessons in</span>
         <div className="flex flex-wrap gap-2">
@@ -76,14 +79,21 @@ export function SchoolSearch({ schools }: { schools: SchoolSummary[] }) {
         <span className="text-sm font-medium">Female instructors available</span>
         <input type="checkbox" className="switch switch-primary" checked={female} onChange={(e) => setFemale(e.target.checked)} />
       </label>
-      <label className="block">
+      <div>
         <span className="mb-1.5 block text-sm font-medium">Sort by</span>
-        <select className="select field-border h-11 rounded-xl" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
-          <option value="rating">Highest rated</option>
-          <option value="pass">Best pass rate</option>
-          <option value="price">Lowest price</option>
-        </select>
-      </label>
+        <Select<Sort>
+          label="Sort by"
+          className="h-11 rounded-xl"
+          icon={<ArrowDownUp className="size-4" />}
+          value={sort}
+          onChange={setSort}
+          options={[
+            { value: "rating", label: "Highest rated" },
+            { value: "pass", label: "Best pass rate" },
+            { value: "price", label: "Lowest price" },
+          ]}
+        />
+      </div>
     </div>
   );
 

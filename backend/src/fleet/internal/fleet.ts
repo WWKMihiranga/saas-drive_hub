@@ -325,7 +325,7 @@ export class VehicleDocumentAlerts implements ScheduledJob, OnModuleInit {
     let queued = 0;
     for (const school of await this.schools.activeSchools()) {
       const owners = await ownerPhones(this.schools, school.id);
-      if (owners.length === 0) continue;
+      // No owner mobile: no SMS, but the alert still reaches the school's in-app notifications.
       for (const v of (await this.fleet.ofSchool(school.id)).filter((x) => x.status !== 'retired')) {
         const vehicle = `${v.reg} (${v.model})`;
         const steps = VehicleDocumentAlerts.STEPS;

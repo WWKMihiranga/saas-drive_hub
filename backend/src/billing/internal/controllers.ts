@@ -180,7 +180,8 @@ export class OverdueReminderJob implements ScheduledJob, OnModuleInit {
             .school(school.id)
             .user(student.userId)
             .withKind('REMINDER')
-            .dedupe(`overdue:${r.id}:${step}`),
+            .dedupe(`overdue:${r.id}:${step}`)
+            .notice({ audience: 'student', ownerId: r.studentId, kind: 'payment', tone: 'error', title: 'notice.payment.overdue' }),
         );
         if (outcome === 'QUEUED') queued++;
       }

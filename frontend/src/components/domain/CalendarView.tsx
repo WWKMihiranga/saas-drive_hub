@@ -19,15 +19,18 @@ export function CalendarView({
   onSelect,
   subtitle,
   extra,
+  initialDate,
 }: {
   events: CalEvent[];
   onSelect?: (ev: CalEvent) => void;
   subtitle?: (ev: CalEvent) => string | undefined;
   extra?: React.ReactNode;
+  /** Week (and phone day) to open on, e.g. a filtered student's next booking. Give a new `key` to jump again. */
+  initialDate?: string;
 }) {
-  const [week, setWeek] = useState(() => startOfWeek(new Date()));
+  const [week, setWeek] = useState(() => startOfWeek(initialDate ? new Date(initialDate) : new Date()));
   const [mode, setMode] = useState<"week" | "list">("week");
-  const [day, setDay] = useState(() => isoDay(new Date()));
+  const [day, setDay] = useState(() => isoDay(initialDate ? new Date(initialDate) : new Date()));
   const [isSmall, setIsSmall] = useState(false);
 
   useEffect(() => {
@@ -41,35 +44,37 @@ export function CalendarView({
 
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(week, i)), [week]);
   const inWeek = useMemo(() => events.filter((e) => new Date(e.start) >= week && new Date(e.start) < addDays(week, 7)), [events, week]);
-  const label = `${days[0].toLocaleDateString("en-GB", { day: "numeric", month: "short" })} – ${days[6].toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`;
+  const label = `${days[0].toLocaleDateString("en-GB", { day: "numeric", month: "short" })} – ${days[6].toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`;
+  const year = days[6].getFullYear();
 
   return (
     <div className="card-surface overflow-hidden">
-      {/* Toolbar */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-base-300 p-3 sm:p-4">
-        <div className="flex items-center gap-1">
-          <button className="btn btn-text btn-circle btn-sm size-9" onClick={() => setWeek((w) => addDays(w, -7))} aria-label="Previous week">
-            <ChevronLeft className="size-5" />
+      {/* Toolbar: week navigation (left) and view switch (right); filters as an even grid underneath */}
+      <div className="border-b border-base-300 p-3 sm:p-4">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
+          <div className="flex items-center gap-1">
+            <button className="btn btn-text btn-circle btn-sm size-9" onClick={() => setWeek((w) => addDays(w, -7))} aria-label="Previous week">
+              <ChevronLeft className="size-5" />
+            </button>
+            <button className="btn btn-text btn-circle btn-sm size-9" onClick={() => setWeek((w) => addDays(w, 7))} aria-label="Next week">
+              <ChevronRight className="size-5" />
+            </button>
+          </div>
+          <p className="font-heading font-bold" aria-live="polite">
+            {label}
+            {/* phones: no year, so "Today" stays on the same row */}
+            <span className="hidden sm:inline"> {year}</span>
+          </p>
+          <button
+            className="btn btn-sm h-9 rounded-full border-base-300 bg-base-100"
+            onClick={() => {
+              setWeek(startOfWeek(new Date()));
+              setDay(isoDay(new Date()));
+            }}
+          >
+            Today
           </button>
-          <button className="btn btn-text btn-circle btn-sm size-9" onClick={() => setWeek((w) => addDays(w, 7))} aria-label="Next week">
-            <ChevronRight className="size-5" />
-          </button>
-        </div>
-        <p className="font-heading font-bold" aria-live="polite">
-          {label}
-        </p>
-        <button
-          className="btn btn-sm h-9 rounded-full border-base-300 bg-base-100"
-          onClick={() => {
-            setWeek(startOfWeek(new Date()));
-            setDay(isoDay(new Date()));
-          }}
-        >
-          Today
-        </button>
-        <div className="ml-auto flex items-center gap-2">
-          {extra}
-          <div className="hidden rounded-full bg-base-200 p-1 md:flex" role="radiogroup" aria-label="Calendar view">
+          <div className="ml-auto hidden rounded-full bg-base-200 p-1 md:flex" role="radiogroup" aria-label="Calendar view">
             {(
               [
                 ["week", CalendarRange, "Week"],
@@ -82,6 +87,7 @@ export function CalendarView({
             ))}
           </div>
         </div>
+        {extra && <div className="mt-3">{extra}</div>}
       </div>
 
       {view === "week" ? (

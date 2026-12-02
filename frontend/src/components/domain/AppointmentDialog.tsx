@@ -2,6 +2,10 @@
 import { useState } from "react";
 import { Dialog } from "@/components/ui/Dialog";
 import { Field, describedBy } from "@/components/ui/Field";
+import { Select } from "@/components/ui/Select";
+import { PersonAvatar } from "@/components/ui/Brand";
+import { ClassIcon } from "./bits";
+import { useT, type I18nKey } from "@/lib/i18n";
 import { toast } from "@/components/ui/Toast";
 import { ApiError } from "@/lib/data/api";
 import { attemptForm } from "@/lib/data/attempt";
@@ -34,6 +38,7 @@ const BUSY: Record<string, string> = {
  */
 export function AppointmentDialog({ open, onClose, enrolmentId, type = "written" }: { open: boolean; onClose: () => void; enrolmentId?: string; type?: Kind }) {
   const { data, enrolments, instructors, vehicles, branches } = useSchoolView();
+  const t = useT();
   const active = enrolments.filter((e) => e.status === "active");
   const name = (studentId: string) => data.students.find((s) => s.id === studentId)?.name ?? "Student";
   const [f, setF] = useState({
@@ -122,13 +127,16 @@ export function AppointmentDialog({ open, onClose, enrolmentId, type = "written"
         </div>
         {!theory && (
           <Field label="Student" id="ap-enrolmentId" error={errors.enrolmentId}>
-            <select {...aria("enrolmentId")} className="select field-border h-12" value={f.enrolmentId} onChange={(e) => set("enrolmentId", e.target.value)} disabled={!!enrolmentId}>
-              {active.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {name(e.studentId)} · {e.stage}
-                </option>
-              ))}
-            </select>
+            <Select
+              id="ap-enrolmentId"
+              label="Student"
+              invalid={!!errors.enrolmentId}
+              describedBy={describedBy("ap-enrolmentId", errors.enrolmentId)}
+              disabled={!!enrolmentId}
+              value={f.enrolmentId}
+              onChange={(v) => set("enrolmentId", v)}
+              options={active.map((e) => ({ value: e.id, label: name(e.studentId), hint: t(`stage.${e.stage}` as I18nKey), icon: <PersonAvatar name={name(e.studentId)} size="xs" /> }))}
+            />
           </Field>
         )}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -144,36 +152,28 @@ export function AppointmentDialog({ open, onClose, enrolmentId, type = "written"
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label={theory ? "Teacher (optional)" : "Instructor going with them (optional)"} id="ap-instructorId">
-            <select id="ap-instructorId" className="select field-border h-12" value={f.instructorId} onChange={(e) => set("instructorId", e.target.value)}>
-              <option value="">Nobody</option>
-              {instructors.map((i) => (
-                <option key={i.id} value={i.id}>
-                  {i.name}
-                </option>
-              ))}
-            </select>
+            <Select
+              id="ap-instructorId"
+              label={theory ? "Teacher" : "Instructor going with them"}
+              value={f.instructorId}
+              onChange={(v) => set("instructorId", v)}
+              options={[{ value: "", label: "Nobody" }, ...instructors.map((i) => ({ value: i.id, label: i.name, icon: <PersonAvatar name={i.name} size="xs" /> }))]}
+            />
           </Field>
           {f.type === "trial" && (
             <Field label="Trial vehicle (optional)" id="ap-vehicleId">
-              <select id="ap-vehicleId" className="select field-border h-12" value={f.vehicleId} onChange={(e) => set("vehicleId", e.target.value)}>
-                <option value="">The student's own</option>
-                {vehicles.filter((v) => v.status === "active").map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.model} · {v.reg}
-                  </option>
-                ))}
-              </select>
+              <Select
+                id="ap-vehicleId"
+                label="Trial vehicle"
+                value={f.vehicleId}
+                onChange={(v) => set("vehicleId", v)}
+                options={[{ value: "", label: "The student's own" }, ...vehicles.filter((v) => v.status === "active").map((v) => ({ value: v.id, label: v.reg, hint: v.model, icon: <ClassIcon cls={v.cls} className="size-4" /> }))]}
+              />
             </Field>
           )}
           {theory && (
             <Field label="Branch" id="ap-branchId" error={errors.branchId}>
-              <select {...aria("branchId")} className="select field-border h-12" value={f.branchId} onChange={(e) => set("branchId", e.target.value)}>
-                {branches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
-              </select>
+              <Select id="ap-branchId" label="Branch" invalid={!!errors.branchId} describedBy={describedBy("ap-branchId", errors.branchId)} value={f.branchId} onChange={(v) => set("branchId", v)} options={branches.map((b) => ({ value: b.id, label: b.name, hint: b.town }))} />
             </Field>
           )}
         </div>

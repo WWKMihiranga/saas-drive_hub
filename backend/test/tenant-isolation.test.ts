@@ -51,6 +51,7 @@ const CASES: Record<string, unknown> = {
   'POST /api/v1/schools/{schoolId}/leave/{leaveId}/decision': { approve: true },
   'POST /api/v1/schools/{schoolId}/lessons': { enrolmentId: '{enrolmentId}', start: '2030-03-05T04:30:00Z', vehicleId: '{vehicleId}' },
   'POST /api/v1/schools/{schoolId}/payments/reminders': null,
+  'POST /api/v1/schools/{schoolId}/notices/read': null,
   // Not tenant-scoped by membership: admin only, and the student's own consents.
   'POST /api/v1/admin/schools/{schoolId}/status': { status: 'suspended' },
   'PUT /api/v1/me/consents/{schoolId}': { share: false },

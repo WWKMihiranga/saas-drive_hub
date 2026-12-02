@@ -1,4 +1,7 @@
 "use client";
+import { Select } from "@/components/ui/Select";
+import { PersonAvatar } from "@/components/ui/Brand";
+import { ClassIcon } from "@/components/domain/bits";
 import { useState } from "react";
 import { Dialog } from "@/components/ui/Dialog";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -90,13 +93,7 @@ export function EditStudentDialog({ open, onClose, student }: { open: boolean; o
             <input {...aria("st-phone", errors.phone)} type="tel" inputMode="tel" className="input field-border h-12" value={f.phone} onChange={(e) => set("phone", e.target.value)} />
           </Field>
           <Field label="SMS language" id="st-language">
-            <select id="st-language" className="select field-border h-12" value={f.language} onChange={(e) => set("language", e.target.value as Locale)}>
-              {(Object.keys(LOCALE_LABEL) as Locale[]).map((l) => (
-                <option key={l} value={l}>
-                  {LOCALE_LABEL[l]}
-                </option>
-              ))}
-            </select>
+            <Select<Locale> id="st-language" label="SMS language" value={f.language} onChange={(v) => set("language", v)} options={(Object.keys(LOCALE_LABEL) as Locale[]).map((l) => ({ value: l, label: LOCALE_LABEL[l] }))} />
           </Field>
           <Field label="Home town" id="st-town" className="sm:col-span-2">
             <input id="st-town" className="input field-border h-12" maxLength={80} value={f.town} onChange={(e) => set("town", e.target.value)} />
@@ -140,13 +137,7 @@ export function ChangeInstructorDialog({ open, onClose, enrolment }: { open: boo
   return (
     <Dialog open={open} onClose={onClose} size="sm" title="Change instructor" description={pkg ? `Instructors who teach ${CLASS_LABEL[pkg.cls].toLowerCase()} lessons.` : undefined} footer={<Footer onClose={onClose} onSave={submit} busy={busy} label="Change" />}>
       <Field label="Instructor" id="ci-instructor">
-        <select id="ci-instructor" className="select field-border h-12" value={id} onChange={(e) => setId(e.target.value)}>
-          {options.map((i) => (
-            <option key={i.id} value={i.id}>
-              {i.name}
-            </option>
-          ))}
-        </select>
+        <Select id="ci-instructor" label="Instructor" value={id} onChange={setId} options={options.map((i) => ({ value: i.id, label: i.name, hint: i.gender === "female" ? "Female instructor" : undefined, icon: <PersonAvatar name={i.name} size="xs" /> }))} />
       </Field>
     </Dialog>
   );
@@ -171,13 +162,7 @@ export function ChangePackageDialog({ open, onClose, enrolment }: { open: boolea
     <Dialog open={open} onClose={onClose} size="sm" title="Change package" footer={<Footer onClose={onClose} onSave={submit} busy={busy || id === enrolment.packageId} label="Change" />}>
       <div className="space-y-3">
         <Field label="Package" id="cp-package">
-          <select id="cp-package" className="select field-border h-12" value={id} onChange={(e) => setId(e.target.value)}>
-            {packages.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name} · {rs(p.price)}
-              </option>
-            ))}
-          </select>
+          <Select id="cp-package" label="Package" value={id} onChange={setId} options={packages.map((p) => ({ value: p.id, label: p.name, hint: `${p.lessons} lessons · ${rs(p.price)}`, icon: <ClassIcon cls={p.cls} className="size-4" /> }))} />
         </Field>
         {next && id !== enrolment.packageId && (
           <p className={owed < 0 ? "rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm text-base-content" : "rounded-xl bg-base-200 p-3 text-sm"}>

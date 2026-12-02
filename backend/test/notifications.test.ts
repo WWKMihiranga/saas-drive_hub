@@ -27,6 +27,7 @@ afterAll(async () => t?.close());
 const scalar = async (sql: string, params: unknown[] = []) => Object.values((await t.db.query(sql, params)).rows[0] ?? {})[0];
 const count = async (dedupeKey: string) => Number(await scalar('SELECT COUNT(*) FROM notification_outbox WHERE dedupe_key = $1', [dedupeKey]));
 const runJob = (name: string) => t.http.post(`/api/v1/dev/jobs/${name}`).expect(200);
+const notices = async (dedupeKey: string) => Number(await scalar('SELECT COUNT(*) FROM notice WHERE dedupe_key = $1', [dedupeKey]));
 
 async function insertLesson(start: Instant, createdAt: Instant): Promise<string> {
   const ev = randomUUID();
@@ -119,6 +120,10 @@ describe('notifications', () => {
     await runJob('overdue-reminders');
     expect(await count(`deadline:${enrolmentId}:medical:${today.plusDays(10).toString()}:14`)).toBe(1);
     expect(Number(await scalar("SELECT COUNT(*) FROM notification_outbox WHERE phone = '+94770000104' AND template_key = 'payment.overdue.auto'"))).toBe(1);
+    // Each reminder is also in the student's in-app notifications, once.
+    const studentId = String(await scalar('SELECT student_id FROM enrolment WHERE id = $1', [enrolmentId]));
+    expect(await notices(`sms:deadline:${enrolmentId}:medical:${today.plusDays(10).toString()}:14`)).toBe(1);
+    expect(Number(await scalar("SELECT COUNT(*) FROM notice WHERE audience = 'student' AND owner_id = $1 AND kind = 'payment' AND tone = 'error'", [studentId]))).toBe(1);
   });
 
   it('owners are alerted before vehicle documents and instructor licences expire', async () => {
@@ -136,6 +141,9 @@ describe('notifications', () => {
       expect(Number(await scalar("SELECT COUNT(*) FROM notification_outbox WHERE phone = '+94771000001' AND kind = 'staff' AND dedupe_key = $1", [`doc:${vitz}:insurance:${today.plusDays(3).toString()}:3:+94771000001`]))).toBe(1);
       const text = String(await scalar("SELECT params->>'text' FROM notification_outbox WHERE dedupe_key = $1", [`licence:${sunil}:${today.minusDays(1).toString()}:expired:+94771000001`]));
       expect(text).toContain("Sunil Wickramaratne's instructor licence expired on");
+      // The school's in-app notifications get each alert once, not once per owner.
+      expect(await notices(`notice:doc:${vitz}:insurance:${today.plusDays(3).toString()}:3`)).toBe(1);
+      expect(await scalar('SELECT title FROM notice WHERE dedupe_key = $1', [`notice:licence:${sunil}:${today.minusDays(1).toString()}:expired`])).toBe('Instructor licence expired');
     } finally {
       await t.db.query("UPDATE vehicle_document SET expiry = $1 WHERE vehicle_id = $2 AND doc_type = 'insurance'", [insurance, vitz]);
       await t.db.query('UPDATE instructor SET licence_expiry = $1 WHERE id = $2', [licence, sunil]);
@@ -177,5 +185,92 @@ describe('notifications', () => {
     } finally {
       gateway.deliver = real;
     }
+  });
+});
+
+describe('in-app notifications', () => {
+  async function insertExam(type: string, start: Instant): Promise<string> {
+    const ev = randomUUID();
+    await t.db.query(
+      `INSERT INTO calendar_event (id, school_id, type, title, start_at, end_at, status, student_id, enrolment_id, created_at, updated_at)
+       VALUES ($1, $2, $3, 'Exam', $4, $5, 'scheduled', $6, $7, now() - interval '2 days', now() - interval '2 days')`,
+      [ev, LDA, type, start.toString(), start.plusSeconds(3600).toString(), id('stu-01'), id('enr-01')],
+    );
+    return ev;
+  }
+
+  it('exams and medicals reach the app 3 days and 1 day before, once', async () => {
+    const now = Instant.now();
+    const inThreeDays = await insertExam('written', now.plus(Duration.ofHours(60)));
+    const tomorrow = await insertExam('medical', now.plus(Duration.ofHours(20)));
+    try {
+      await runJob('lesson-reminders');
+      await runJob('lesson-reminders');
+      expect(await notices(`notice:event:${inThreeDays}:3d`)).toBe(1);
+      expect(await count(`event:${inThreeDays}:24h`)).toBe(0); // no SMS 3 days out
+      expect(await notices(`sms:event:${tomorrow}:24h`)).toBe(1);
+      const row = (await t.db.query('SELECT audience, owner_id, kind, tone, body FROM notice WHERE dedupe_key = $1', [`notice:event:${inThreeDays}:3d`])).rows[0];
+      expect(row).toMatchObject({ audience: 'student', owner_id: id('stu-01'), kind: 'exam', tone: 'info' });
+      expect(row.body).not.toContain('{');
+    } finally {
+      await t.db.query('DELETE FROM calendar_event WHERE id IN ($1, $2)', [inThreeDays, tomorrow]);
+    }
+  });
+
+  it('a week before the earliest trial date the student is told, once', async () => {
+    const owner = await t.signIn(OWNER);
+    const today = LocalDate.now(COLOMBO);
+    const permit = today.minusMonths(3).plusDays(5); // eligible in 5 days: the 7-day step
+    const r = await t.http
+      .post(`/api/v1/schools/${LDA}/enrolments`)
+      .set(owner.auth)
+      .send({ name: 'Trial Soon', phone: '077 000 0105', dob: today.minusYears(25).toString(), packageId: id('pkg-01-1'), deposit: 5000, method: 'cash', startStage: 'training', permitDate: permit.toString() })
+      .expect(201);
+    await runJob('deadline-reminders');
+    await runJob('deadline-reminders');
+    expect(await notices(`notice:trial:${r.body.enrolmentId}:${permit.plusMonths(3).toString()}:7`)).toBe(1);
+    expect(await scalar('SELECT kind FROM notice WHERE owner_id = $1', [r.body.studentId])).toBe('trial');
+  });
+
+  it('reminders still reach the app when SMS reminders are off', async () => {
+    const userId = String(await scalar('SELECT user_id FROM student WHERE id = $1', [id('stu-01')]));
+    await t.db.query("INSERT INTO notification_pref (user_id, channel, enabled, updated_at) VALUES ($1, 'sms', false, now()) ON CONFLICT (user_id, channel) DO UPDATE SET enabled = false", [userId]);
+    try {
+      const m = Sms.to('+94725648768', 'exam.reminder')
+        .param('school', 'LDA')
+        .param('exam', 'DMT written test')
+        .param('when', Instant.now())
+        .user(userId)
+        .school(LDA)
+        .withKind('REMINDER')
+        .dedupe('test:inapp:optout')
+        .notice({ audience: 'student', ownerId: id('stu-01'), kind: 'exam', tone: 'warning', title: 'notice.exam.tomorrow' });
+      expect(await notifier.sms(m)).toBe('OPTED_OUT');
+      expect(await notices('sms:test:inapp:optout')).toBe(1);
+    } finally {
+      await t.db.query("UPDATE notification_pref SET enabled = true WHERE user_id = $1 AND channel = 'sms'", [userId]);
+    }
+  });
+
+  it('the portal shows notifications, and opening the bell marks them read', async () => {
+    const add = (audience: 'student' | 'school', ownerId: string, key: string) =>
+      notifier.notice({ audience, ownerId, kind: 'general', tone: 'info', title: 'notice.exam.booked', template: 'trial.eligible', params: new Map<string, unknown>([['school', 'LDA'], ['date', LocalDate.now(COLOMBO)]]), locale: 'en', dedupeKey: key });
+    expect(await add('student', id('stu-01'), 'test:bell:student')).toBe(true);
+    expect(await add('student', id('stu-01'), 'test:bell:student')).toBe(false);
+    await add('school', LDA, 'test:bell:school');
+    const dilini = await t.signIn(DILINI);
+    const mine = () => t.http.get('/api/v1/me/portal').set(dilini.auth).expect(200).then((r) => r.body.notices as { title: string; read: boolean; kind: string; date: string }[]);
+    const first = (await mine()).find((n) => n.title === 'Exam booked')!;
+    expect(first).toMatchObject({ read: false, kind: 'general' });
+    expect(first.date).toBeDefined();
+    expect((await t.http.post('/api/v1/me/notices/read').set(dilini.auth).expect(200)).body.read).toBeGreaterThan(0);
+    expect((await mine()).every((n) => n.read)).toBe(true);
+    const owner = await t.signIn(OWNER);
+    const school = (await t.http.get(`/api/v1/schools/${LDA}/portal`).set(owner.auth).expect(200)).body.notices as { read: boolean }[];
+    expect(school.some((n) => !n.read)).toBe(true);
+    await t.http.post(`/api/v1/schools/${LDA}/notices/read`).set(owner.auth).expect(200);
+    expect(((await t.http.get(`/api/v1/schools/${LDA}/portal`).set(owner.auth)).body.notices as { read: boolean }[]).every((n) => n.read)).toBe(true);
+    // A student can't mark a school's notifications.
+    await t.http.post(`/api/v1/schools/${LDA}/notices/read`).set(dilini.auth).expect(403);
   });
 });

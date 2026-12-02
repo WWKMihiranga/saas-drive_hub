@@ -1,4 +1,6 @@
 "use client";
+import { Select } from "@/components/ui/Select";
+import { ClassIcon } from "@/components/domain/bits";
 import { useState } from "react";
 import { Dialog } from "@/components/ui/Dialog";
 import { Field, Segmented, describedBy } from "@/components/ui/Field";
@@ -86,13 +88,7 @@ export function PackageDialog({ open, onClose, pkg }: { open: boolean; onClose: 
           </Field>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Class" id="pkg-cls">
-              <select id="pkg-cls" className="select field-border h-12" value={form.cls} onChange={(e) => set("cls", e.target.value as VehicleClass)}>
-                {CLASSES.map((c) => (
-                  <option key={c} value={c}>
-                    {CLASS_LABEL[c]} ({c})
-                  </option>
-                ))}
-              </select>
+              <Select<VehicleClass> id="pkg-cls" label="Class" value={form.cls} onChange={(v) => set("cls", v)} options={CLASSES.map((c) => ({ value: c, label: CLASS_LABEL[c], hint: `Class ${c}`, icon: <ClassIcon cls={c} className="size-4" /> }))} />
             </Field>
             <Segmented<Transmission> label="Gearbox" value={form.transmission} options={[["manual", "Manual"], ["auto", "Automatic"]]} onChange={(v) => set("transmission", v)} />
           </div>

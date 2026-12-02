@@ -7,6 +7,7 @@ import { useDemo } from "@/lib/store";
 import { USE_API } from "@/lib/data/config";
 import { attemptForm } from "@/lib/data/attempt";
 import { Card, PageHeader } from "@/components/domain/portal";
+import { Select } from "@/components/ui/Select";
 import { START_LABEL, StartingPoint } from "@/components/domain/StartingPoint";
 import { Lottie } from "@/components/lottie/Lottie";
 import { successAnimation } from "@/components/lottie/animations";
@@ -112,16 +113,10 @@ export default function WalkInEnrol() {
                 <span className="mb-1.5 block text-sm font-medium">Deposit today (LKR)</span>
                 <input type="number" step={500} min={0} max={pkg.price} className="input field-border h-12 tnum" value={f.deposit} onChange={(e) => setF((x) => ({ ...x, deposit: Number(e.target.value) }))} />
               </label>
-              <label className="block">
+              <div>
                 <span className="mb-1.5 block text-sm font-medium">Paid by</span>
-                <select className="select field-border h-12" value={f.method} onChange={(e) => setF((x) => ({ ...x, method: e.target.value as PaymentMethod }))}>
-                  {(["cash", "card", "lankaqr", "bank"] as PaymentMethod[]).map((m) => (
-                    <option key={m} value={m}>
-                      {METHOD_LABEL[m]}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                <Select<PaymentMethod> label="Paid by" value={f.method} onChange={(v) => setF((x) => ({ ...x, method: v }))} options={(["cash", "card", "lankaqr", "bank"] as PaymentMethod[]).map((m) => ({ value: m, label: METHOD_LABEL[m] }))} />
+              </div>
             </div>
             <button disabled={!valid || intake >= LICENCE_RULES.noviceMonthlyCap} className="btn btn-primary h-12 w-full rounded-xl text-base sm:w-auto sm:px-8">
               Enrol and send SMS invite

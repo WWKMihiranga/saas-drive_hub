@@ -175,7 +175,14 @@ export function StudentFile() {
         <Card title="Skills" action={e.permitDate ? <ReadinessBadge skills={e.skills} /> : undefined}>
           <SkillBars skills={e.skills} />
         </Card>
-        <Card title="Lessons and exams">
+        <Card
+          title="Lessons and exams"
+          action={
+            <Link href={`/school/calendar/?student=${e.studentId}`} className="text-sm font-semibold text-accent-text">
+              Open in calendar
+            </Link>
+          }
+        >
           <div className="max-h-[24rem] space-y-2 overflow-y-auto pr-1">{evs.length ? evs.map((ev) => <EventRow key={ev.id} ev={ev} showDay />) : <p className="text-sm text-muted">Nothing yet.</p>}</div>
         </Card>
         <Card

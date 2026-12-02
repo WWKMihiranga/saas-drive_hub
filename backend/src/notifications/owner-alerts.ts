@@ -16,7 +16,10 @@ export async function ownerPhones(schools: SchoolDirectory, schoolId: string): P
   return out;
 }
 
-/** Queues one alert per owner; the step (30/14/3 days, or "expired") makes it go once per expiry date. */
+/**
+ * Queues one alert per owner; the step (30/14/3 days, or "expired") makes it go once per expiry date.
+ * The school's in-app notifications get it once (not once per owner), even with no owner mobile.
+ */
 export async function alert(
   notifier: Notifier,
   owners: string[],
@@ -39,6 +42,19 @@ export async function alert(
     if (s === null) return 0;
     step = String(s);
   }
+  const vehicle = template.startsWith('alert.vehicle');
+  const sample = params(Sms.to('-', template)).param('school', school.name).param('date', expiry).param('days', days);
+  await notifier.notice({
+    audience: 'school',
+    ownerId: school.id,
+    kind: vehicle ? 'vehicle' : 'instructor',
+    tone: step === 'expired' ? 'error' : 'warning',
+    title: 'notice.' + template,
+    template,
+    params: sample.params,
+    locale: 'en',
+    dedupeKey: `notice:${key}:${expiry.toString()}:${step}`,
+  });
   let n = 0;
   for (const phone of owners) {
     const m = params(Sms.to(phone, template))

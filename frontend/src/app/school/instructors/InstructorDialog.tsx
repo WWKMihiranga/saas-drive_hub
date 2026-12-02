@@ -1,4 +1,5 @@
 "use client";
+import { Select } from "@/components/ui/Select";
 import { useState } from "react";
 import { Dialog } from "@/components/ui/Dialog";
 import { Field, Segmented, describedBy } from "@/components/ui/Field";
@@ -88,13 +89,7 @@ export function InstructorDialog({ open, onClose, instructor }: { open: boolean;
           </Field>
           {branches.length > 1 && (
             <Field label="Branch" id="ins-branchId" error={errors.branchId}>
-              <select {...aria("branchId")} className="select field-border h-12" value={f.branchId} onChange={(e) => set("branchId", e.target.value)}>
-                {branches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
-              </select>
+              <Select id="ins-branchId" label="Branch" invalid={!!errors.branchId} describedBy={describedBy("ins-branchId", errors.branchId)} value={f.branchId} onChange={(v) => set("branchId", v)} options={branches.map((b) => ({ value: b.id, label: b.name, hint: b.town }))} />
             </Field>
           )}
         </div>

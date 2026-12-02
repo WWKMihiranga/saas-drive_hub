@@ -2,6 +2,8 @@
 import { useState } from "react";
 import { Dialog } from "@/components/ui/Dialog";
 import { Field, Segmented, describedBy } from "@/components/ui/Field";
+import { Select } from "@/components/ui/Select";
+import { ClassIcon } from "@/components/domain/bits";
 import { toast } from "@/components/ui/Toast";
 import { attemptForm } from "@/lib/data/attempt";
 import { useSchoolView } from "@/lib/hooks";
@@ -91,24 +93,12 @@ export function VehicleDialog({ open, onClose, vehicle }: { open: boolean; onClo
             <input {...input("model", errors.model)} className="input field-border h-12" placeholder="Suzuki Alto 800" maxLength={80} value={form.model} onChange={(e) => set("model", e.target.value)} />
           </Field>
           <Field label="Class" id="veh-cls">
-            <select id="veh-cls" className="select field-border h-12" value={form.cls} onChange={(e) => set("cls", e.target.value as VehicleClass)}>
-              {CLASSES.map((c) => (
-                <option key={c} value={c}>
-                  {CLASS_LABEL[c]} ({c})
-                </option>
-              ))}
-            </select>
+            <Select<VehicleClass> id="veh-cls" label="Class" value={form.cls} onChange={(v) => set("cls", v)} options={CLASSES.map((c) => ({ value: c, label: CLASS_LABEL[c], hint: `Class ${c}`, icon: <ClassIcon cls={c} className="size-4" /> }))} />
           </Field>
           <Segmented<Transmission> label="Gearbox" value={form.transmission} options={[["manual", "Manual"], ["auto", "Automatic"]]} onChange={(v) => set("transmission", v)} />
           {branches.length > 1 && (
             <Field label="Branch" id="veh-branchId" error={errors.branchId} className="sm:col-span-2">
-              <select {...input("branchId", errors.branchId)} className="select field-border h-12" value={form.branchId} onChange={(e) => set("branchId", e.target.value)}>
-                {branches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
-              </select>
+              <Select id="veh-branchId" label="Branch" invalid={!!errors.branchId} describedBy={describedBy("veh-branchId", errors.branchId)} value={form.branchId} onChange={(v) => set("branchId", v)} options={branches.map((b) => ({ value: b.id, label: b.name, hint: b.town }))} />
             </Field>
           )}
         </div>

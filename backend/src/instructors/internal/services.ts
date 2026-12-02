@@ -338,7 +338,7 @@ export class InstructorLicenceAlerts implements ScheduledJob, OnModuleInit {
     let queued = 0;
     for (const school of await this.schools.activeSchools()) {
       const owners = await ownerPhones(this.schools, school.id);
-      if (owners.length === 0) continue;
+      // No owner mobile: no SMS, but the alert still reaches the school's in-app notifications.
       for (const i of await this.instructors.ofSchool(school.id)) {
         if (i.licenceExpiry != null) {
           queued += await alert(this.notifier, owners, school, 'alert.instructor-licence', i.licenceExpiry, today, 'licence:' + i.id, InstructorLicenceAlerts.STEPS, (m) => m.param('instructor', i.name));

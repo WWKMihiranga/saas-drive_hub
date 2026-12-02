@@ -10,6 +10,7 @@ import { MockPayHere } from "@/components/domain/MockPayHere";
 import { Lottie } from "@/components/lottie/Lottie";
 import { successAnimation } from "@/components/lottie/animations";
 import { SchoolMark } from "@/components/ui/Brand";
+import { Select } from "@/components/ui/Select";
 import { ageOn } from "@/lib/dates";
 import { FRESH_START, LICENCE_RULES, checkStartPoint, type FieldErrors } from "@/lib/rules";
 import { CLASS_LABEL, cn, rs } from "@/lib/format";
@@ -173,17 +174,29 @@ export function EnrolFlow({ school, packages }: { school: School; packages: Pack
                 <input id="town" className="input field-border h-12" autoComplete="address-level2" {...field("town")} />
               </Field>
               <Field label="Preferred language" id="language">
-                <select id="language" className="select field-border h-12" {...field("language")}>
-                  <option value="si">සිංහල — Sinhala</option>
-                  <option value="ta">தமிழ் — Tamil</option>
-                  <option value="en">English</option>
-                </select>
+                <Select<Locale>
+                  id="language"
+                  label="Preferred language"
+                  value={d.language}
+                  onChange={(v) => setD((x) => ({ ...x, language: v }))}
+                  options={[
+                    { value: "si", label: "සිංහල", hint: "Sinhala" },
+                    { value: "ta", label: "தமிழ்", hint: "Tamil" },
+                    { value: "en", label: "English" },
+                  ]}
+                />
               </Field>
               <Field label="Instructor preference" id="gender" hint="Schools try to match where possible.">
-                <select id="gender" className="select field-border h-12" {...field("gender")}>
-                  <option value="female">Female instructor</option>
-                  <option value="male">Any instructor</option>
-                </select>
+                <Select<Details["gender"]>
+                  id="gender"
+                  label="Instructor preference"
+                  value={d.gender}
+                  onChange={(v) => setD((x) => ({ ...x, gender: v }))}
+                  options={[
+                    { value: "female", label: "Female instructor" },
+                    { value: "male", label: "Any instructor" },
+                  ]}
+                />
               </Field>
             </div>
             {minor && (

@@ -5,6 +5,7 @@ import { MapPin, Search, ShieldCheck } from "lucide-react";
 import { useT, type I18nKey } from "@/lib/i18n";
 import { HeroVisual } from "@/components/hero/HeroVisual";
 import { ClassIcon } from "@/components/domain/bits";
+import { Select } from "@/components/ui/Select";
 import type { VehicleClass } from "@/lib/types";
 import { cn } from "@/lib/format";
 
@@ -68,16 +69,17 @@ export function Hero() {
               </div>
             </fieldset>
             <div className="mt-2 flex flex-col gap-2 sm:flex-row">
-              <label className="relative min-w-0 flex-1">
-                <span className="sr-only">{t("hero.town")}</span>
-                <MapPin className="pointer-events-none absolute left-3.5 top-1/2 z-10 size-4 -translate-y-1/2 text-muted" aria-hidden />
-                <select value={town} onChange={(e) => setTown(e.target.value)} className="select field-border h-12 w-full rounded-xl ps-10 text-base" aria-label={t("hero.town")}>
-                  <option value="">{t("hero.town")}</option>
-                  {TOWNS.map((x) => (
-                    <option key={x}>{x}</option>
-                  ))}
-                </select>
-              </label>
+              <div className="min-w-0 flex-1">
+                <Select
+                  label={t("hero.town")}
+                  className="rounded-xl"
+                  icon={<MapPin className="size-4" />}
+                  placeholder={t("hero.town")}
+                  value={town}
+                  onChange={setTown}
+                  options={[{ value: "", label: t("hero.town") }, ...TOWNS.map((x) => ({ value: x, label: x }))]}
+                />
+              </div>
               <button type="submit" className="btn btn-primary h-12 shrink-0 rounded-xl px-6 text-base">
                 <Search className="size-5" aria-hidden /> {t("hero.search")}
               </button>

@@ -248,10 +248,15 @@ export interface Lead {
 
 export type LeadStatus = "new" | "contacted" | "converted" | "closed";
 
+/** What a notification is about: its icon and the page it opens. */
+export type NoticeKind = "general" | "exam" | "lesson" | "deadline" | "trial" | "payment" | "vehicle" | "instructor";
+
 export interface Notice {
   id: string;
   audience: "student" | "school";
   ownerId: string;
+  /** api mode: what it is about (older notices: "general"). */
+  kind?: NoticeKind;
   tone: "info" | "warning" | "success" | "error";
   title: string;
   body: string;

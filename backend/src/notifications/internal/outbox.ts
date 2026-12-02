@@ -9,7 +9,7 @@ import type { AppConfig } from '../../shared/config/config.js';
 import { RequestContext } from '../../shared/web/request-context.js';
 import { SchoolDirectory } from '../../tenancy/api.js';
 import { PlanDirectory } from '../../platform/api.js';
-import { NotificationPrefs, Notifier, SmsUsage, type Outcome, type Prefs, type Sms } from '../api.js';
+import { NotificationPrefs, Notifier, SmsUsage, type InAppNotice, type NoticeSpec, type Outcome, type Prefs, type Sms } from '../api.js';
 import { LOCALES, Templates } from './templates.js';
 
 /**
@@ -287,9 +287,27 @@ export class OutboxNotifier extends Notifier {
          ON CONFLICT (dedupe_key) DO NOTHING`,
         [uuid4(), m.userId, m.phone, m.kind.toLowerCase(), m.template, LOCALES.includes(m.locale) ? m.locale : 'en', writeJson(new Map<string, unknown>([['text', text], ['params', params]])), status, reason, sendAfter, m.dedupeKey, m.schoolId, now],
       );
+      if (m.inApp != null) await this.insertNotice(m.inApp, m.locale, text, m.dedupeKey == null ? null : `sms:${m.dedupeKey}`, now);
       if (inserted === 0) return 'DUPLICATE';
       if (outcome === 'QUEUED' && !sendAfter.isAfter(now)) this.db.afterCommit(() => this.dispatcher.wakeUp());
       return outcome;
     });
+  }
+
+  async notice(n: InAppNotice): Promise<boolean> {
+    return this.db.tx(async () => this.insertNotice(n, n.locale, this.templates.render(n.template, n.locale, n.params), n.dedupeKey, this.clock.instant()));
+  }
+
+  /** One row in `notice`; ON CONFLICT so a repeated job run creates nothing (and aborts nothing). */
+  private async insertNotice(spec: NoticeSpec, locale: string, body: string, dedupeKey: string | null, now: Instant): Promise<boolean> {
+    const l = LOCALES.includes(locale) ? locale : 'en';
+    const title = this.templates.render(spec.title, l, new Map());
+    const inserted = await this.db.update(
+      `INSERT INTO notice (id, audience, owner_id, kind, tone, title, body, dedupe_key, created_at)
+       VALUES (?::uuid, ?, ?::uuid, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (dedupe_key) DO NOTHING`,
+      [uuid4(), spec.audience, spec.ownerId, spec.kind, spec.tone, title.slice(0, 160), body.slice(0, 1000), dedupeKey, now],
+    );
+    return inserted > 0;
   }
 }
