@@ -1,0 +1,1799 @@
+{
+  "_note": "Generated from drivehub-lk src/lib/seed.ts. Static catalogue + generator inputs (names, plan). DemoSeeder regenerates people, lessons and payments for 'today' exactly like buildSeed().",
+  "schools": [
+    {
+      "id": "sch-01",
+      "slug": "lanka-drive-academy",
+      "name": "Lanka Drive Academy",
+      "tagline": "Calm instructors, real Colombo roads.",
+      "about": "Family-run since 2012. We teach on the roads you will actually drive — High Level Road at rush hour included — with dual-control cars and patient instructors who speak Sinhala, Tamil and English.",
+      "town": "Nugegoda",
+      "district": "Colombo",
+      "dmtReg": "DMT/WP/DS/0412",
+      "verified": true,
+      "status": "active",
+      "rating": 4.8,
+      "reviewCount": 214,
+      "passRate": 86,
+      "yearsActive": 14,
+      "languages": [
+        "si",
+        "en",
+        "ta"
+      ],
+      "classes": [
+        "B",
+        "A",
+        "B1"
+      ],
+      "femaleInstructors": true,
+      "phone": "011 285 4412",
+      "monogram": "LD",
+      "hue": 45,
+      "photos": [
+        "womanAtWheel",
+        "whiteSedan",
+        "cone"
+      ],
+      "plan": "growth"
+    },
+    {
+      "id": "sch-02",
+      "slug": "green-lane-driving-school",
+      "name": "Green Lane Driving School",
+      "tagline": "Motorcycle specialists with weekend batches.",
+      "about": "Best known for two-wheeler training, with a closed practice yard for the figure-eight and slow-ride tests. Weekend batches for working students.",
+      "town": "Maharagama",
+      "district": "Colombo",
+      "dmtReg": "DMT/WP/DS/0287",
+      "verified": true,
+      "status": "active",
+      "rating": 4.6,
+      "reviewCount": 158,
+      "passRate": 81,
+      "yearsActive": 9,
+      "languages": [
+        "si",
+        "en"
+      ],
+      "classes": [
+        "A",
+        "B"
+      ],
+      "femaleInstructors": true,
+      "phone": "011 284 9031",
+      "monogram": "GL",
+      "hue": 140,
+      "photos": [
+        "motorcycle",
+        "manDriving"
+      ],
+      "plan": "starter"
+    },
+    {
+      "id": "sch-03",
+      "slug": "kelani-motor-training",
+      "name": "Kelani Motor Training",
+      "tagline": "From three-wheelers to heavy vehicles.",
+      "about": "Two branches on the Kandy Road corridor. The only school in the area with a heavy-vehicle yard and a theory room with a driving simulator.",
+      "town": "Kelaniya",
+      "district": "Gampaha",
+      "dmtReg": "DMT/WP/DS/0533",
+      "verified": true,
+      "status": "active",
+      "rating": 4.5,
+      "reviewCount": 131,
+      "passRate": 79,
+      "yearsActive": 18,
+      "languages": [
+        "si",
+        "en"
+      ],
+      "classes": [
+        "B",
+        "A",
+        "B1",
+        "C"
+      ],
+      "femaleInstructors": false,
+      "phone": "011 291 7745",
+      "monogram": "KM",
+      "hue": 210,
+      "photos": [
+        "bus",
+        "tukStreet"
+      ],
+      "plan": "multi"
+    },
+    {
+      "id": "sch-04",
+      "slug": "hill-country-drivers",
+      "name": "Hill Country Drivers",
+      "tagline": "Hill starts, hairpins and confidence.",
+      "about": "If you can drive Kandy's hills, you can drive anywhere. Small groups, late-evening slots and lessons in Sinhala, Tamil or English.",
+      "town": "Kandy",
+      "district": "Kandy",
+      "dmtReg": "DMT/CP/DS/0118",
+      "verified": true,
+      "status": "active",
+      "rating": 4.7,
+      "reviewCount": 97,
+      "passRate": 83,
+      "yearsActive": 11,
+      "languages": [
+        "si",
+        "ta",
+        "en"
+      ],
+      "classes": [
+        "B",
+        "A"
+      ],
+      "femaleInstructors": true,
+      "phone": "081 222 6610",
+      "monogram": "HC",
+      "hue": 95,
+      "photos": [
+        "mountainRoad",
+        "driverToyota"
+      ],
+      "plan": "growth"
+    },
+    {
+      "id": "sch-05",
+      "slug": "wayamba-learner-centre",
+      "name": "Wayamba Learner Centre",
+      "tagline": "Friendly, affordable, flexible.",
+      "about": "Affordable packages with instalments and evening lessons after work. Three-wheeler and motorcycle bundles popular with first-time riders.",
+      "town": "Kurunegala",
+      "district": "Kurunegala",
+      "dmtReg": "DMT/NW/DS/0094",
+      "verified": true,
+      "status": "active",
+      "rating": 4.4,
+      "reviewCount": 76,
+      "passRate": 77,
+      "yearsActive": 7,
+      "languages": [
+        "si",
+        "en"
+      ],
+      "classes": [
+        "B",
+        "B1",
+        "A"
+      ],
+      "femaleInstructors": false,
+      "phone": "037 223 4410",
+      "monogram": "WL",
+      "hue": 25,
+      "photos": [
+        "tukLighthouse",
+        "coupleInCar"
+      ],
+      "plan": "starter"
+    },
+    {
+      "id": "sch-06",
+      "slug": "lagoon-side-driving-school",
+      "name": "Lagoon Side Driving School",
+      "tagline": "Automatic cars, airport-road practice.",
+      "about": "Mostly automatic cars, which suits returning workers and first-time drivers. Practice routes include the airport expressway approach.",
+      "town": "Negombo",
+      "district": "Gampaha",
+      "dmtReg": "DMT/WP/DS/0451",
+      "verified": true,
+      "status": "active",
+      "rating": 4.6,
+      "reviewCount": 88,
+      "passRate": 80,
+      "yearsActive": 8,
+      "languages": [
+        "si",
+        "ta",
+        "en"
+      ],
+      "classes": [
+        "B",
+        "A"
+      ],
+      "femaleInstructors": true,
+      "phone": "031 223 9081",
+      "monogram": "LS",
+      "hue": 190,
+      "photos": [
+        "driverToyota",
+        "colombo"
+      ],
+      "plan": "growth"
+    },
+    {
+      "id": "sch-07",
+      "slug": "southern-star-drive-school",
+      "name": "Southern Star Drive School",
+      "tagline": "Galle's patient instructors.",
+      "about": "Small school, big results. Lessons start from the Fort and finish on the Matara Road, with Tamil- and Sinhala-speaking instructors.",
+      "town": "Galle",
+      "district": "Galle",
+      "dmtReg": "DMT/SP/DS/0207",
+      "verified": true,
+      "status": "active",
+      "rating": 4.5,
+      "reviewCount": 64,
+      "passRate": 78,
+      "yearsActive": 6,
+      "languages": [
+        "si",
+        "ta"
+      ],
+      "classes": [
+        "B",
+        "A",
+        "B1"
+      ],
+      "femaleInstructors": false,
+      "phone": "091 223 5512",
+      "monogram": "SS",
+      "hue": 330,
+      "photos": [
+        "tukLighthouse",
+        "carKey"
+      ],
+      "plan": "starter"
+    },
+    {
+      "id": "sch-08",
+      "slug": "pearl-city-heavy-vehicles",
+      "name": "Pearl City Heavy Vehicle School",
+      "tagline": "Lorry and bus training on a closed yard.",
+      "about": "New on the platform. Specialises in heavy-vehicle licences for drivers changing careers.",
+      "town": "Peliyagoda",
+      "district": "Gampaha",
+      "dmtReg": "DMT/WP/DS/0688",
+      "verified": false,
+      "status": "pending",
+      "rating": 0,
+      "reviewCount": 0,
+      "passRate": 0,
+      "yearsActive": 3,
+      "languages": [
+        "si",
+        "en"
+      ],
+      "classes": [
+        "C",
+        "B"
+      ],
+      "femaleInstructors": false,
+      "phone": "011 294 1180",
+      "monogram": "PC",
+      "hue": 260,
+      "photos": [
+        "bus"
+      ],
+      "plan": "starter"
+    }
+  ],
+  "branches": [
+    {
+      "id": "br-01",
+      "schoolId": "sch-01",
+      "name": "Nugegoda (main)",
+      "address": "214 High Level Road, Nugegoda",
+      "town": "Nugegoda",
+      "lat": 6.872,
+      "lon": 79.889,
+      "hours": "Mon–Sat 6.30 am – 7 pm"
+    },
+    {
+      "id": "br-02",
+      "schoolId": "sch-01",
+      "name": "Kottawa",
+      "address": "38 Pannipitiya Road, Kottawa",
+      "town": "Kottawa",
+      "lat": 6.841,
+      "lon": 79.965,
+      "hours": "Mon–Sat 7 am – 6 pm"
+    },
+    {
+      "id": "br-03",
+      "schoolId": "sch-02",
+      "name": "Maharagama",
+      "address": "77 Old Road, Maharagama",
+      "town": "Maharagama",
+      "lat": 6.848,
+      "lon": 79.926,
+      "hours": "Daily 6 am – 6 pm"
+    },
+    {
+      "id": "br-04",
+      "schoolId": "sch-03",
+      "name": "Kelaniya",
+      "address": "502 Kandy Road, Kelaniya",
+      "town": "Kelaniya",
+      "lat": 6.956,
+      "lon": 79.922,
+      "hours": "Mon–Sat 7 am – 6 pm"
+    },
+    {
+      "id": "br-05",
+      "schoolId": "sch-03",
+      "name": "Kadawatha",
+      "address": "19 Ganemulla Road, Kadawatha",
+      "town": "Kadawatha",
+      "lat": 7.001,
+      "lon": 79.953,
+      "hours": "Mon–Sat 7 am – 6 pm"
+    },
+    {
+      "id": "br-06",
+      "schoolId": "sch-04",
+      "name": "Kandy town",
+      "address": "41 Peradeniya Road, Kandy",
+      "town": "Kandy",
+      "lat": 7.29,
+      "lon": 80.633,
+      "hours": "Mon–Sat 6.30 am – 8 pm"
+    },
+    {
+      "id": "br-07",
+      "schoolId": "sch-05",
+      "name": "Kurunegala",
+      "address": "12 Puttalam Road, Kurunegala",
+      "town": "Kurunegala",
+      "lat": 7.487,
+      "lon": 80.365,
+      "hours": "Mon–Sat 7 am – 7 pm"
+    },
+    {
+      "id": "br-08",
+      "schoolId": "sch-06",
+      "name": "Negombo",
+      "address": "88 Lewis Place, Negombo",
+      "town": "Negombo",
+      "lat": 7.209,
+      "lon": 79.838,
+      "hours": "Daily 7 am – 6 pm"
+    },
+    {
+      "id": "br-09",
+      "schoolId": "sch-07",
+      "name": "Galle",
+      "address": "6 Wakwella Road, Galle",
+      "town": "Galle",
+      "lat": 6.054,
+      "lon": 80.221,
+      "hours": "Mon–Sat 7 am – 6 pm"
+    },
+    {
+      "id": "br-10",
+      "schoolId": "sch-08",
+      "name": "Peliyagoda",
+      "address": "3 Nuge Road, Peliyagoda",
+      "town": "Peliyagoda",
+      "lat": 6.968,
+      "lon": 79.884,
+      "hours": "Mon–Fri 8 am – 5 pm"
+    }
+  ],
+  "instructors": [
+    {
+      "id": "ins-01",
+      "schoolId": "sch-01",
+      "branchId": "br-01",
+      "name": "Sunil Wickramaratne",
+      "gender": "male",
+      "languages": [
+        "si",
+        "en"
+      ],
+      "classes": [
+        "B",
+        "B1"
+      ],
+      "licenceNo": "DI-WP-1182",
+      "licenceExpiry": "2028-04-30",
+      "rating": 4.8,
+      "years": 16
+    },
+    {
+      "id": "ins-02",
+      "schoolId": "sch-01",
+      "branchId": "br-01",
+      "name": "Chandani Perera",
+      "gender": "female",
+      "languages": [
+        "si",
+        "en"
+      ],
+      "classes": [
+        "B"
+      ],
+      "licenceNo": "DI-WP-2041",
+      "licenceExpiry": "2027-09-15",
+      "rating": 4.9,
+      "years": 9
+    },
+    {
+      "id": "ins-03",
+      "schoolId": "sch-01",
+      "branchId": "br-02",
+      "name": "Ayesha Fernando",
+      "gender": "female",
+      "languages": [
+        "si",
+        "en",
+        "ta"
+      ],
+      "classes": [
+        "B",
+        "A"
+      ],
+      "licenceNo": "DI-WP-2290",
+      "licenceExpiry": "2027-01-10",
+      "rating": 4.7,
+      "years": 6
+    },
+    {
+      "id": "ins-04",
+      "schoolId": "sch-01",
+      "branchId": "br-01",
+      "name": "Mohamed Imran",
+      "gender": "male",
+      "languages": [
+        "ta",
+        "si",
+        "en"
+      ],
+      "classes": [
+        "A",
+        "B",
+        "B1"
+      ],
+      "licenceNo": "DI-WP-1765",
+      "licenceExpiry": "2028-11-02",
+      "rating": 4.8,
+      "years": 12
+    },
+    {
+      "id": "ins-05",
+      "schoolId": "sch-02",
+      "branchId": "br-03",
+      "name": "Nadeesha Gunasekara",
+      "gender": "female",
+      "languages": [
+        "si",
+        "en"
+      ],
+      "classes": [
+        "A",
+        "B"
+      ],
+      "licenceNo": "DI-WP-2310",
+      "licenceExpiry": "2027-06-20",
+      "rating": 4.6,
+      "years": 5
+    },
+    {
+      "id": "ins-06",
+      "schoolId": "sch-02",
+      "branchId": "br-03",
+      "name": "Ruwan Ekanayake",
+      "gender": "male",
+      "languages": [
+        "si"
+      ],
+      "classes": [
+        "A"
+      ],
+      "licenceNo": "DI-WP-1544",
+      "licenceExpiry": "2028-02-14",
+      "rating": 4.5,
+      "years": 10
+    },
+    {
+      "id": "ins-07",
+      "schoolId": "sch-03",
+      "branchId": "br-04",
+      "name": "Lalith Senanayake",
+      "gender": "male",
+      "languages": [
+        "si",
+        "en"
+      ],
+      "classes": [
+        "C",
+        "B"
+      ],
+      "licenceNo": "DI-WP-0981",
+      "licenceExpiry": "2027-12-01",
+      "rating": 4.5,
+      "years": 21
+    },
+    {
+      "id": "ins-08",
+      "schoolId": "sch-03",
+      "branchId": "br-05",
+      "name": "Pradeep Kumara",
+      "gender": "male",
+      "languages": [
+        "si"
+      ],
+      "classes": [
+        "B1",
+        "A",
+        "B"
+      ],
+      "licenceNo": "DI-WP-1630",
+      "licenceExpiry": "2028-07-08",
+      "rating": 4.4,
+      "years": 8
+    },
+    {
+      "id": "ins-09",
+      "schoolId": "sch-04",
+      "branchId": "br-06",
+      "name": "Shalini Kumaran",
+      "gender": "female",
+      "languages": [
+        "ta",
+        "en",
+        "si"
+      ],
+      "classes": [
+        "B"
+      ],
+      "licenceNo": "DI-CP-0412",
+      "licenceExpiry": "2027-10-30",
+      "rating": 4.8,
+      "years": 7
+    },
+    {
+      "id": "ins-10",
+      "schoolId": "sch-05",
+      "branchId": "br-07",
+      "name": "Asanka Herath",
+      "gender": "male",
+      "languages": [
+        "si"
+      ],
+      "classes": [
+        "B",
+        "B1",
+        "A"
+      ],
+      "licenceNo": "DI-NW-0233",
+      "licenceExpiry": "2028-03-22",
+      "rating": 4.4,
+      "years": 9
+    },
+    {
+      "id": "ins-11",
+      "schoolId": "sch-06",
+      "branchId": "br-08",
+      "name": "Melani Jayawardena",
+      "gender": "female",
+      "languages": [
+        "si",
+        "en"
+      ],
+      "classes": [
+        "B"
+      ],
+      "licenceNo": "DI-WP-2402",
+      "licenceExpiry": "2028-05-05",
+      "rating": 4.7,
+      "years": 4
+    },
+    {
+      "id": "ins-12",
+      "schoolId": "sch-07",
+      "branchId": "br-09",
+      "name": "Rizwan Hameed",
+      "gender": "male",
+      "languages": [
+        "ta",
+        "si"
+      ],
+      "classes": [
+        "B",
+        "A",
+        "B1"
+      ],
+      "licenceNo": "DI-SP-0315",
+      "licenceExpiry": "2027-08-18",
+      "rating": 4.5,
+      "years": 11
+    }
+  ],
+  "vehicles": [
+    {
+      "id": "veh-01",
+      "schoolId": "sch-01",
+      "branchId": "br-01",
+      "reg": "WP CAB-4521",
+      "model": "Suzuki Alto 800",
+      "cls": "B",
+      "transmission": "manual",
+      "revenueExpiry": "2027-03-31",
+      "insuranceExpiry": "2027-02-14",
+      "emissionExpiry": "2027-03-01",
+      "status": "active"
+    },
+    {
+      "id": "veh-02",
+      "schoolId": "sch-01",
+      "branchId": "br-01",
+      "reg": "WP CBK-7720",
+      "model": "Toyota Vitz",
+      "cls": "B",
+      "transmission": "auto",
+      "revenueExpiry": "2027-06-30",
+      "insuranceExpiry": "2027-05-20",
+      "emissionExpiry": "2027-06-01",
+      "status": "active"
+    },
+    {
+      "id": "veh-03",
+      "schoolId": "sch-01",
+      "branchId": "br-02",
+      "reg": "WP CAX-1094",
+      "model": "Suzuki Wagon R",
+      "cls": "B",
+      "transmission": "auto",
+      "revenueExpiry": "2026-12-31",
+      "insuranceExpiry": "2026-12-05",
+      "emissionExpiry": "2026-12-20",
+      "status": "active"
+    },
+    {
+      "id": "veh-04",
+      "schoolId": "sch-01",
+      "branchId": "br-01",
+      "reg": "WP QA-3310",
+      "model": "Bajaj RE three-wheeler",
+      "cls": "B1",
+      "transmission": "manual",
+      "revenueExpiry": "2027-04-30",
+      "insuranceExpiry": "2027-04-02",
+      "emissionExpiry": "2027-04-15",
+      "status": "active"
+    },
+    {
+      "id": "veh-05",
+      "schoolId": "sch-01",
+      "branchId": "br-01",
+      "reg": "WP BFG-2210",
+      "model": "Honda CD 125",
+      "cls": "A",
+      "transmission": "manual",
+      "revenueExpiry": "2027-08-31",
+      "insuranceExpiry": "2027-08-10",
+      "emissionExpiry": "2027-08-01",
+      "status": "active"
+    },
+    {
+      "id": "veh-06",
+      "schoolId": "sch-01",
+      "branchId": "br-02",
+      "reg": "WP CAD-6608",
+      "model": "Suzuki Alto K10",
+      "cls": "B",
+      "transmission": "manual",
+      "revenueExpiry": "2027-01-31",
+      "insuranceExpiry": "2027-01-12",
+      "emissionExpiry": "2027-01-20",
+      "status": "maintenance"
+    },
+    {
+      "id": "veh-07",
+      "schoolId": "sch-02",
+      "branchId": "br-03",
+      "reg": "WP BJK-4471",
+      "model": "Honda Dio",
+      "cls": "A",
+      "transmission": "auto",
+      "revenueExpiry": "2027-05-31",
+      "insuranceExpiry": "2027-05-01",
+      "emissionExpiry": "2027-05-10",
+      "status": "active"
+    },
+    {
+      "id": "veh-08",
+      "schoolId": "sch-02",
+      "branchId": "br-03",
+      "reg": "WP BHT-2082",
+      "model": "Bajaj Discover 125",
+      "cls": "A",
+      "transmission": "manual",
+      "revenueExpiry": "2027-09-30",
+      "insuranceExpiry": "2027-09-02",
+      "emissionExpiry": "2027-09-15",
+      "status": "active"
+    },
+    {
+      "id": "veh-09",
+      "schoolId": "sch-02",
+      "branchId": "br-03",
+      "reg": "WP CAH-3307",
+      "model": "Toyota Aqua",
+      "cls": "B",
+      "transmission": "auto",
+      "revenueExpiry": "2027-07-31",
+      "insuranceExpiry": "2027-07-01",
+      "emissionExpiry": "2027-07-10",
+      "status": "active"
+    },
+    {
+      "id": "veh-10",
+      "schoolId": "sch-03",
+      "branchId": "br-04",
+      "reg": "WP LH-8821",
+      "model": "Isuzu ELF lorry",
+      "cls": "C",
+      "transmission": "manual",
+      "revenueExpiry": "2027-02-28",
+      "insuranceExpiry": "2027-02-01",
+      "emissionExpiry": "2027-02-15",
+      "status": "active"
+    }
+  ],
+  "packages": [
+    {
+      "id": "pkg-01-1",
+      "schoolId": "sch-01",
+      "cls": "B",
+      "name": "Car — manual",
+      "transmission": "manual",
+      "lessons": 15,
+      "theoryHours": 8,
+      "durationWeeks": 12,
+      "price": 38500,
+      "instalments": true,
+      "trialVehicle": true,
+      "popular": false,
+      "sort": 0
+    },
+    {
+      "id": "pkg-01-2",
+      "schoolId": "sch-01",
+      "cls": "B",
+      "name": "Car — automatic",
+      "transmission": "auto",
+      "lessons": 20,
+      "theoryHours": 8,
+      "durationWeeks": 12,
+      "price": 44000,
+      "instalments": true,
+      "trialVehicle": true,
+      "popular": true,
+      "sort": 1
+    },
+    {
+      "id": "pkg-01-3",
+      "schoolId": "sch-01",
+      "cls": "A",
+      "name": "Motorcycle",
+      "transmission": "manual",
+      "lessons": 8,
+      "theoryHours": 4,
+      "durationWeeks": 6,
+      "price": 18500,
+      "instalments": false,
+      "trialVehicle": true,
+      "popular": false,
+      "sort": 2
+    },
+    {
+      "id": "pkg-01-4",
+      "schoolId": "sch-01",
+      "cls": "B1",
+      "name": "Three-wheeler",
+      "transmission": "manual",
+      "lessons": 10,
+      "theoryHours": 4,
+      "durationWeeks": 8,
+      "price": 24000,
+      "instalments": true,
+      "trialVehicle": true,
+      "popular": false,
+      "sort": 3
+    },
+    {
+      "id": "pkg-02-1",
+      "schoolId": "sch-02",
+      "cls": "A",
+      "name": "Motorcycle — weekend",
+      "transmission": "manual",
+      "lessons": 9,
+      "theoryHours": 4,
+      "durationWeeks": 6,
+      "price": 17500,
+      "instalments": false,
+      "trialVehicle": true,
+      "popular": true,
+      "sort": 4
+    },
+    {
+      "id": "pkg-02-2",
+      "schoolId": "sch-02",
+      "cls": "A",
+      "name": "Scooter (auto)",
+      "transmission": "auto",
+      "lessons": 7,
+      "theoryHours": 4,
+      "durationWeeks": 4,
+      "price": 15500,
+      "instalments": false,
+      "trialVehicle": true,
+      "popular": false,
+      "sort": 5
+    },
+    {
+      "id": "pkg-02-3",
+      "schoolId": "sch-02",
+      "cls": "B",
+      "name": "Car — automatic",
+      "transmission": "auto",
+      "lessons": 18,
+      "theoryHours": 8,
+      "durationWeeks": 12,
+      "price": 41500,
+      "instalments": true,
+      "trialVehicle": true,
+      "popular": false,
+      "sort": 6
+    },
+    {
+      "id": "pkg-03-1",
+      "schoolId": "sch-03",
+      "cls": "B",
+      "name": "Car — manual",
+      "transmission": "manual",
+      "lessons": 15,
+      "theoryHours": 8,
+      "durationWeeks": 12,
+      "price": 36000,
+      "instalments": true,
+      "trialVehicle": true,
+      "popular": false,
+      "sort": 7
+    },
+    {
+      "id": "pkg-03-2",
+      "schoolId": "sch-03",
+      "cls": "B1",
+      "name": "Three-wheeler",
+      "transmission": "manual",
+      "lessons": 10,
+      "theoryHours": 4,
+      "durationWeeks": 8,
+      "price": 22500,
+      "instalments": true,
+      "trialVehicle": true,
+      "popular": true,
+      "sort": 8
+    },
+    {
+      "id": "pkg-03-3",
+      "schoolId": "sch-03",
+      "cls": "C",
+      "name": "Heavy vehicle (lorry)",
+      "transmission": "manual",
+      "lessons": 20,
+      "theoryHours": 10,
+      "durationWeeks": 16,
+      "price": 68000,
+      "instalments": true,
+      "trialVehicle": true,
+      "popular": false,
+      "sort": 9
+    },
+    {
+      "id": "pkg-03-4",
+      "schoolId": "sch-03",
+      "cls": "A",
+      "name": "Motorcycle",
+      "transmission": "manual",
+      "lessons": 8,
+      "theoryHours": 4,
+      "durationWeeks": 6,
+      "price": 17000,
+      "instalments": false,
+      "trialVehicle": true,
+      "popular": false,
+      "sort": 10
+    },
+    {
+      "id": "pkg-04-1",
+      "schoolId": "sch-04",
+      "cls": "B",
+      "name": "Car — manual (hill)",
+      "transmission": "manual",
+      "lessons": 18,
+      "theoryHours": 8,
+      "durationWeeks": 12,
+      "price": 42000,
+      "instalments": true,
+      "trialVehicle": true,
+      "popular": true,
+      "sort": 11
+    },
+    {
+      "id": "pkg-04-2",
+      "schoolId": "sch-04",
+      "cls": "A",
+      "name": "Motorcycle",
+      "transmission": "manual",
+      "lessons": 8,
+      "theoryHours": 4,
+      "durationWeeks": 6,
+      "price": 19000,
+      "instalments": false,
+      "trialVehicle": true,
+      "popular": false,
+      "sort": 12
+    },
+    {
+      "id": "pkg-05-1",
+      "schoolId": "sch-05",
+      "cls": "B",
+      "name": "Car — manual",
+      "transmission": "manual",
+      "lessons": 15,
+      "theoryHours": 8,
+      "durationWeeks": 12,
+      "price": 34500,
+      "instalments": true,
+      "trialVehicle": true,
+      "popular": false,
+      "sort": 13
+    },
+    {
+      "id": "pkg-05-2",
+      "schoolId": "sch-05",
+      "cls": "B1",
+      "name": "Three-wheeler",
+      "transmission": "manual",
+      "lessons": 10,
+      "theoryHours": 4,
+      "durationWeeks": 8,
+      "price": 21000,
+      "instalments": true,
+      "trialVehicle": true,
+      "popular": true,
+      "sort": 14
+    },
+    {
+      "id": "pkg-05-3",
+      "schoolId": "sch-05",
+      "cls": "A",
+      "name": "Motorcycle",
+      "transmission": "manual",
+      "lessons": 8,
+      "theoryHours": 4,
+      "durationWeeks": 6,
+      "price": 16000,
+      "instalments": false,
+      "trialVehicle": true,
+      "popular": false,
+      "sort": 15
+    },
+    {
+      "id": "pkg-06-1",
+      "schoolId": "sch-06",
+      "cls": "B",
+      "name": "Car — automatic",
+      "transmission": "auto",
+      "lessons": 20,
+      "theoryHours": 8,
+      "durationWeeks": 12,
+      "price": 45500,
+      "instalments": true,
+      "trialVehicle": true,
+      "popular": true,
+      "sort": 16
+    },
+    {
+      "id": "pkg-06-2",
+      "schoolId": "sch-06",
+      "cls": "A",
+      "name": "Scooter (auto)",
+      "transmission": "auto",
+      "lessons": 7,
+      "theoryHours": 4,
+      "durationWeeks": 4,
+      "price": 16500,
+      "instalments": false,
+      "trialVehicle": true,
+      "popular": false,
+      "sort": 17
+    },
+    {
+      "id": "pkg-07-1",
+      "schoolId": "sch-07",
+      "cls": "B",
+      "name": "Car — manual",
+      "transmission": "manual",
+      "lessons": 15,
+      "theoryHours": 8,
+      "durationWeeks": 12,
+      "price": 35500,
+      "instalments": true,
+      "trialVehicle": true,
+      "popular": false,
+      "sort": 18
+    },
+    {
+      "id": "pkg-07-2",
+      "schoolId": "sch-07",
+      "cls": "B1",
+      "name": "Three-wheeler",
+      "transmission": "manual",
+      "lessons": 10,
+      "theoryHours": 4,
+      "durationWeeks": 8,
+      "price": 22000,
+      "instalments": true,
+      "trialVehicle": true,
+      "popular": true,
+      "sort": 19
+    },
+    {
+      "id": "pkg-07-3",
+      "schoolId": "sch-07",
+      "cls": "A",
+      "name": "Motorcycle",
+      "transmission": "manual",
+      "lessons": 8,
+      "theoryHours": 4,
+      "durationWeeks": 6,
+      "price": 17000,
+      "instalments": false,
+      "trialVehicle": true,
+      "popular": false,
+      "sort": 20
+    },
+    {
+      "id": "pkg-08-1",
+      "schoolId": "sch-08",
+      "cls": "C",
+      "name": "Heavy vehicle (lorry)",
+      "transmission": "manual",
+      "lessons": 22,
+      "theoryHours": 10,
+      "durationWeeks": 16,
+      "price": 72000,
+      "instalments": true,
+      "trialVehicle": true,
+      "popular": false,
+      "sort": 21
+    }
+  ],
+  "reviews": [
+    {
+      "id": "rev-1",
+      "schoolId": "sch-01",
+      "author": "Mohamed R.",
+      "town": "Wellawatte",
+      "rating": 5,
+      "text": "My father could see my progress and payments without asking me every day — that alone was worth it.",
+      "cls": "B",
+      "daysAgo": 11
+    },
+    {
+      "id": "rev-2",
+      "schoolId": "sch-01",
+      "author": "Hiruni S.",
+      "town": "Rajagiriya",
+      "rating": 5,
+      "text": "Instructors were on time and the cars were clean. A few slots were full on weekends.",
+      "cls": "A",
+      "daysAgo": 17
+    },
+    {
+      "id": "rev-3",
+      "schoolId": "sch-01",
+      "author": "Lahiru A.",
+      "town": "Piliyandala",
+      "rating": 4,
+      "text": "Motorcycle figure-eight practice on their yard was really useful before the test.",
+      "cls": "B1",
+      "daysAgo": 23
+    },
+    {
+      "id": "rev-4",
+      "schoolId": "sch-01",
+      "author": "Madhavi R.",
+      "town": "Nawala",
+      "rating": 5,
+      "text": "Good value. The three-wheeler package included the trial vehicle, which saved a lot of running around.",
+      "cls": "B",
+      "daysAgo": 29
+    },
+    {
+      "id": "rev-5",
+      "schoolId": "sch-01",
+      "author": "Gayani L.",
+      "town": "Galle",
+      "rating": 5,
+      "text": "Lessons in Tamil made a huge difference for my mother, who started at 46.",
+      "cls": "A",
+      "daysAgo": 35
+    },
+    {
+      "id": "rev-6",
+      "schoolId": "sch-01",
+      "author": "Roshan A.",
+      "town": "Kottawa",
+      "rating": 5,
+      "text": "Clear prices, no surprise charges for the trial day. Recommended.",
+      "cls": "B1",
+      "daysAgo": 41
+    },
+    {
+      "id": "rev-7",
+      "schoolId": "sch-02",
+      "author": "Ravindu B.",
+      "town": "Maharagama",
+      "rating": 5,
+      "text": "Booking lessons on the phone is so much easier than calling. I could see exactly when my permit wait ended.",
+      "cls": "A",
+      "daysAgo": 47
+    },
+    {
+      "id": "rev-8",
+      "schoolId": "sch-02",
+      "author": "Nethmi K.",
+      "town": "Nugegoda",
+      "rating": 5,
+      "text": "They taught reverse parking with cones until it was automatic. The trial felt easy after that.",
+      "cls": "B",
+      "daysAgo": 53
+    },
+    {
+      "id": "rev-9",
+      "schoolId": "sch-02",
+      "author": "Chathura M.",
+      "town": "Moratuwa",
+      "rating": 4,
+      "text": "The reminders about my medical expiring saved me a second trip to Werahera.",
+      "cls": "A",
+      "daysAgo": 59
+    },
+    {
+      "id": "rev-10",
+      "schoolId": "sch-03",
+      "author": "Ramesh K.",
+      "town": "Wattala",
+      "rating": 5,
+      "text": "Chandani miss never shouted once, even when I stalled at the Nugegoda junction three times. Passed on the first attempt.",
+      "cls": "B",
+      "daysAgo": 65
+    },
+    {
+      "id": "rev-11",
+      "schoolId": "sch-03",
+      "author": "Oshadi K.",
+      "town": "Ja-Ela",
+      "rating": 5,
+      "text": "My father could see my progress and payments without asking me every day — that alone was worth it.",
+      "cls": "A",
+      "daysAgo": 71
+    },
+    {
+      "id": "rev-12",
+      "schoolId": "sch-03",
+      "author": "Dilini F.",
+      "town": "Nugegoda",
+      "rating": 4,
+      "text": "Instructors were on time and the cars were clean. A few slots were full on weekends.",
+      "cls": "B1",
+      "daysAgo": 77
+    },
+    {
+      "id": "rev-13",
+      "schoolId": "sch-04",
+      "author": "Arun S.",
+      "town": "Kotahena",
+      "rating": 5,
+      "text": "Motorcycle figure-eight practice on their yard was really useful before the test.",
+      "cls": "B",
+      "daysAgo": 83
+    },
+    {
+      "id": "rev-14",
+      "schoolId": "sch-04",
+      "author": "Fathima N.",
+      "town": "Dematagoda",
+      "rating": 5,
+      "text": "Good value. The three-wheeler package included the trial vehicle, which saved a lot of running around.",
+      "cls": "A",
+      "daysAgo": 89
+    },
+    {
+      "id": "rev-15",
+      "schoolId": "sch-04",
+      "author": "Nuwan P.",
+      "town": "Kesbewa",
+      "rating": 4,
+      "text": "Lessons in Tamil made a huge difference for my mother, who started at 46.",
+      "cls": "B",
+      "daysAgo": 95
+    },
+    {
+      "id": "rev-16",
+      "schoolId": "sch-05",
+      "author": "Vishwa R.",
+      "town": "Kurunegala",
+      "rating": 5,
+      "text": "Clear prices, no surprise charges for the trial day. Recommended.",
+      "cls": "B",
+      "daysAgo": 101
+    },
+    {
+      "id": "rev-17",
+      "schoolId": "sch-05",
+      "author": "Nimesha A.",
+      "town": "Maharagama",
+      "rating": 5,
+      "text": "Booking lessons on the phone is so much easier than calling. I could see exactly when my permit wait ended.",
+      "cls": "B1",
+      "daysAgo": 107
+    },
+    {
+      "id": "rev-18",
+      "schoolId": "sch-05",
+      "author": "Tharushi S.",
+      "town": "Delkanda",
+      "rating": 4,
+      "text": "They taught reverse parking with cones until it was automatic. The trial felt easy after that.",
+      "cls": "A",
+      "daysAgo": 113
+    },
+    {
+      "id": "rev-19",
+      "schoolId": "sch-06",
+      "author": "Pasindu G.",
+      "town": "Boralesgamuwa",
+      "rating": 5,
+      "text": "The reminders about my medical expiring saved me a second trip to Werahera.",
+      "cls": "B",
+      "daysAgo": 119
+    },
+    {
+      "id": "rev-20",
+      "schoolId": "sch-06",
+      "author": "Imesha W.",
+      "town": "Kirulapone",
+      "rating": 5,
+      "text": "Chandani miss never shouted once, even when I stalled at the Nugegoda junction three times. Passed on the first attempt.",
+      "cls": "A",
+      "daysAgo": 125
+    },
+    {
+      "id": "rev-21",
+      "schoolId": "sch-06",
+      "author": "Sajith K.",
+      "town": "Kottawa",
+      "rating": 4,
+      "text": "My father could see my progress and payments without asking me every day — that alone was worth it.",
+      "cls": "B",
+      "daysAgo": 131
+    },
+    {
+      "id": "rev-22",
+      "schoolId": "sch-07",
+      "author": "Kevin F.",
+      "town": "Negombo",
+      "rating": 5,
+      "text": "Instructors were on time and the cars were clean. A few slots were full on weekends.",
+      "cls": "B",
+      "daysAgo": 137
+    },
+    {
+      "id": "rev-23",
+      "schoolId": "sch-07",
+      "author": "Sharmila G.",
+      "town": "Wellawatte",
+      "rating": 5,
+      "text": "Motorcycle figure-eight practice on their yard was really useful before the test.",
+      "cls": "A",
+      "daysAgo": 143
+    },
+    {
+      "id": "rev-24",
+      "schoolId": "sch-07",
+      "author": "Kavya S.",
+      "town": "Dehiwala",
+      "rating": 4,
+      "text": "Good value. The three-wheeler package included the trial vehicle, which saved a lot of running around.",
+      "cls": "B1",
+      "daysAgo": 149
+    }
+  ],
+  "names": [
+    {
+      "name": "Dilini Fernando",
+      "gender": "female",
+      "language": "si",
+      "town": "Nugegoda"
+    },
+    {
+      "name": "Kasun Jayasinghe",
+      "gender": "male",
+      "language": "si",
+      "town": "Kohuwala"
+    },
+    {
+      "name": "Tharushi Silva",
+      "gender": "female",
+      "language": "si",
+      "town": "Delkanda"
+    },
+    {
+      "name": "Mohamed Rizwan",
+      "gender": "male",
+      "language": "ta",
+      "town": "Wellawatte"
+    },
+    {
+      "name": "Kavya Sivakumar",
+      "gender": "female",
+      "language": "ta",
+      "town": "Dehiwala"
+    },
+    {
+      "name": "Ravindu Bandara",
+      "gender": "male",
+      "language": "si",
+      "town": "Maharagama"
+    },
+    {
+      "name": "Sachini Rathnayake",
+      "gender": "female",
+      "language": "si",
+      "town": "Pannipitiya"
+    },
+    {
+      "name": "Arun Selvaraj",
+      "gender": "male",
+      "language": "ta",
+      "town": "Kotahena"
+    },
+    {
+      "name": "Chamodi Herath",
+      "gender": "female",
+      "language": "si",
+      "town": "Kottawa"
+    },
+    {
+      "name": "Pasindu Gunawardena",
+      "gender": "male",
+      "language": "si",
+      "town": "Boralesgamuwa"
+    },
+    {
+      "name": "Hiruni Senanayake",
+      "gender": "female",
+      "language": "en",
+      "town": "Rajagiriya"
+    },
+    {
+      "name": "Dulaj Madushanka",
+      "gender": "male",
+      "language": "si",
+      "town": "Homagama"
+    },
+    {
+      "name": "Nethmi Karunaratne",
+      "gender": "female",
+      "language": "si",
+      "town": "Nugegoda"
+    },
+    {
+      "name": "Yasiru Dissanayake",
+      "gender": "male",
+      "language": "si",
+      "town": "Mirihana"
+    },
+    {
+      "name": "Fathima Nuha",
+      "gender": "female",
+      "language": "ta",
+      "town": "Dematagoda"
+    },
+    {
+      "name": "Shehan De Mel",
+      "gender": "male",
+      "language": "en",
+      "town": "Battaramulla"
+    },
+    {
+      "name": "Imesha Wijeratne",
+      "gender": "female",
+      "language": "si",
+      "town": "Kirulapone"
+    },
+    {
+      "name": "Lahiru Abeysekara",
+      "gender": "male",
+      "language": "si",
+      "town": "Piliyandala"
+    },
+    {
+      "name": "Priya Natarajan",
+      "gender": "female",
+      "language": "ta",
+      "town": "Bambalapitiya"
+    },
+    {
+      "name": "Chathura Mendis",
+      "gender": "male",
+      "language": "si",
+      "town": "Moratuwa"
+    },
+    {
+      "name": "Ishara Wickramasinghe",
+      "gender": "female",
+      "language": "si",
+      "town": "Talawatugoda"
+    },
+    {
+      "name": "Nuwan Pathirana",
+      "gender": "male",
+      "language": "si",
+      "town": "Kesbewa"
+    },
+    {
+      "name": "Ayodhya Samarasinghe",
+      "gender": "female",
+      "language": "si",
+      "town": "Gangodawila"
+    },
+    {
+      "name": "Sajith Kumarasiri",
+      "gender": "male",
+      "language": "si",
+      "town": "Kottawa"
+    },
+    {
+      "name": "Madhavi Ranasinghe",
+      "gender": "female",
+      "language": "en",
+      "town": "Nawala"
+    },
+    {
+      "name": "Thilina Weerasinghe",
+      "gender": "male",
+      "language": "si",
+      "town": "Udahamulla"
+    },
+    {
+      "name": "Ramesh Krishnan",
+      "gender": "male",
+      "language": "ta",
+      "town": "Wattala"
+    },
+    {
+      "name": "Sanduni Peiris",
+      "gender": "female",
+      "language": "si",
+      "town": "Kadawatha"
+    },
+    {
+      "name": "Vishwa Rajapakse",
+      "gender": "male",
+      "language": "si",
+      "town": "Kurunegala"
+    },
+    {
+      "name": "Anjali Mahendran",
+      "gender": "female",
+      "language": "ta",
+      "town": "Kandy"
+    },
+    {
+      "name": "Kevin Fonseka",
+      "gender": "male",
+      "language": "en",
+      "town": "Negombo"
+    },
+    {
+      "name": "Gayani Liyanage",
+      "gender": "female",
+      "language": "si",
+      "town": "Galle"
+    },
+    {
+      "name": "Malith Jayalath",
+      "gender": "male",
+      "language": "si",
+      "town": "Kelaniya"
+    },
+    {
+      "name": "Oshadi Kodithuwakku",
+      "gender": "female",
+      "language": "si",
+      "town": "Ja-Ela"
+    },
+    {
+      "name": "Hasitha Premaratne",
+      "gender": "male",
+      "language": "si",
+      "town": "Kandy"
+    },
+    {
+      "name": "Nimesha Abeyratne",
+      "gender": "female",
+      "language": "si",
+      "town": "Maharagama"
+    },
+    {
+      "name": "Dinuka Alwis",
+      "gender": "male",
+      "language": "si",
+      "town": "Nugegoda"
+    },
+    {
+      "name": "Sharmila Ganeshan",
+      "gender": "female",
+      "language": "ta",
+      "town": "Wellawatte"
+    },
+    {
+      "name": "Roshan Aththanayake",
+      "gender": "male",
+      "language": "si",
+      "town": "Kottawa"
+    },
+    {
+      "name": "Vihanga Gamage",
+      "gender": "female",
+      "language": "si",
+      "town": "Pannipitiya"
+    }
+  ],
+  "plan": [
+    {
+      "school": "sch-01",
+      "pkg": 2,
+      "stage": "training",
+      "weeksIn": 13
+    },
+    {
+      "school": "sch-01",
+      "pkg": 1,
+      "stage": "training",
+      "weeksIn": 9
+    },
+    {
+      "school": "sch-01",
+      "pkg": 2,
+      "stage": "trial",
+      "weeksIn": 16
+    },
+    {
+      "school": "sch-01",
+      "pkg": 3,
+      "stage": "training",
+      "weeksIn": 6
+    },
+    {
+      "school": "sch-01",
+      "pkg": 2,
+      "stage": "training",
+      "weeksIn": 11
+    },
+    {
+      "school": "sch-01",
+      "pkg": 1,
+      "stage": "written",
+      "weeksIn": 2
+    },
+    {
+      "school": "sch-01",
+      "pkg": 4,
+      "stage": "training",
+      "weeksIn": 7
+    },
+    {
+      "school": "sch-01",
+      "pkg": 1,
+      "stage": "permit",
+      "weeksIn": 4
+    },
+    {
+      "school": "sch-01",
+      "pkg": 2,
+      "stage": "medical",
+      "weeksIn": 0
+    },
+    {
+      "school": "sch-01",
+      "pkg": 1,
+      "stage": "training",
+      "weeksIn": 12
+    },
+    {
+      "school": "sch-01",
+      "pkg": 2,
+      "stage": "licensed",
+      "weeksIn": 22
+    },
+    {
+      "school": "sch-01",
+      "pkg": 3,
+      "stage": "trial",
+      "weeksIn": 15
+    },
+    {
+      "school": "sch-01",
+      "pkg": 2,
+      "stage": "training",
+      "weeksIn": 10
+    },
+    {
+      "school": "sch-01",
+      "pkg": 1,
+      "stage": "written",
+      "weeksIn": 1
+    },
+    {
+      "school": "sch-01",
+      "pkg": 4,
+      "stage": "training",
+      "weeksIn": 8
+    },
+    {
+      "school": "sch-01",
+      "pkg": 2,
+      "stage": "training",
+      "weeksIn": 14
+    },
+    {
+      "school": "sch-01",
+      "pkg": 1,
+      "stage": "permit",
+      "weeksIn": 5
+    },
+    {
+      "school": "sch-01",
+      "pkg": 2,
+      "stage": "licensed",
+      "weeksIn": 20
+    },
+    {
+      "school": "sch-01",
+      "pkg": 1,
+      "stage": "training",
+      "weeksIn": 13
+    },
+    {
+      "school": "sch-01",
+      "pkg": 3,
+      "stage": "medical",
+      "weeksIn": 0
+    },
+    {
+      "school": "sch-01",
+      "pkg": 2,
+      "stage": "training",
+      "weeksIn": 9
+    },
+    {
+      "school": "sch-01",
+      "pkg": 1,
+      "stage": "trial",
+      "weeksIn": 17
+    },
+    {
+      "school": "sch-01",
+      "pkg": 2,
+      "stage": "written",
+      "weeksIn": 2
+    },
+    {
+      "school": "sch-01",
+      "pkg": 1,
+      "stage": "training",
+      "weeksIn": 11
+    },
+    {
+      "school": "sch-01",
+      "pkg": 2,
+      "stage": "medical",
+      "weeksIn": 0
+    },
+    {
+      "school": "sch-01",
+      "pkg": 4,
+      "stage": "permit",
+      "weeksIn": 4
+    },
+    {
+      "school": "sch-02",
+      "pkg": 1,
+      "stage": "training",
+      "weeksIn": 5
+    },
+    {
+      "school": "sch-03",
+      "pkg": 2,
+      "stage": "training",
+      "weeksIn": 6
+    },
+    {
+      "school": "sch-05",
+      "pkg": 2,
+      "stage": "permit",
+      "weeksIn": 4
+    },
+    {
+      "school": "sch-04",
+      "pkg": 1,
+      "stage": "training",
+      "weeksIn": 10
+    },
+    {
+      "school": "sch-06",
+      "pkg": 1,
+      "stage": "trial",
+      "weeksIn": 15
+    },
+    {
+      "school": "sch-07",
+      "pkg": 1,
+      "stage": "training",
+      "weeksIn": 8
+    },
+    {
+      "school": "sch-03",
+      "pkg": 1,
+      "stage": "written",
+      "weeksIn": 2
+    },
+    {
+      "school": "sch-03",
+      "pkg": 3,
+      "stage": "training",
+      "weeksIn": 9
+    },
+    {
+      "school": "sch-04",
+      "pkg": 2,
+      "stage": "licensed",
+      "weeksIn": 18
+    },
+    {
+      "school": "sch-02",
+      "pkg": 3,
+      "stage": "training",
+      "weeksIn": 7
+    },
+    {
+      "school": "sch-01",
+      "pkg": 2,
+      "stage": "training",
+      "weeksIn": 6
+    },
+    {
+      "school": "sch-06",
+      "pkg": 1,
+      "stage": "training",
+      "weeksIn": 9
+    },
+    {
+      "school": "sch-01",
+      "pkg": 1,
+      "stage": "training",
+      "weeksIn": 8
+    },
+    {
+      "school": "sch-02",
+      "pkg": 1,
+      "stage": "permit",
+      "weeksIn": 3
+    }
+  ]
+}

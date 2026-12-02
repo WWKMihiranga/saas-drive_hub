@@ -1,0 +1,53 @@
+"use client";
+import { useMemo } from "react";
+import { useDemo } from "./store";
+import { computeLicenceDates, deadlinesFor } from "./rules";
+import type { CalEvent, EventType } from "./types";
+
+/** Everything the signed-in demo student needs, across all their schools. */
+export function useStudentView() {
+  const data = useDemo((s) => s.data);
+  const studentId = useDemo((s) => s.session.studentId);
+  return useMemo(() => {
+    const student = data.students.find((s) => s.id === studentId) ?? data.students[0];
+    const enrolments = data.enrolments.filter((e) => e.studentId === student.id);
+    const ids = new Set(enrolments.map((e) => e.id));
+    const schoolIds = new Set(enrolments.map((e) => e.schoolId));
+    const events = data.events.filter(
+      (e) => e.status !== "cancelled" && (e.studentId === student.id || (e.type === "theory" && schoolIds.has(e.schoolId) && e.attendees?.includes(student.id))),
+    );
+    const payments = data.payments.filter((p) => ids.has(p.enrolmentId));
+    const deadlines = deadlinesFor(data, (e) => e.studentId === student.id);
+    const primary = enrolments.find((e) => e.status === "active") ?? enrolments[0];
+    const dates = primary ? computeLicenceDates(primary, student) : undefined;
+    return { data, student, enrolments, events, payments, deadlines, primary, dates };
+  }, [data, studentId]);
+}
+
+/** Owner view: one tenant's data only (tenant isolation, SRS NF-SEC-01). */
+export function useSchoolView() {
+  const data = useDemo((s) => s.data);
+  const schoolId = useDemo((s) => s.session.schoolId);
+  return useMemo(() => {
+    const school = data.schools.find((s) => s.id === schoolId)!;
+    const enrolments = data.enrolments.filter((e) => e.schoolId === schoolId);
+    const studentIds = new Set(enrolments.map((e) => e.studentId));
+    return {
+      data,
+      school,
+      enrolments,
+      students: data.students.filter((s) => studentIds.has(s.id)),
+      events: data.events.filter((e) => e.schoolId === schoolId),
+      payments: data.payments.filter((p) => p.schoolId === schoolId),
+      instructors: data.instructors.filter((i) => i.schoolId === schoolId),
+      vehicles: data.vehicles.filter((v) => v.schoolId === schoolId),
+      packages: data.packages.filter((p) => p.schoolId === schoolId),
+      branches: data.branches.filter((b) => b.schoolId === schoolId),
+      deadlines: deadlinesFor(data, (e) => e.schoolId === schoolId),
+    };
+  }, [data, schoolId]);
+}
+
+export function eventsOfType(events: CalEvent[], types: EventType[]) {
+  return events.filter((e) => types.includes(e.type));
+}

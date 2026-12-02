@@ -1,0 +1,30 @@
+# Local infrastructure: `docker compose up -d` (pnpm dev runs it for you).
+name: drivehub-nest
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: drivehub
+      POSTGRES_USER: drivehub_app
+      POSTGRES_PASSWORD: drivehub_local
+      TZ: UTC
+      PGTZ: UTC
+    ports:
+      - "5433:5432"   # 5433 on the host: avoids clashing with a locally installed PostgreSQL on 5432
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "drivehub_app", "-d", "drivehub"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  adminer:
+    image: adminer:5
+    ports:
+      - "8081:8080"
+    depends_on:
+      - postgres
+
+volumes:
+  postgres-data:

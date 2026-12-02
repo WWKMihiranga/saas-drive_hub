@@ -1,0 +1,956 @@
+// Generated from the database: `pnpm db:pull` (prisma db pull + tools/prisma-names.mjs), then
+// `pnpm db:generate`. The schema itself is owned by migrations/*.sql, so don't use Prisma Migrate.
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  runtime             = "nodejs"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model AuditLog {
+  id         String   @id(map: "pk_audit_log") @db.Uuid
+  at         DateTime @db.Timestamptz(6)
+  actorId    String?  @map("actor_id") @db.Uuid
+  actorName  String?  @map("actor_name") @db.VarChar(120)
+  schoolId   String?  @map("school_id") @db.Uuid
+  action     String   @db.VarChar(60)
+  targetType String   @map("target_type") @db.VarChar(30)
+  targetId   String?  @map("target_id") @db.VarChar(64)
+  details    Json?
+  requestId  String?  @map("request_id") @db.VarChar(64)
+
+  @@index([at], map: "ix_audit_log_at")
+  @@index([schoolId, at], map: "ix_audit_log_school")
+  @@index([targetType, targetId], map: "ix_audit_log_target")
+  @@map("audit_log")
+}
+
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model Branch {
+  id            String          @id(map: "pk_branch") @db.Uuid
+  schoolId      String          @map("school_id") @db.Uuid
+  name          String          @db.VarChar(120)
+  address       String          @db.VarChar(200)
+  town          String          @db.VarChar(80)
+  lat           Decimal         @db.Decimal(9, 6)
+  lon           Decimal         @db.Decimal(9, 6)
+  hours         String          @default("") @db.VarChar(120)
+  createdAt     DateTime        @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime        @map("updated_at") @db.Timestamptz(6)
+  version       BigInt          @default(0)
+  school        School          @relation(fields: [schoolId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_branch_school")
+  calendarEvent CalendarEvent[]
+  enrolment     Enrolment[]
+  instructor    Instructor[]
+  vehicle       Vehicle[]
+
+  @@index([schoolId], map: "ix_branch_school")
+  @@index([town], map: "ix_branch_town")
+  @@map("branch")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model CalendarEvent {
+  id                String              @id(map: "pk_calendar_event") @db.Uuid
+  schoolId          String              @map("school_id") @db.Uuid
+  type              String              @db.VarChar(12)
+  title             String              @db.VarChar(160)
+  startAt           DateTime            @map("start_at") @db.Timestamptz(6)
+  endAt             DateTime            @map("end_at") @db.Timestamptz(6)
+  status            String              @default("scheduled") @db.VarChar(12)
+  studentId         String?             @map("student_id") @db.Uuid
+  enrolmentId       String?             @map("enrolment_id") @db.Uuid
+  instructorId      String?             @map("instructor_id") @db.Uuid
+  vehicleId         String?             @map("vehicle_id") @db.Uuid
+  branchId          String?             @map("branch_id") @db.Uuid
+  pickup            String?             @db.VarChar(160)
+  capacity          Int?                @db.SmallInt
+  note              String?             @db.VarChar(500)
+  bookedBy          String?             @map("booked_by") @db.Uuid
+  cancelledAt       DateTime?           @map("cancelled_at") @db.Timestamptz(6)
+  createdAt         DateTime            @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime            @map("updated_at") @db.Timestamptz(6)
+  version           BigInt              @default(0)
+  branch            Branch?             @relation(fields: [branchId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_calendar_event_branch")
+  enrolment         Enrolment?          @relation(fields: [enrolmentId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_calendar_event_enrolment")
+  instructor        Instructor?         @relation(fields: [instructorId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_calendar_event_instructor")
+  school            School              @relation(fields: [schoolId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_calendar_event_school")
+  student           Student?            @relation(fields: [studentId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_calendar_event_student")
+  vehicle           Vehicle?            @relation(fields: [vehicleId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_calendar_event_vehicle")
+  eventAttendee     EventAttendee[]
+  eventFocus        EventFocus[]
+  lessonNote        LessonNote?
+  lessonSkillRating LessonSkillRating[]
+
+  @@index([enrolmentId, type, status], map: "ix_calendar_event_enrolment")
+  @@index([instructorId, startAt], map: "ix_calendar_event_instructor")
+  @@index([schoolId, startAt], map: "ix_calendar_event_school")
+  @@index([studentId, startAt], map: "ix_calendar_event_student")
+  @@index([vehicleId, startAt], map: "ix_calendar_event_vehicle")
+  @@map("calendar_event")
+}
+
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model Consent {
+  id          String    @id(map: "pk_consent") @db.Uuid
+  studentId   String    @map("student_id") @db.Uuid
+  schoolId    String    @map("school_id") @db.Uuid
+  grantedAt   DateTime  @map("granted_at") @db.Timestamptz(6)
+  withdrawnAt DateTime? @map("withdrawn_at") @db.Timestamptz(6)
+  school      School    @relation(fields: [schoolId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_consent_school")
+  student     Student   @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_consent_student")
+
+  @@index([studentId, schoolId, grantedAt], map: "ix_consent_lookup")
+  @@index([schoolId], map: "ix_consent_school")
+  @@map("consent")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model DataRequest {
+  id          String    @id(map: "pk_data_request") @db.Uuid
+  studentId   String    @map("student_id") @db.Uuid
+  requestType String    @map("request_type") @db.VarChar(10)
+  status      String    @default("received") @db.VarChar(20)
+  resultRef   String?   @map("result_ref") @db.VarChar(200)
+  requestedAt DateTime  @map("requested_at") @db.Timestamptz(6)
+  dueAt       DateTime? @map("due_at") @db.Timestamptz(6)
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(6)
+  student     Student   @relation(fields: [studentId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_data_request_student")
+
+  @@index([studentId], map: "ix_data_request_student")
+  @@map("data_request")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model Enrolment {
+  id                   String            @id(map: "pk_enrolment") @db.Uuid
+  studentId            String            @map("student_id") @db.Uuid
+  schoolId             String            @map("school_id") @db.Uuid
+  packageId            String            @map("package_id") @db.Uuid
+  instructorId         String            @map("instructor_id") @db.Uuid
+  branchId             String            @map("branch_id") @db.Uuid
+  instructorPreference String            @default("any") @map("instructor_preference") @db.VarChar(6)
+  status               String            @default("active") @db.VarChar(20)
+  stage                String            @default("medical") @db.VarChar(20)
+  channel              String            @db.VarChar(10)
+  medicalDate          DateTime          @map("medical_date") @db.Date
+  writtenDate          DateTime?         @map("written_date") @db.Date
+  writtenResult        String?           @map("written_result") @db.VarChar(4)
+  writtenAttempts      Int               @default(0) @map("written_attempts") @db.SmallInt
+  permitDate           DateTime?         @map("permit_date") @db.Date
+  trialDate            DateTime?         @map("trial_date") @db.Date
+  trialAttempts        Int               @default(0) @map("trial_attempts") @db.SmallInt
+  licensedDate         DateTime?         @map("licensed_date") @db.Date
+  total                Decimal           @db.Decimal(12, 2)
+  paid                 Decimal           @default(0) @db.Decimal(12, 2)
+  lessonsTotal         Int               @map("lessons_total") @db.SmallInt
+  notes                String?
+  createdAt            DateTime          @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime          @map("updated_at") @db.Timestamptz(6)
+  version              BigInt            @default(0)
+  calendarEvent        CalendarEvent[]
+  branch               Branch            @relation(fields: [branchId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_enrolment_branch")
+  instructor           Instructor        @relation(fields: [instructorId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_enrolment_instructor")
+  trainingPackage      TrainingPackage   @relation(fields: [packageId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_enrolment_package")
+  school               School            @relation(fields: [schoolId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_enrolment_school")
+  student              Student           @relation(fields: [studentId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_enrolment_student")
+  enrolmentSkill       EnrolmentSkill[]
+  instalment           Instalment[]
+  payment              Payment[]
+  review               Review?
+  stageTransition      StageTransition[]
+
+  @@index([instructorId, status], map: "ix_enrolment_instructor")
+  @@index([schoolId, createdAt], map: "ix_enrolment_school_created")
+  @@index([schoolId, stage], map: "ix_enrolment_school_stage")
+  @@index([studentId], map: "ix_enrolment_student")
+  @@map("enrolment")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model EnrolmentSkill {
+  enrolmentId String    @map("enrolment_id") @db.Uuid
+  skillKey    String    @map("skill_key") @db.VarChar(20)
+  score       Int       @default(0) @db.SmallInt
+  enrolment   Enrolment @relation(fields: [enrolmentId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_enrolment_skill")
+
+  @@id([enrolmentId, skillKey], map: "pk_enrolment_skill")
+  @@map("enrolment_skill")
+}
+
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model EventAttendee {
+  eventId       String        @map("event_id") @db.Uuid
+  studentId     String        @map("student_id") @db.Uuid
+  calendarEvent CalendarEvent @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_event_attendee_event")
+  student       Student       @relation(fields: [studentId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_event_attendee_student")
+
+  @@id([eventId, studentId], map: "pk_event_attendee")
+  @@index([studentId], map: "ix_event_attendee_student")
+  @@map("event_attendee")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model EventFocus {
+  eventId       String        @map("event_id") @db.Uuid
+  skillKey      String        @map("skill_key") @db.VarChar(20)
+  sort          Int           @default(0)
+  calendarEvent CalendarEvent @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_event_focus_event")
+
+  @@id([eventId, skillKey], map: "pk_event_focus")
+  @@map("event_focus")
+}
+
+model EventPublication {
+  id                   String    @id(map: "pk_event_publication") @db.Uuid
+  listenerId           String    @map("listener_id") @db.VarChar(512)
+  eventType            String    @map("event_type") @db.VarChar(512)
+  serializedEvent      String    @map("serialized_event") @db.VarChar(4000)
+  publicationDate      DateTime  @map("publication_date") @db.Timestamptz(6)
+  completionDate       DateTime? @map("completion_date") @db.Timestamptz(6)
+  status               String?   @db.VarChar(20)
+  completionAttempts   Int       @default(0) @map("completion_attempts")
+  lastResubmissionDate DateTime? @map("last_resubmission_date") @db.Timestamptz(6)
+
+  @@index([completionDate], map: "ix_event_publication_completion")
+  @@map("event_publication")
+}
+
+model EventPublicationArchive {
+  id                   String    @id(map: "pk_event_publication_archive") @db.Uuid
+  listenerId           String    @map("listener_id") @db.VarChar(512)
+  eventType            String    @map("event_type") @db.VarChar(512)
+  serializedEvent      String    @map("serialized_event") @db.VarChar(4000)
+  publicationDate      DateTime  @map("publication_date") @db.Timestamptz(6)
+  completionDate       DateTime? @map("completion_date") @db.Timestamptz(6)
+  status               String?   @db.VarChar(20)
+  completionAttempts   Int       @default(0) @map("completion_attempts")
+  lastResubmissionDate DateTime? @map("last_resubmission_date") @db.Timestamptz(6)
+
+  @@index([completionDate], map: "ix_event_publication_archive_completion")
+  @@map("event_publication_archive")
+}
+
+model GatewayNotification {
+  id          String    @id(map: "pk_gateway_notification") @db.Uuid
+  provider    String    @default("payhere") @db.VarChar(20)
+  orderId     String?   @map("order_id") @db.VarChar(80)
+  payload     Json
+  signatureOk Boolean   @map("signature_ok")
+  processedAt DateTime? @map("processed_at") @db.Timestamptz(6)
+  receivedAt  DateTime  @map("received_at") @db.Timestamptz(6)
+
+  @@index([orderId], map: "ix_gateway_notification_order")
+  @@map("gateway_notification")
+}
+
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model Guardian {
+  studentId   String       @id(map: "pk_guardian") @map("student_id") @db.Uuid
+  name        String       @db.VarChar(120)
+  phone       String       @db.VarChar(16)
+  relation    String       @db.VarChar(30)
+  userId      String?      @map("user_id") @db.Uuid
+  createdAt   DateTime     @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime     @map("updated_at") @db.Timestamptz(6)
+  version     BigInt       @default(0)
+  student     Student      @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_guardian_student")
+  userAccount UserAccount? @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_guardian_user")
+
+  @@map("guardian")
+}
+
+model IdempotencyKey {
+  idemKey        String   @map("idem_key") @db.VarChar(80)
+  userId         String   @map("user_id") @db.Uuid
+  requestHash    String   @map("request_hash") @db.Char(64)
+  responseStatus Int?     @map("response_status") @db.SmallInt
+  responseBody   String?  @map("response_body")
+  createdAt      DateTime @map("created_at") @db.Timestamptz(6)
+  expiresAt      DateTime @map("expires_at") @db.Timestamptz(6)
+
+  @@id([userId, idemKey], map: "pk_idempotency_key")
+  @@index([expiresAt], map: "ix_idempotency_key_expiry")
+  @@map("idempotency_key")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model Instalment {
+  id                String              @id(map: "pk_instalment") @db.Uuid
+  enrolmentId       String              @map("enrolment_id") @db.Uuid
+  schoolId          String              @map("school_id") @db.Uuid
+  studentId         String              @map("student_id") @db.Uuid
+  label             String              @db.VarChar(60)
+  amount            Decimal             @db.Decimal(12, 2)
+  dueDate           DateTime            @map("due_date") @db.Date
+  status            String              @default("due") @db.VarChar(12)
+  createdAt         DateTime            @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime            @map("updated_at") @db.Timestamptz(6)
+  version           BigInt              @default(0)
+  enrolment         Enrolment           @relation(fields: [enrolmentId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_instalment_enrolment")
+  paymentAllocation PaymentAllocation[]
+
+  @@index([enrolmentId, status, dueDate], map: "ix_instalment_enrolment")
+  @@index([schoolId, status, dueDate], map: "ix_instalment_school_due")
+  @@map("instalment")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model Instructor {
+  id                     String                   @id(map: "pk_instructor") @db.Uuid
+  schoolId               String                   @map("school_id") @db.Uuid
+  branchId               String                   @map("branch_id") @db.Uuid
+  userId                 String?                  @map("user_id") @db.Uuid
+  name                   String                   @db.VarChar(120)
+  gender                 String                   @db.VarChar(6)
+  phone                  String?                  @db.VarChar(16)
+  licenceNo              String                   @unique(map: "uk_instructor_licence") @map("licence_no") @db.VarChar(30)
+  licenceExpiry          DateTime                 @map("licence_expiry") @db.Date
+  rating                 Decimal                  @default(0) @db.Decimal(2, 1)
+  years                  Int                      @default(0) @db.SmallInt
+  active                 Boolean                  @default(true)
+  createdAt              DateTime                 @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime                 @map("updated_at") @db.Timestamptz(6)
+  version                BigInt                   @default(0)
+  calendarEvent          CalendarEvent[]
+  enrolment              Enrolment[]
+  branch                 Branch                   @relation(fields: [branchId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_instructor_branch")
+  school                 School                   @relation(fields: [schoolId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_instructor_school")
+  userAccount            UserAccount?             @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_instructor_user")
+  instructorAvailability InstructorAvailability[]
+  instructorClass        InstructorClass[]
+  instructorLanguage     InstructorLanguage[]
+  instructorLeave        InstructorLeave[]
+  membership             Membership[]
+
+  @@index([schoolId], map: "ix_instructor_school")
+  @@map("instructor")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model InstructorAvailability {
+  id           String     @id(map: "pk_instructor_availability") @db.Uuid
+  instructorId String     @map("instructor_id") @db.Uuid
+  weekday      Int        @db.SmallInt
+  startTime    DateTime   @map("start_time") @db.Time(6)
+  endTime      DateTime   @map("end_time") @db.Time(6)
+  instructor   Instructor @relation(fields: [instructorId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_instructor_availability")
+
+  @@unique([instructorId, weekday, startTime], map: "uk_instructor_availability")
+  @@map("instructor_availability")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model InstructorClass {
+  instructorId String     @map("instructor_id") @db.Uuid
+  cls          String     @db.VarChar(3)
+  sort         Int        @default(0)
+  instructor   Instructor @relation(fields: [instructorId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_instructor_class")
+
+  @@id([instructorId, cls], map: "pk_instructor_class")
+  @@map("instructor_class")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model InstructorLanguage {
+  instructorId String     @map("instructor_id") @db.Uuid
+  locale       String     @db.VarChar(2)
+  sort         Int        @default(0)
+  instructor   Instructor @relation(fields: [instructorId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_instructor_language")
+
+  @@id([instructorId, locale], map: "pk_instructor_language")
+  @@map("instructor_language")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model InstructorLeave {
+  id           String     @id(map: "pk_instructor_leave") @db.Uuid
+  instructorId String     @map("instructor_id") @db.Uuid
+  schoolId     String     @map("school_id") @db.Uuid
+  leaveDate    DateTime   @map("leave_date") @db.Date
+  status       String     @default("requested") @db.VarChar(20)
+  reason       String?    @db.VarChar(200)
+  decidedBy    String?    @map("decided_by") @db.Uuid
+  decidedAt    DateTime?  @map("decided_at") @db.Timestamptz(6)
+  createdAt    DateTime   @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime   @map("updated_at") @db.Timestamptz(6)
+  version      BigInt     @default(0)
+  instructor   Instructor @relation(fields: [instructorId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_instructor_leave_instructor")
+
+  @@unique([instructorId, leaveDate], map: "uk_instructor_leave_day")
+  @@index([schoolId, status], map: "ix_instructor_leave_school")
+  @@map("instructor_leave")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model LessonNote {
+  eventId       String        @id(map: "pk_lesson_note") @map("event_id") @db.Uuid
+  note          String        @db.VarChar(1000)
+  createdAt     DateTime      @map("created_at") @db.Timestamptz(6)
+  calendarEvent CalendarEvent @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_lesson_note_event")
+
+  @@map("lesson_note")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model LessonSkillRating {
+  eventId       String        @map("event_id") @db.Uuid
+  skillKey      String        @map("skill_key") @db.VarChar(20)
+  score         Int           @db.SmallInt
+  calendarEvent CalendarEvent @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_lesson_skill_rating_event")
+
+  @@id([eventId, skillKey], map: "pk_lesson_skill_rating")
+  @@map("lesson_skill_rating")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model LicenceRule {
+  id            String   @id(map: "pk_licence_rule") @db.Uuid
+  ruleKey       String   @map("rule_key") @db.VarChar(40)
+  ruleValue     Decimal  @map("rule_value") @db.Decimal(12, 2)
+  cls           String?  @db.VarChar(3)
+  schoolId      String?  @map("school_id") @db.Uuid
+  effectiveFrom DateTime @map("effective_from") @db.Date
+  createdAt     DateTime @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @map("updated_at") @db.Timestamptz(6)
+  version       BigInt   @default(0)
+  school        School?  @relation(fields: [schoolId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_licence_rule_school")
+
+  @@index([ruleKey, effectiveFrom], map: "ix_licence_rule_lookup")
+  @@index([schoolId], map: "ix_licence_rule_school")
+  @@map("licence_rule")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model Membership {
+  id           String      @id(map: "pk_membership") @db.Uuid
+  userId       String      @map("user_id") @db.Uuid
+  role         String      @db.VarChar(20)
+  schoolId     String?     @map("school_id") @db.Uuid
+  studentId    String?     @map("student_id") @db.Uuid
+  instructorId String?     @map("instructor_id") @db.Uuid
+  createdAt    DateTime    @map("created_at") @db.Timestamptz(6)
+  instructor   Instructor? @relation(fields: [instructorId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_membership_instructor")
+  school       School?     @relation(fields: [schoolId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_membership_school")
+  student      Student?    @relation(fields: [studentId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_membership_student")
+  userAccount  UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_membership_user")
+
+  @@unique([userId, role, schoolId], map: "uk_membership")
+  @@index([schoolId, role], map: "ix_membership_school")
+  @@index([userId, createdAt], map: "ix_membership_user")
+  @@map("membership")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model Notice {
+  id        String    @id(map: "pk_notice") @db.Uuid
+  audience  String    @db.VarChar(10)
+  ownerId   String    @map("owner_id") @db.Uuid
+  tone      String    @default("info") @db.VarChar(10)
+  title     String    @db.VarChar(160)
+  body      String    @db.VarChar(1000)
+  readAt    DateTime? @map("read_at") @db.Timestamptz(6)
+  createdAt DateTime  @map("created_at") @db.Timestamptz(6)
+
+  @@index([audience, ownerId, createdAt], map: "ix_notice_owner")
+  @@map("notice")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model NotificationOutbox {
+  id          String    @id(map: "pk_notification_outbox") @db.Uuid
+  userId      String?   @map("user_id") @db.Uuid
+  phone       String?   @db.VarChar(16)
+  channel     String    @db.VarChar(10)
+  kind        String    @default("transactional") @db.VarChar(14)
+  templateKey String    @map("template_key") @db.VarChar(60)
+  locale      String    @db.VarChar(2)
+  params      Json
+  status      String    @default("queued") @db.VarChar(10)
+  attempts    Int       @default(0) @db.SmallInt
+  lastError   String?   @map("last_error") @db.VarChar(500)
+  sendAfter   DateTime  @map("send_after") @db.Timestamptz(6)
+  sentAt      DateTime? @map("sent_at") @db.Timestamptz(6)
+  dedupeKey   String?   @unique(map: "uk_notification_outbox_dedupe") @map("dedupe_key") @db.VarChar(120)
+  schoolId    String?   @map("school_id") @db.Uuid
+  createdAt   DateTime  @map("created_at") @db.Timestamptz(6)
+
+  @@index([status, sendAfter], map: "ix_notification_outbox_due")
+  @@index([schoolId, createdAt], map: "ix_notification_outbox_school")
+  @@map("notification_outbox")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model NotificationPref {
+  userId      String      @map("user_id") @db.Uuid
+  channel     String      @db.VarChar(10)
+  enabled     Boolean
+  updatedAt   DateTime    @map("updated_at") @db.Timestamptz(6)
+  userAccount UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_notification_pref_user")
+
+  @@id([userId, channel], map: "pk_notification_pref")
+  @@map("notification_pref")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model OtpChallenge {
+  id          String    @id(map: "pk_otp_challenge") @db.Uuid
+  phone       String    @db.VarChar(16)
+  purpose     String    @db.VarChar(20)
+  codeHash    String    @map("code_hash") @db.VarChar(100)
+  attempts    Int       @default(0) @db.SmallInt
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(6)
+  consumedAt  DateTime? @map("consumed_at") @db.Timestamptz(6)
+  requestedIp String?   @map("requested_ip") @db.VarChar(45)
+  createdAt   DateTime  @map("created_at") @db.Timestamptz(6)
+
+  @@index([phone, createdAt], map: "ix_otp_challenge_phone")
+  @@map("otp_challenge")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model Payment {
+  id                String              @id(map: "pk_payment") @db.Uuid
+  enrolmentId       String              @map("enrolment_id") @db.Uuid
+  schoolId          String              @map("school_id") @db.Uuid
+  studentId         String              @map("student_id") @db.Uuid
+  amount            Decimal             @db.Decimal(12, 2)
+  method            String              @db.VarChar(10)
+  status            String              @default("pending") @db.VarChar(10)
+  ref               String              @db.VarChar(40)
+  gatewayRef        String?             @unique(map: "uk_payment_gateway_ref") @map("gateway_ref") @db.VarChar(80)
+  label             String              @default("Payment") @db.VarChar(60)
+  recordedBy        String?             @map("recorded_by") @db.Uuid
+  paidAt            DateTime?           @map("paid_at") @db.Timestamptz(6)
+  createdAt         DateTime            @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime            @map("updated_at") @db.Timestamptz(6)
+  version           BigInt              @default(0)
+  enrolment         Enrolment           @relation(fields: [enrolmentId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_payment_enrolment")
+  paymentAllocation PaymentAllocation[]
+
+  @@unique([schoolId, ref], map: "uk_payment_ref")
+  @@index([enrolmentId], map: "ix_payment_enrolment")
+  @@index([schoolId, status, paidAt], map: "ix_payment_school_paid")
+  @@map("payment")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model PaymentAllocation {
+  paymentId    String     @map("payment_id") @db.Uuid
+  instalmentId String     @map("instalment_id") @db.Uuid
+  amount       Decimal    @db.Decimal(12, 2)
+  instalment   Instalment @relation(fields: [instalmentId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_payment_allocation_instalment")
+  payment      Payment    @relation(fields: [paymentId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_payment_allocation_payment")
+
+  @@id([paymentId, instalmentId], map: "pk_payment_allocation")
+  @@index([instalmentId], map: "ix_payment_allocation_instalment")
+  @@map("payment_allocation")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model Plan {
+  id          String   @id(map: "pk_plan") @db.Uuid
+  code        String   @unique(map: "uk_plan_code") @db.VarChar(20)
+  name        String   @db.VarChar(60)
+  price       Decimal  @db.Decimal(12, 2)
+  maxStudents Int?     @map("max_students")
+  smsPerMonth Int      @map("sms_per_month")
+  maxBranches Int?     @map("max_branches")
+  createdAt   DateTime @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @map("updated_at") @db.Timestamptz(6)
+  version     BigInt   @default(0)
+  school      School[]
+
+  @@map("plan")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model RefreshToken {
+  id          String      @id(map: "pk_refresh_token") @db.Uuid
+  userId      String      @map("user_id") @db.Uuid
+  tokenHash   String      @unique(map: "uk_refresh_token_hash") @map("token_hash") @db.Char(64)
+  familyId    String      @map("family_id") @db.Uuid
+  device      String?     @db.VarChar(120)
+  expiresAt   DateTime    @map("expires_at") @db.Timestamptz(6)
+  revokedAt   DateTime?   @map("revoked_at") @db.Timestamptz(6)
+  createdAt   DateTime    @map("created_at") @db.Timestamptz(6)
+  userAccount UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_refresh_token_user")
+
+  @@index([familyId], map: "ix_refresh_token_family")
+  @@index([userId], map: "ix_refresh_token_user")
+  @@map("refresh_token")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model Review {
+  id          String     @id(map: "pk_review") @db.Uuid
+  schoolId    String     @map("school_id") @db.Uuid
+  enrolmentId String?    @unique(map: "uk_review_enrolment") @map("enrolment_id") @db.Uuid
+  source      String     @default("platform") @db.VarChar(10)
+  author      String     @db.VarChar(60)
+  town        String     @default("") @db.VarChar(80)
+  rating      Int        @db.SmallInt
+  body        String
+  cls         String     @db.VarChar(3)
+  status      String     @default("published") @db.VarChar(20)
+  createdAt   DateTime   @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime   @map("updated_at") @db.Timestamptz(6)
+  version     BigInt     @default(0)
+  enrolment   Enrolment? @relation(fields: [enrolmentId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_review_enrolment")
+  school      School     @relation(fields: [schoolId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_review_school")
+
+  @@index([schoolId, status, createdAt], map: "ix_review_school")
+  @@map("review")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model SalesLead {
+  id        String   @id(map: "pk_sales_lead") @db.Uuid
+  name      String   @db.VarChar(120)
+  school    String   @db.VarChar(160)
+  phone     String   @db.VarChar(16)
+  town      String   @db.VarChar(80)
+  status    String   @default("new") @db.VarChar(20)
+  note      String?  @db.VarChar(500)
+  createdAt DateTime @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @map("updated_at") @db.Timestamptz(6)
+  version   BigInt   @default(0)
+
+  @@index([createdAt], map: "ix_sales_lead_created")
+  @@map("sales_lead")
+}
+
+model SchemaHistory {
+  installedRank Int      @id @map("installed_rank")
+  version       String   @unique @db.VarChar(50)
+  description   String   @db.VarChar(200)
+  script        String   @db.VarChar(1000)
+  checksum      String   @db.Char(64)
+  installedOn   DateTime @default(now()) @map("installed_on") @db.Timestamptz(6)
+  executionMs   Int      @map("execution_ms")
+
+  @@map("schema_history")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model School {
+  id                String            @id(map: "pk_school") @db.Uuid
+  slug              String            @unique(map: "uk_school_slug") @db.Citext
+  name              String            @db.VarChar(160)
+  tagline           String            @default("") @db.VarChar(200)
+  about             String?
+  town              String            @db.VarChar(80)
+  district          String            @db.VarChar(80)
+  dmtReg            String            @unique(map: "uk_school_dmt_reg") @map("dmt_reg") @db.Citext
+  verified          Boolean           @default(false)
+  status            String            @default("pending") @db.VarChar(20)
+  rating            Decimal           @default(0) @db.Decimal(2, 1)
+  reviewCount       Int               @default(0) @map("review_count")
+  passRate          Int               @default(0) @map("pass_rate") @db.SmallInt
+  yearsActive       Int               @default(0) @map("years_active") @db.SmallInt
+  femaleInstructors Boolean           @default(false) @map("female_instructors")
+  phone             String            @db.VarChar(20)
+  monogram          String            @db.VarChar(3)
+  hue               Int               @default(45) @db.SmallInt
+  planId            String            @map("plan_id") @db.Uuid
+  appliedAt         DateTime?         @map("applied_at") @db.Timestamptz(6)
+  approvedAt        DateTime?         @map("approved_at") @db.Timestamptz(6)
+  createdAt         DateTime          @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime          @map("updated_at") @db.Timestamptz(6)
+  version           BigInt            @default(0)
+  branch            Branch[]
+  calendarEvent     CalendarEvent[]
+  consent           Consent[]
+  enrolment         Enrolment[]
+  instructor        Instructor[]
+  licenceRule       LicenceRule[]
+  membership        Membership[]
+  review            Review[]
+  plan              Plan              @relation(fields: [planId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_school_plan")
+  schoolClass       SchoolClass[]
+  schoolLanguage    SchoolLanguage[]
+  schoolPhoto       SchoolPhoto[]
+  schoolSettings    SchoolSettings?
+  staffMember       StaffMember[]
+  trainingPackage   TrainingPackage[]
+  vehicle           Vehicle[]
+
+  @@index([planId], map: "ix_school_plan")
+  @@index([status, town], map: "ix_school_status_town")
+  @@map("school")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model SchoolClass {
+  schoolId String @map("school_id") @db.Uuid
+  cls      String @db.VarChar(3)
+  sort     Int    @default(0)
+  school   School @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_school_class_school")
+
+  @@id([schoolId, cls], map: "pk_school_class")
+  @@index([cls], map: "ix_school_class_cls")
+  @@map("school_class")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model SchoolLanguage {
+  schoolId String @map("school_id") @db.Uuid
+  locale   String @db.VarChar(2)
+  sort     Int    @default(0)
+  school   School @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_school_language_school")
+
+  @@id([schoolId, locale], map: "pk_school_language")
+  @@map("school_language")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model SchoolPhoto {
+  schoolId String @map("school_id") @db.Uuid
+  sort     Int    @db.SmallInt
+  photoKey String @map("photo_key") @db.VarChar(60)
+  school   School @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_school_photo_school")
+
+  @@id([schoolId, sort], map: "pk_school_photo")
+  @@map("school_photo")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model SchoolSettings {
+  schoolId            String   @id(map: "pk_school_settings") @map("school_id") @db.Uuid
+  cancelCutoffHours   Int      @default(12) @map("cancel_cutoff_hours") @db.SmallInt
+  depositPercent      Int      @default(30) @map("deposit_percent") @db.SmallInt
+  depositRoundTo      Decimal  @default(500) @map("deposit_round_to") @db.Decimal(12, 2)
+  bookingBalanceLimit Decimal  @default(25000) @map("booking_balance_limit") @db.Decimal(12, 2)
+  lessonMinutes       Int      @default(60) @map("lesson_minutes") @db.SmallInt
+  closedWeekdays      String   @default("7") @map("closed_weekdays") @db.VarChar(20)
+  maxInstalments      Int      @default(3) @map("max_instalments") @db.SmallInt
+  createdAt           DateTime @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime @map("updated_at") @db.Timestamptz(6)
+  version             BigInt   @default(0)
+  school              School   @relation(fields: [schoolId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_school_settings_school")
+
+  @@map("school_settings")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model StaffMember {
+  id          String       @id(map: "pk_staff_member") @db.Uuid
+  schoolId    String       @map("school_id") @db.Uuid
+  userId      String?      @map("user_id") @db.Uuid
+  displayName String       @map("display_name") @db.VarChar(120)
+  phone       String?      @db.VarChar(16)
+  role        String       @db.VarChar(20)
+  active      Boolean      @default(true)
+  createdAt   DateTime     @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime     @map("updated_at") @db.Timestamptz(6)
+  version     BigInt       @default(0)
+  school      School       @relation(fields: [schoolId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_staff_member_school")
+  userAccount UserAccount? @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_staff_member_user")
+
+  @@unique([schoolId, userId], map: "uk_staff_member_user")
+  @@index([schoolId], map: "ix_staff_member_school")
+  @@map("staff_member")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model StageTransition {
+  id             String    @id(map: "pk_stage_transition") @db.Uuid
+  enrolmentId    String    @map("enrolment_id") @db.Uuid
+  fromStage      String    @map("from_stage") @db.VarChar(20)
+  toStage        String    @map("to_stage") @db.VarChar(20)
+  payload        Json?
+  byUserId       String?   @map("by_user_id") @db.Uuid
+  transitionedAt DateTime  @map("transitioned_at") @db.Timestamptz(6)
+  enrolment      Enrolment @relation(fields: [enrolmentId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_stage_transition_enrolment")
+
+  @@index([enrolmentId, transitionedAt], map: "ix_stage_transition_enrolment")
+  @@map("stage_transition")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model Student {
+  id            String          @id(map: "pk_student") @db.Uuid
+  userId        String?         @unique(map: "uk_student_user") @map("user_id") @db.Uuid
+  name          String          @db.VarChar(120)
+  nicEncrypted  Bytes?          @map("nic_encrypted")
+  nicHash       String?         @unique(map: "uk_student_nic") @map("nic_hash") @db.Char(64)
+  nicMasked     String?         @map("nic_masked") @db.VarChar(20)
+  dob           DateTime?       @db.Date
+  phone         String          @unique(map: "uk_student_phone") @db.VarChar(16)
+  email         String?         @db.VarChar(254)
+  language      String          @default("si") @db.VarChar(2)
+  gender        String?         @db.VarChar(6)
+  town          String          @default("") @db.VarChar(80)
+  anonymisedAt  DateTime?       @map("anonymised_at") @db.Timestamptz(6)
+  createdAt     DateTime        @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime        @map("updated_at") @db.Timestamptz(6)
+  version       BigInt          @default(0)
+  calendarEvent CalendarEvent[]
+  consent       Consent[]
+  dataRequest   DataRequest[]
+  enrolment     Enrolment[]
+  eventAttendee EventAttendee[]
+  guardian      Guardian?
+  membership    Membership[]
+  userAccount   UserAccount?    @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_student_user")
+
+  @@map("student")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model Town {
+  name       String  @id(map: "pk_town") @db.Citext
+  district   String  @db.VarChar(80)
+  area       String  @db.VarChar(40)
+  searchable Boolean @default(true)
+  sort       Int     @default(0) @db.SmallInt
+
+  @@index([area], map: "ix_town_area")
+  @@map("town")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model TrainingPackage {
+  id            String      @id(map: "pk_training_package") @db.Uuid
+  schoolId      String      @map("school_id") @db.Uuid
+  cls           String      @db.VarChar(3)
+  name          String      @db.VarChar(120)
+  transmission  String      @db.VarChar(6)
+  lessons       Int         @db.SmallInt
+  theoryHours   Int         @default(0) @map("theory_hours") @db.SmallInt
+  durationWeeks Int         @map("duration_weeks") @db.SmallInt
+  price         Decimal     @db.Decimal(12, 2)
+  instalments   Boolean     @default(false)
+  trialVehicle  Boolean     @default(true) @map("trial_vehicle")
+  popular       Boolean     @default(false)
+  visible       Boolean     @default(true)
+  sort          Int         @default(0) @db.SmallInt
+  createdAt     DateTime    @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime    @map("updated_at") @db.Timestamptz(6)
+  version       BigInt      @default(0)
+  enrolment     Enrolment[]
+  school        School      @relation(fields: [schoolId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_training_package_school")
+
+  @@index([cls, price], map: "ix_training_package_cls_price")
+  @@index([schoolId, visible], map: "ix_training_package_school")
+  @@map("training_package")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model UserAccount {
+  id               String             @id(map: "pk_user_account") @db.Uuid
+  phone            String?            @unique(map: "uk_user_account_phone") @db.VarChar(16)
+  email            String?            @unique(map: "uk_user_account_email") @db.Citext
+  passwordHash     String?            @map("password_hash") @db.VarChar(100)
+  totpSecret       Bytes?             @map("totp_secret")
+  displayName      String             @map("display_name") @db.VarChar(120)
+  locale           String             @default("si") @db.VarChar(2)
+  status           String             @default("active") @db.VarChar(20)
+  lastLoginAt      DateTime?          @map("last_login_at") @db.Timestamptz(6)
+  createdAt        DateTime           @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime           @map("updated_at") @db.Timestamptz(6)
+  version          BigInt             @default(0)
+  guardian         Guardian[]
+  instructor       Instructor[]
+  membership       Membership[]
+  notificationPref NotificationPref[]
+  refreshToken     RefreshToken[]
+  staffMember      StaffMember[]
+  student          Student?
+
+  @@map("user_account")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model Vehicle {
+  id              String            @id(map: "pk_vehicle") @db.Uuid
+  schoolId        String            @map("school_id") @db.Uuid
+  branchId        String            @map("branch_id") @db.Uuid
+  reg             String            @db.VarChar(20)
+  model           String            @db.VarChar(80)
+  cls             String            @db.VarChar(3)
+  transmission    String            @db.VarChar(6)
+  status          String            @default("active") @db.VarChar(20)
+  createdAt       DateTime          @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime          @map("updated_at") @db.Timestamptz(6)
+  version         BigInt            @default(0)
+  calendarEvent   CalendarEvent[]
+  branch          Branch            @relation(fields: [branchId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_vehicle_branch")
+  school          School            @relation(fields: [schoolId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_vehicle_school")
+  vehicleDocument VehicleDocument[]
+
+  @@unique([schoolId, reg], map: "uk_vehicle_reg")
+  @@index([schoolId, cls, transmission], map: "ix_vehicle_school_cls")
+  @@map("vehicle")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model VehicleDocument {
+  vehicleId String   @map("vehicle_id") @db.Uuid
+  docType   String   @map("doc_type") @db.VarChar(20)
+  expiry    DateTime @db.Date
+  fileRef   String?  @map("file_ref") @db.VarChar(200)
+  updatedAt DateTime @map("updated_at") @db.Timestamptz(6)
+  vehicle   Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_vehicle_document_vehicle")
+
+  @@id([vehicleId, docType], map: "pk_vehicle_document")
+  @@index([expiry], map: "ix_vehicle_document_expiry")
+  @@map("vehicle_document")
+}

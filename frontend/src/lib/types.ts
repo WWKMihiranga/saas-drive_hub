@@ -1,0 +1,382 @@
+/** Domain types — mirror SRS section 6.1 so the mock adapter can be swapped for a real API later. */
+
+export type VehicleClass = "B" | "A" | "B1" | "C";
+export type Transmission = "manual" | "auto";
+export type Stage = "medical" | "written" | "permit" | "training" | "trial" | "licensed";
+export type Role = "visitor" | "student" | "owner" | "instructor" | "admin";
+export type Locale = "en" | "si" | "ta";
+export type EventType = "lesson" | "theory" | "written" | "trial" | "medical" | "simulator" | "deadline";
+export type EventStatus = "scheduled" | "completed" | "no_show" | "cancelled";
+export type PaymentMethod = "card" | "lankaqr" | "ezcash" | "cash" | "bank";
+export type SkillKey =
+  | "mirrors"
+  | "movingOff"
+  | "steering"
+  | "reverseParking"
+  | "lManoeuvre"
+  | "roadRules"
+  | "speed"
+  | "junctions";
+
+export interface Branch {
+  id: string;
+  schoolId: string;
+  name: string;
+  address: string;
+  town: string;
+  lat: number;
+  lon: number;
+  hours: string;
+}
+
+export interface School {
+  id: string;
+  slug: string;
+  name: string;
+  tagline: string;
+  about: string;
+  town: string;
+  district: string;
+  dmtReg: string;
+  verified: boolean;
+  /** "rejected" exists in api mode only (an application the admin declined). */
+  status: "active" | "pending" | "suspended" | "rejected";
+  rating: number;
+  reviewCount: number;
+  passRate: number;
+  yearsActive: number;
+  languages: Locale[];
+  classes: VehicleClass[];
+  femaleInstructors: boolean;
+  phone: string;
+  monogram: string;
+  hue: number;
+  photos: string[];
+  plan: "starter" | "growth" | "multi";
+  appliedAt?: string;
+}
+
+export interface Instructor {
+  id: string;
+  schoolId: string;
+  branchId: string;
+  name: string;
+  gender: "female" | "male";
+  languages: Locale[];
+  classes: VehicleClass[];
+  licenceNo: string;
+  licenceExpiry: string;
+  rating: number;
+  years: number;
+  /** api mode, school office only: their mobile (they sign in to the instructor app with it). */
+  phone?: string;
+}
+
+export interface Vehicle {
+  id: string;
+  schoolId: string;
+  branchId: string;
+  reg: string;
+  model: string;
+  cls: VehicleClass;
+  transmission: Transmission;
+  revenueExpiry: string;
+  insuranceExpiry: string;
+  emissionExpiry: string;
+  /** "retired": taken out of the fleet for good (api mode); kept for its lesson history. */
+  status: "active" | "maintenance" | "retired";
+}
+
+export interface Package {
+  id: string;
+  schoolId: string;
+  cls: VehicleClass;
+  name: string;
+  transmission: Transmission;
+  lessons: number;
+  theoryHours: number;
+  durationWeeks: number;
+  price: number;
+  instalments: boolean;
+  trialVehicle: boolean;
+  popular?: boolean;
+  /** api mode: false when the owner has hidden it from the public profile. */
+  visible?: boolean;
+}
+
+/** Instructors page "Add instructor" / "Edit" form. */
+export type InstructorInput = Omit<Instructor, "id" | "schoolId" | "rating" | "phone"> & { phone: string };
+
+/** Settings page "Add branch" / "Edit": `location` is "lat, lon" as copied from Google Maps. */
+export interface BranchInput {
+  name: string;
+  address: string;
+  town: string;
+  hours: string;
+  location: string;
+}
+
+/** Calendar "New appointment": a theory class or one student's DMT written test, trial or NTMI medical. */
+export interface AppointmentInput {
+  type: "theory" | "written" | "trial" | "medical";
+  start: string;
+  minutes: number;
+  enrolmentId?: string;
+  instructorId?: string;
+  vehicleId?: string;
+  branchId?: string;
+  capacity?: number;
+  enrolmentIds?: string[];
+  note?: string;
+}
+
+/** Vehicles page "Add vehicle" / "Edit" form. New vehicles start active. */
+export type VehicleInput = Omit<Vehicle, "id" | "schoolId" | "status">;
+
+/** Packages page "Add package" / "Edit" form. New packages are shown on the public profile. */
+export type PackageInput = Omit<Package, "id" | "schoolId" | "visible" | "popular"> & { popular: boolean };
+
+export interface Student {
+  id: string;
+  name: string;
+  nic: string;
+  dob: string;
+  phone: string;
+  email?: string;
+  language: Locale;
+  gender: "female" | "male";
+  town: string;
+  guardian?: { name: string; phone: string; relation: string };
+}
+
+export type Skills = Record<SkillKey, number>;
+
+export interface Enrolment {
+  id: string;
+  studentId: string;
+  schoolId: string;
+  packageId: string;
+  instructorId: string;
+  branchId: string;
+  status: "pending" | "active" | "completed" | "cancelled";
+  stage: Stage;
+  createdAt: string;
+  medicalDate: string;
+  writtenDate?: string;
+  writtenResult?: "pass" | "fail";
+  writtenAttempts: number;
+  permitDate?: string;
+  trialDate?: string;
+  trialAttempts: number;
+  licensedDate?: string;
+  total: number;
+  paid: number;
+  lessonsTotal: number;
+  skills: Skills;
+  notes?: string;
+}
+
+export interface CalEvent {
+  id: string;
+  schoolId: string;
+  type: EventType;
+  title: string;
+  start: string;
+  end: string;
+  status: EventStatus;
+  studentId?: string;
+  enrolmentId?: string;
+  instructorId?: string;
+  vehicleId?: string;
+  branchId?: string;
+  pickup?: string;
+  capacity?: number;
+  attendees?: string[];
+  focus?: SkillKey[];
+  note?: string;
+}
+
+export interface Payment {
+  id: string;
+  enrolmentId: string;
+  schoolId: string;
+  studentId: string;
+  amount: number;
+  method: PaymentMethod;
+  date: string;
+  status: "paid" | "due" | "overdue" | "refunded";
+  ref: string;
+  label: string;
+}
+
+export interface Review {
+  id: string;
+  schoolId: string;
+  author: string;
+  town: string;
+  rating: number;
+  text: string;
+  date: string;
+  cls: VehicleClass;
+  /** api mode, student app: the course this review is about. */
+  enrolmentId?: string;
+}
+
+export interface Lead {
+  id: string;
+  name: string;
+  school: string;
+  phone: string;
+  town: string;
+  createdAt: string;
+  /** api mode: the admin's follow-up. */
+  status?: LeadStatus;
+  note?: string;
+}
+
+export type LeadStatus = "new" | "contacted" | "converted" | "closed";
+
+export interface Notice {
+  id: string;
+  audience: "student" | "school";
+  ownerId: string;
+  tone: "info" | "warning" | "success" | "error";
+  title: string;
+  body: string;
+  date: string;
+  read: boolean;
+}
+
+export interface DemoData {
+  schools: School[];
+  branches: Branch[];
+  instructors: Instructor[];
+  vehicles: Vehicle[];
+  packages: Package[];
+  students: Student[];
+  enrolments: Enrolment[];
+  events: CalEvent[];
+  payments: Payment[];
+  reviews: Review[];
+  leads: Lead[];
+  notices: Notice[];
+  /** api mode, school portal only: the school's booking rules, staff roster and upcoming leave. */
+  settings?: SchoolSettings;
+  staff?: StaffMember[];
+  leave?: LeaveRequest[];
+  /** api mode, every portal: the licence rule library in effect today (replaces the LICENCE_RULES defaults). */
+  licenceRules?: Partial<Record<LicenceRuleKey, number>>;
+  /** api mode, admin only: subscription plans and platform figures. */
+  plans?: PlanRow[];
+  platform?: PlatformStats;
+  /** api mode, student only: sharing per school, SMS reminders, pending account deletion. */
+  privacy?: StudentPrivacy;
+}
+
+export type LicenceRuleKey =
+  | "medicalValidMonths"
+  | "permitValidMonths"
+  | "minWaitAfterPermitMonths"
+  | "minAgeTrial"
+  | "minAgeWritten"
+  | "writtenRetakeFee"
+  | "maxWrittenAttempts"
+  | "noviceMonthlyCap";
+
+/** As on the admin Plans page: 0 = unlimited. */
+export interface PlanRow {
+  code: "starter" | "growth" | "multi";
+  name: string;
+  price: number;
+  students: number;
+  sms: number;
+  branches: number;
+}
+
+export interface PlatformStats {
+  /** % change in live schools since the 1st of the month; absent without a baseline. */
+  liveDelta?: number;
+  smsSentThisMonth: number;
+  smsAllowance: number;
+  growth: { label: string; value: number }[];
+}
+
+export interface StudentPrivacy {
+  /** schoolId -> currently sharing details with that school */
+  sharing: Record<string, boolean>;
+  smsReminders: boolean;
+  deletionDue?: string;
+}
+
+export interface SchoolSettings {
+  cancelCutoffHours: number;
+  depositPercent: number;
+  bookingBalanceLimit: number;
+  lessonMinutes: number;
+  maxInstalments: number;
+}
+
+export interface StaffMember {
+  id: string;
+  name: string;
+  role: "owner" | "front_desk" | "accountant" | "instructor";
+  phone?: string;
+  hasAccount: boolean;
+}
+
+export interface LeaveRequest {
+  id: string;
+  instructorId: string;
+  date: string;
+  status: "requested" | "approved" | "rejected" | "withdrawn";
+  reason?: string;
+}
+
+export interface Session {
+  role: Role;
+  studentId: string;
+  schoolId: string;
+  instructorId: string;
+}
+
+/* ------------------------- Public marketplace -------------------------- */
+/** Field names match the API's public endpoints (drivehub-api, /api/v1/public/*). */
+
+/** A listed school plus what cards, search and the map need, precomputed. */
+export interface SchoolSummary extends School {
+  /** Cheapest visible package: overall ("all") and per class. */
+  fromPrice: Partial<Record<VehicleClass | "all", number>>;
+  /** First branch location, for map pins. */
+  pin?: { lat: number; lon: number };
+  /** Towns a search should match: home town, branch towns and nearby towns. */
+  serviceTowns: string[];
+}
+
+/** What the marketplace shows about an instructor (no licence details). */
+export type PublicInstructor = Pick<Instructor, "id" | "schoolId" | "branchId" | "name" | "gender" | "languages" | "classes" | "rating" | "years">;
+
+export interface SchoolProfileData {
+  school: SchoolSummary;
+  branches: Branch[];
+  instructors: PublicInstructor[];
+  packages: Package[];
+}
+
+export interface FeaturedReview extends Review {
+  schoolName: string;
+}
+
+export interface ClassStats {
+  packages: number;
+  manualFrom?: number | null;
+  autoFrom?: number | null;
+  avgWeeks: number;
+  avgLessons: number;
+}
+
+export interface PublicStats {
+  activeSchools: number;
+  avgPassRate: number;
+  carFrom?: number | null;
+  classes: Record<VehicleClass, ClassStats>;
+}

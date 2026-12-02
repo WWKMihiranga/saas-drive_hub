@@ -1,0 +1,93 @@
+"use client";
+import { CheckCircle2, Circle, FileText } from "lucide-react";
+import { useStudentView } from "@/lib/hooks";
+import { Card, PageHeader } from "@/components/domain/portal";
+import { StageTracker } from "@/components/domain/StageTracker";
+import { computeLicenceDates, stageIndex } from "@/lib/rules";
+import { CLASS_LABEL, cn, fmtDate } from "@/lib/format";
+import type { Stage } from "@/lib/types";
+
+const CHECKLIST: Record<Stage, string[]> = {
+  medical: ["Book an NTMI medical appointment", "Bring your NIC and spectacles if you wear them", "Upload your medical certificate"],
+  written: ["Register at the DMT with your NIC, birth certificate and medical", "Practise road signs and rules", "Sit the touch-screen written test"],
+  permit: ["Collect your learner's permit", "Book your first practical lessons", "Join the Tuesday or Thursday theory class"],
+  training: ["Practise reverse parking and the L-manoeuvre", "Reach 4/5 on every skill", "Book your trial once you're eligible"],
+  trial: ["Arrive by 7.30 am with your permit and NIC", "Your school brings the trial vehicle", "Stay calm — you've practised every manoeuvre"],
+  licensed: ["Collect your temporary licence", "Your smart card arrives by post", "Leave a review for your school"],
+};
+
+export default function JourneyPage() {
+  const { data, student, enrolments } = useStudentView();
+  return (
+    <>
+      <PageHeader eyebrow="Medical → licence" title="Licence journey" sub="Every DMT date worked out for you, per vehicle class." />
+      <div className="space-y-6">
+        {enrolments.map((e) => {
+          const s = data.schools.find((x) => x.id === e.schoolId)!;
+          const p = data.packages.find((x) => x.id === e.packageId)!;
+          const d = computeLicenceDates(e, student);
+          const idx = stageIndex(e.stage);
+          const rows: [string, Date | string | undefined, string][] = [
+            ["Medical taken", e.medicalDate, "NTMI aptitude medical"],
+            ["Medical valid until", d.medicalExpiry, "Valid for 6 months"],
+            ["Written test passed", e.writtenDate, e.writtenAttempts > 1 ? `Passed on attempt ${e.writtenAttempts}` : "Passed first time"],
+            ["Learner's permit from", e.permitDate, "Valid for 18 months"],
+            ["Earliest trial date", d.earliestTrial, d.trialEligibleReason === "age" ? "When you turn 18" : "3 months after your permit"],
+            ["Permit expires", d.permitExpiry, "Renew if you haven't passed by then"],
+            ["Trial booked", e.trialDate, "DMT practical trial"],
+          ];
+          return (
+            <Card key={e.id} title={`${CLASS_LABEL[p.cls]} · ${s.name}`}>
+              <StageTracker stage={e.stage} dates={{ medical: e.medicalDate, written: e.writtenDate, permit: e.permitDate, trial: e.trialDate, licensed: e.licensedDate }} />
+              <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
+                <div>
+                  <p className="t-eyebrow text-muted">Key dates</p>
+                  <dl className="mt-3 divide-y divide-base-300 rounded-2xl border border-base-300">
+                    {rows
+                      .filter(([, v]) => v)
+                      .map(([k, v, note]) => {
+                        const future = new Date(v!) > new Date();
+                        return (
+                          <div key={k} className="flex items-center justify-between gap-4 px-4 py-3">
+                            <div>
+                              <dt className="text-sm font-medium">{k}</dt>
+                              <dd className="text-xs text-muted">{note}</dd>
+                            </div>
+                            <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-sm font-semibold tnum", future ? "bg-primary/20" : "bg-base-200")}>{fmtDate(v!)}</span>
+                          </div>
+                        );
+                      })}
+                  </dl>
+                </div>
+                <div>
+                  <p className="t-eyebrow text-muted">What to do now</p>
+                  <ul className="mt-3 space-y-2">
+                    {CHECKLIST[e.stage].map((c, i) => (
+                      <li key={c} className="flex items-start gap-3 rounded-2xl bg-base-200 p-3 text-sm">
+                        {i === 0 && idx > 2 ? <CheckCircle2 className="size-5 shrink-0 text-success" aria-hidden /> : <Circle className="size-5 shrink-0 text-muted" aria-hidden />}
+                        {c}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="t-eyebrow mt-6 text-muted">Documents</p>
+                  <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                    {[
+                      ["NIC", true],
+                      ["Medical certificate", true],
+                      ["Learner's permit", !!e.permitDate],
+                    ].map(([n, ok]) => (
+                      <li key={n as string} className={cn("flex items-center gap-2 rounded-xl border p-3 text-sm", ok ? "border-base-300" : "border-dashed border-base-300 text-muted")}>
+                        <FileText className="size-4" aria-hidden /> {n as string}
+                        {ok ? <CheckCircle2 className="ml-auto size-4 text-success" aria-label="Uploaded" /> : <span className="ml-auto text-xs">Pending</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </Card>
+          );
+        })}
+      </div>
+    </>
+  );
+}

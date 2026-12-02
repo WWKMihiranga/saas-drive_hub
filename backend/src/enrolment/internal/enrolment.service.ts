@@ -1,0 +1,444 @@
+import { Injectable, type OnModuleInit } from '@nestjs/common';
+import { Period, type LocalDate } from '@js-joda/core';
+import { Decimal } from 'decimal.js';
+import { Db } from '../../shared/persistence/db.js';
+import { AppClock, BusinessZone } from '../../shared/time/time.js';
+import { AuditTrail } from '../../shared/audit/audit-trail.js';
+import { Events } from '../../shared/events.js';
+import { BusinessRuleException, ConflictException, InvalidParameterException, NotFoundException, UnauthorizedException } from '../../shared/error/errors.js';
+import { isBlank, javaRound, JS, Money, PhoneNumbers, strip } from '../../shared/domain/domain.js';
+import { Roles, type CurrentUser } from '../../shared/security/current-user.js';
+import { uuid4 } from '../../shared/persistence/uuid.js';
+import { writeJson } from '../../shared/json.js';
+import { collectionsLoaded, markCollectionsLoaded, placeholders } from '../../shared/persistence/collections.js';
+import { SchoolDirectory, type SchoolView } from '../../tenancy/api.js';
+import { PackageDirectory, type PackageView } from '../../catalogue/api.js';
+import { InstructorDirectory } from '../../instructors/api.js';
+import { Learners, type GuardianRecord } from '../../learners/api.js';
+import { Memberships } from '../../identity/api.js';
+import { Billing, PaymentReceived, PaymentRefunded, type PaymentStart } from '../../billing/api.js';
+import { LicenceRules } from '../../platform/api.js';
+import { Notifier, Sms } from '../../notifications/api.js';
+import { EnrolmentCancelled, Enrolments, SKILL_KEYS, type EnrolmentView } from '../api.js';
+import type { Prisma } from '../../generated/prisma/client.js';
+import { Enrolment, EnrolmentSchema } from './enrolment.entity.js';
+
+export const STAGES = ['medical', 'written', 'permit', 'training', 'trial', 'licensed'];
+const NIC = /^(\d{9}[vVxX]|\d{12})$/;
+/** Below this many trial results the school's own (imported) pass rate is kept. */
+const PASS_RATE_MIN_RESULTS = 10;
+
+export interface OnlineEnrolment {
+  schoolSlug: string;
+  packageId: string;
+  name: string | null;
+  nic: string | null;
+  dob: LocalDate | null;
+  language: string | null;
+  instructorPreference: string | null;
+  town: string | null;
+  guardianName: string | null;
+  guardianPhone: string | null;
+  consent: boolean;
+}
+
+export interface WalkIn {
+  name: string;
+  phone: string;
+  nic: string | null;
+  dob: LocalDate | null;
+  packageId: string;
+  deposit: Decimal | null;
+  method: string | null;
+}
+
+export interface Started {
+  enrolmentId: string;
+  studentId: string;
+  deposit: number | null;
+  payment: PaymentStart | null;
+}
+
+@Injectable()
+export class EnrolmentService extends Enrolments implements OnModuleInit {
+  constructor(
+    private readonly db: Db,
+    private readonly schools: SchoolDirectory,
+    private readonly packages: PackageDirectory,
+    private readonly instructors: InstructorDirectory,
+    private readonly learners: Learners,
+    private readonly memberships: Memberships,
+    private readonly billing: Billing,
+    private readonly rules: LicenceRules,
+    private readonly sms: Notifier,
+    private readonly events: Events,
+    private readonly audit: AuditTrail,
+    private readonly zone: BusinessZone,
+    private readonly clock: AppClock,
+  ) {
+    super();
+  }
+
+  onModuleInit() {
+    this.events.on(PaymentReceived, (p) => this.onPaymentReceived(p));
+    this.events.on(PaymentRefunded, (p) => this.onPaymentRefunded(p));
+  }
+
+  private tx<T>(fn: () => Promise<T>) {
+    return this.db.tx(fn);
+  }
+
+  private find(id: string): Promise<Enrolment | null> {
+    return this.db.repo(EnrolmentSchema).findUnique(id).then((e) => (e ? this.hydrate([e]).then(() => e) : null));
+  }
+
+  /** Loads the skills element collection. */
+  private async hydrate(list: Enrolment[]): Promise<Enrolment[]> {
+    for (const e of list) this.db.track(e);
+    const need = list.filter((e) => !collectionsLoaded(e));
+    if (need.length === 0) return list;
+    const ids = need.map((e) => e.id);
+    const rows = await this.db.query<{ enrolment_id: string; skill_key: string; score: number }>(`SELECT enrolment_id, skill_key, score FROM enrolment_skill WHERE enrolment_id IN (${placeholders(ids.length)})`, ids);
+    for (const e of need) {
+      e.skills = new Map(rows.filter((r) => r.enrolment_id === e.id).map((r) => [r.skill_key, r.score]));
+      markCollectionsLoaded(e);
+    }
+    return list;
+  }
+
+  /* --------------------------- online (marketplace) --------------------------- */
+
+  /**
+   * The signed-in learner (they verified their phone in the previous step) enrols. The enrolment is
+   * `pending` until the deposit is paid.
+   */
+  async enrolOnline(user: CurrentUser, r: OnlineEnrolment): Promise<Started> {
+    return this.tx(async () => {
+      const phone = await this.memberships.phoneOf(user.userId);
+      if (phone == null) throw new UnauthorizedException('phone-not-verified', 'Verify your mobile number first.');
+      const school = await this.schools.activeBySlug(r.schoolSlug);
+      if (!school) throw new NotFoundException('school', r.schoolSlug);
+      const pkg = await this.packageOf(school.id, r.packageId, true);
+      const today = this.today();
+      // Same checks as the enrolment form, so the API can't be used to skip them.
+      if (r.name == null || strip(r.name).split(new RegExp(`${JS}+`)).length < 2) throw new InvalidParameterException('name', 'Enter your full name as on your NIC.');
+      if (r.nic == null || !NIC.test(r.nic.replace(/[ \t\n\x0B\f\r]/g, ''))) throw new InvalidParameterException('nic', 'Use 9 digits + V/X, or the new 12-digit NIC.');
+      if (r.dob == null) throw new InvalidParameterException('dob', 'Enter your date of birth.');
+      const age = Period.between(r.dob, today).years();
+      if (age < (await this.rules.intValue(LicenceRules.MIN_AGE_WRITTEN, school.id, pkg.cls, today))) throw new BusinessRuleException('too-young', 'You must be 17 or older to register for the written test.');
+      let guardian: GuardianRecord | null = null;
+      if (age < 18) {
+        const gPhone = PhoneNumbers.normalizeMobile(r.guardianPhone);
+        if (r.guardianName == null || isBlank(r.guardianName) || gPhone == null) throw new InvalidParameterException('guardianName', 'A parent or guardian is required for students under 18.');
+        guardian = { name: strip(r.guardianName), phone: gPhone, relation: 'Guardian' };
+      }
+      if (!r.consent) throw new InvalidParameterException('consent', 'Please agree so the school can see your details.');
+      const language = r.language != null && ['en', 'si', 'ta'].includes(r.language) ? r.language : 'si';
+      const preference = r.instructorPreference === 'female' ? 'female' : 'any';
+      await this.checkIntake(school.id, pkg);
+      const studentId = await this.learners.findOrCreate({
+        name: strip(r.name),
+        nic: r.nic,
+        dob: r.dob,
+        phone,
+        email: null,
+        language,
+        gender: null,
+        town: r.town == null || isBlank(r.town) ? school.town : strip(r.town),
+        guardian,
+        userId: user.userId,
+      });
+      const e = await this.create(studentId, school, pkg, preference, 'pending', 'online', today);
+      await this.learners.grantConsent(studentId, school.id);
+      const settings = await this.schools.settingsOf(school.id);
+      const deposit = depositOf(pkg.price, settings.depositPercent, settings.depositRoundTo);
+      await this.billing.openAccount(e.id, school.id, studentId, [
+        { label: 'Deposit', amount: deposit, dueDate: today },
+        { label: 'Balance', amount: pkg.price.minus(deposit), dueDate: today.plusDays(30) },
+      ]);
+      let payment: PaymentStart | null = null;
+      if (deposit.gt(0)) payment = await this.billing.startOnlinePayment(e.id, school.id, studentId, deposit, 'Deposit');
+      else e.addPaid(new Decimal(0)); // nothing to pay up front: active straight away
+      return { enrolmentId: e.id, studentId, deposit: Money.forJson(deposit), payment };
+    });
+  }
+
+  /* ------------------------------ walk-in (desk) ------------------------------ */
+
+  async enrolWalkIn(user: CurrentUser, schoolId: string, r: WalkIn): Promise<Started> {
+    return this.tx(async () => {
+      user.requireSchool(schoolId, Roles.OFFICE);
+      const school = await this.schools.byId(schoolId);
+      if (!school) throw new NotFoundException('school', schoolId);
+      if (r.name == null || strip(r.name).length <= 3) throw new InvalidParameterException('name', "Enter the student's full name.");
+      const phone = PhoneNumbers.normalizeMobile(r.phone);
+      if (phone === null) throw new InvalidParameterException('phone', 'Enter a Sri Lankan mobile number, e.g. 077 123 4567.');
+      if (r.nic != null && !isBlank(r.nic) && !NIC.test(r.nic.replace(/[ \t\n\x0B\f\r]/g, ''))) throw new InvalidParameterException('nic', 'Use 9 digits + V/X, or the new 12-digit NIC.');
+      const pkg = await this.packageOf(schoolId, r.packageId, false);
+      const deposit = r.deposit ?? new Decimal(0);
+      if (deposit.lt(0) || deposit.gt(pkg.price)) throw new InvalidParameterException('deposit', 'The deposit must be between 0 and the package price.');
+      const today = this.today();
+      await this.checkIntake(schoolId, pkg);
+      const userId = await this.memberships.userIdForPhone(phone);
+      const studentId = await this.learners.findOrCreate({ name: strip(r.name), nic: r.nic, dob: r.dob, phone, email: null, language: 'si', gender: null, town: school.town, guardian: null, userId });
+      const e = await this.create(studentId, school, pkg, 'any', 'active', 'desk', today);
+      await this.learners.grantConsent(studentId, schoolId);
+      await this.billing.openAccount(e.id, schoolId, studentId, [
+        { label: 'Deposit', amount: deposit, dueDate: today },
+        { label: 'Balance', amount: pkg.price.minus(deposit), dueDate: today.plusDays(30) },
+      ]);
+      if (deposit.gt(0)) await this.billing.recordDeskPayment(e.id, schoolId, studentId, deposit, r.method ?? 'cash', 'Deposit', user.userId);
+      await this.sms.sms(Sms.to(phone, 'enrolment.invite').withLocale('si').param('school', school.name).school(schoolId));
+      return { enrolmentId: e.id, studentId, deposit: Money.forJson(deposit), payment: null };
+    });
+  }
+
+  /* ------------------------------- licence journey ------------------------------- */
+
+  async advanceStage(user: CurrentUser, schoolId: string, enrolmentId: string, to: string): Promise<EnrolmentView> {
+    return this.tx(async () => {
+      user.requireSchool(schoolId, Roles.OFFICE);
+      const e = await this.find(enrolmentId);
+      if (!e || e.schoolId !== schoolId) throw new NotFoundException('enrolment', enrolmentId);
+      const at = STAGES.indexOf(e.stage);
+      if (at < 0 || at === STAGES.length - 1 || STAGES[at + 1] !== to) {
+        throw new BusinessRuleException('stage-out-of-order', `A student moves one stage at a time (${e.stage} to ${at + 1 < STAGES.length ? STAGES[at + 1] : 'done'}).`);
+      }
+      const from = e.stage;
+      const patch = e.advance(to, this.today());
+      await this.transition(enrolmentId, from, to, patch, user.userId);
+      return e.toView();
+    });
+  }
+
+  private async transition(enrolmentId: string, from: string, to: string, patch: Map<string, unknown>, byUser: string | null) {
+    await this.db.update(
+      'INSERT INTO stage_transition (id, enrolment_id, from_stage, to_stage, payload, by_user_id, transitioned_at) VALUES (?::uuid, ?::uuid, ?, ?, ?::jsonb, ?::uuid, ?)',
+      [uuid4(), enrolmentId, from, to, writeJson(patch), byUser, this.clock.instant()],
+    );
+  }
+
+  /* ------------------------------- changes by the office ------------------------------- */
+
+  /** Student file "Change instructor": the instructor new lessons are booked with. */
+  async changeInstructor(user: CurrentUser, schoolId: string, enrolmentId: string, instructorId: string | null): Promise<EnrolmentView> {
+    return this.tx(async () => {
+      user.requireSchool(schoolId, Roles.OFFICE);
+      const e = await this.open(schoolId, enrolmentId);
+      const found = instructorId == null ? null : await this.instructors.byId(instructorId);
+      const ins = found && found.schoolId === schoolId && found.active ? found : null;
+      if (ins == null) throw new InvalidParameterException('instructorId', 'Choose one of your instructors.');
+      const pkg = await this.packages.byId(e.packageId);
+      if (!pkg) throw new NotFoundException('package', e.packageId);
+      if (!ins.classes.includes(pkg.cls)) throw new BusinessRuleException('instructor-class', `${ins.name} doesn't teach this class.`);
+      e.assignInstructor(ins.id, ins.branchId);
+      await this.audit.record('enrolment.instructor', 'enrolment', enrolmentId, schoolId, { instructor: ins.name });
+      return e.toView();
+    });
+  }
+
+  /**
+   * Student file "Change package": the new package's price is the new total and its lessons the new
+   * allowance. What was paid stays paid; the rest is one balance due in 30 days.
+   */
+  async changePackage(user: CurrentUser, schoolId: string, enrolmentId: string, packageId: string | null): Promise<EnrolmentView> {
+    return this.tx(async () => {
+      user.requireSchool(schoolId, Roles.OFFICE);
+      const e = await this.open(schoolId, enrolmentId);
+      const found = packageId == null ? null : await this.packages.byId(packageId);
+      const pkg = found && found.schoolId === schoolId ? found : null;
+      if (pkg == null) throw new InvalidParameterException('packageId', 'Choose one of your packages.');
+      if (pkg.id === e.packageId) return e.toView();
+      if (pkg.price.lt(e.paid)) throw new BusinessRuleException('package-below-paid', 'The student has already paid more than this package costs. Refund the difference first.');
+      const current = await this.instructors.byId(e.instructorId);
+      const teaches = current != null && current.active && current.classes.includes(pkg.cls);
+      if (!teaches) {
+        const next = await this.instructors.assign(schoolId, pkg.cls, e.instructorPreference === 'female');
+        if (next == null || !next.classes.includes(pkg.cls)) throw new BusinessRuleException('no-instructor', 'None of your instructors teaches this class yet.');
+        e.assignInstructor(next.id, next.branchId);
+      }
+      e.changePackage(pkg.id, pkg.price, pkg.lessons);
+      await this.billing.rebalance(enrolmentId, schoolId, e.studentId, pkg.price.minus(e.paid), this.today().plusDays(30));
+      await this.audit.record('enrolment.package', 'enrolment', enrolmentId, schoolId, { package: pkg.name, total: pkg.price });
+      return e.toView();
+    });
+  }
+
+  /** Student file "Cancel enrolment": nothing more is owed and upcoming lessons and appointments are cancelled. */
+  async cancel(user: CurrentUser, schoolId: string, enrolmentId: string, reason: string | null): Promise<EnrolmentView> {
+    return this.tx(async () => {
+      user.requireSchool(schoolId, Roles.OFFICE);
+      const e = await this.open(schoolId, enrolmentId);
+      const why = reason == null ? '' : strip(reason);
+      if (why === '' || why.length > 200) throw new InvalidParameterException('reason', 'Say why (up to 200 characters), for example “Moved abroad”.');
+      e.cancel(why);
+      await this.billing.rebalance(enrolmentId, schoolId, e.studentId, new Decimal(0), this.today());
+      await this.events.publish(new EnrolmentCancelled(enrolmentId, schoolId, e.studentId));
+      await this.audit.record('enrolment.cancel', 'enrolment', enrolmentId, schoolId, { reason: why });
+      return e.toView();
+    });
+  }
+
+  private async open(schoolId: string, enrolmentId: string): Promise<Enrolment> {
+    const e = await this.find(enrolmentId);
+    if (!e || e.schoolId !== schoolId) throw new NotFoundException('enrolment', enrolmentId);
+    if (!['active', 'pending'].includes(e.status)) throw new ConflictException('enrolment-closed', `This enrolment is ${e.status}.`);
+    return e;
+  }
+
+  async recordResult(enrolmentId: string, test: string | null, passed: boolean, on: LocalDate, byUser: string | null): Promise<EnrolmentView> {
+    return this.tx(async () => {
+      const e = await this.find(enrolmentId);
+      if (!e) throw new NotFoundException('enrolment', enrolmentId);
+      let need: string;
+      switch (String(test)) {
+        case 'written':
+          need = 'written';
+          break;
+        case 'trial':
+          need = 'trial';
+          break;
+        default:
+          throw new InvalidParameterException('test', 'test must be written or trial.');
+      }
+      if (need !== e.stage) throw new BusinessRuleException('stage-out-of-order', `This student isn't at the ${need} stage (they are at ${e.stage}).`);
+      const from = e.stage;
+      let patch: Map<string, unknown>;
+      if (passed) {
+        patch = e.advance(need === 'written' ? 'permit' : 'licensed', on);
+      } else {
+        if (need === 'written') e.failWritten(on);
+        else e.failTrial(on);
+        patch = new Map<string, unknown>([
+          ['result', 'fail'],
+          ['test', need],
+          ['on', on.toString()],
+        ]);
+      }
+      await this.transition(enrolmentId, from, e.stage, patch, byUser);
+      if (need === 'trial') {
+        await this.db.flush();
+        const rows = await this.db.query<{ sat: string; first: string | null }>(
+          "SELECT COUNT(*) AS sat, SUM(CASE WHEN stage = 'licensed' AND trial_attempts = 1 THEN 1 ELSE 0 END) AS first FROM enrolment WHERE school_id = ?::uuid AND trial_attempts > 0",
+          [e.schoolId],
+        );
+        const sat = Number(rows[0].sat);
+        const first = rows[0].first == null ? 0 : Number(rows[0].first);
+        if (sat >= PASS_RATE_MIN_RESULTS) await this.schools.recordPassRate(e.schoolId, javaRound((100.0 * first) / sat));
+      }
+      return e.toView();
+    });
+  }
+
+  async trialBooked(enrolmentId: string, on: LocalDate): Promise<void> {
+    await this.tx(async () => {
+      (await this.find(enrolmentId))?.bookTrial(on);
+    });
+  }
+
+  /** Student file "Record written test fail" / "Record trial fail" (and passes), without a calendar entry. */
+  async result(user: CurrentUser, schoolId: string, enrolmentId: string, test: string | null, passed: boolean): Promise<EnrolmentView> {
+    return this.tx(async () => {
+      user.requireSchool(schoolId, Roles.OFFICE);
+      await this.open(schoolId, enrolmentId);
+      return this.recordResult(enrolmentId, test, passed, this.today(), user.userId);
+    });
+  }
+
+  private async onPaymentRefunded(p: PaymentRefunded) {
+    await this.tx(async () => {
+      (await this.find(p.enrolmentId))?.subtractPaid(p.amount);
+    });
+  }
+
+  /** Money in: keep the enrolment's paid total in step and activate a pending (online) enrolment. */
+  private async onPaymentReceived(p: PaymentReceived) {
+    await this.tx(async () => {
+      (await this.find(p.enrolmentId))?.addPaid(p.amount);
+    });
+  }
+
+  /* ------------------------------- Enrolments API ------------------------------- */
+
+  /** ORDER BY created_at; equal timestamps in primary-key order, as MySQL's index returned them. */
+  private async list(where: Prisma.EnrolmentWhereInput, orderBy: Prisma.EnrolmentOrderByWithRelationInput[] = [{ createdAt: 'asc' }, { id: 'asc' }]): Promise<EnrolmentView[]> {
+    return this.db.tx(async () => (await this.hydrate(await this.db.repo(EnrolmentSchema).findMany({ where, orderBy }))).map((e) => e.toView()), { readOnly: true });
+  }
+
+  async byId(enrolmentId: string): Promise<EnrolmentView | null> {
+    return this.db.tx(async () => (await this.find(enrolmentId))?.toView() ?? null, { readOnly: true });
+  }
+
+  async byIds(ids: Iterable<string>): Promise<EnrolmentView[]> {
+    const list = [...ids];
+    if (list.length === 0) return [];
+    // findAllById: rows in primary-key order, as MySQL (InnoDB) returned an IN list.
+    return this.list({ id: { in: list } }, [{ id: 'asc' }]);
+  }
+
+  ofSchool(schoolId: string) {
+    return this.list({ schoolId });
+  }
+
+  ofStudent(studentId: string) {
+    return this.list({ studentId });
+  }
+
+  ofInstructor(instructorId: string) {
+    return this.list({ instructorId });
+  }
+
+  all() {
+    return this.list({});
+  }
+
+  async rateSkills(enrolmentId: string, skills: Map<string, number | null>): Promise<void> {
+    await this.tx(async () => {
+      for (const [k, v] of skills) {
+        if (!SKILL_KEYS.includes(k) || v == null || v < 0 || v > 5) throw new InvalidParameterException('skills', 'Each skill is rated 0 to 5.');
+      }
+      const e = await this.find(enrolmentId);
+      if (!e) throw new NotFoundException('enrolment', enrolmentId);
+      e.setSkills(skills as Map<string, number>);
+    });
+  }
+
+  /* ------------------------------------------------------------------ */
+
+  private async create(studentId: string, school: SchoolView, pkg: PackageView, preference: string, status: string, channel: string, today: LocalDate): Promise<Enrolment> {
+    const instructor = await this.instructors.assign(school.id, pkg.cls, preference === 'female');
+    if (!instructor) throw new BusinessRuleException('no-instructor', 'This school has no instructor for that course yet.');
+    return this.db.persist(Enrolment.create(studentId, school.id, pkg.id, instructor.id, instructor.branchId, preference, status, channel, today, pkg.price, pkg.lessons));
+  }
+
+  /** DMT cap on new learners per school per calendar month (Asia/Colombo). Serialised per school. */
+  private async checkIntake(schoolId: string, pkg: PackageView) {
+    await this.schools.lock(schoolId);
+    const today = this.today();
+    const from = today.withDayOfMonth(1).atStartOfDay(this.zone.id);
+    const rows = await this.db.query<{ n: string }>(
+      "SELECT COUNT(*) AS n FROM enrolment WHERE school_id = ?::uuid AND status <> 'cancelled' AND created_at >= ? AND created_at < ?",
+      [schoolId, from.toInstant(), from.plusMonths(1).toInstant()],
+    );
+    const count = Number(rows[0].n);
+    const cap = await this.rules.intValue(LicenceRules.NOVICE_MONTHLY_CAP, schoolId, pkg.cls, today);
+    if (count >= cap) throw new BusinessRuleException('intake-cap-reached', `This school has reached its ${cap} new learners for this month. Try again next month.`, { cap, intake: count });
+  }
+
+  private async packageOf(schoolId: string, packageId: string, mustBeVisible: boolean): Promise<PackageView> {
+    const p = await this.packages.byId(packageId);
+    if (!p || p.schoolId !== schoolId || (mustBeVisible && !p.visible)) throw new NotFoundException('package', packageId);
+    return p;
+  }
+
+  private today(): LocalDate {
+    return this.zone.dateOf(this.clock.instant());
+  }
+}
+
+/** Same as the enrolment page: price × percent, rounded to the nearest 500 (half up). */
+export function depositOf(price: Decimal, percent: number, roundTo: Decimal): Decimal {
+  const raw = price.times(percent).dividedBy(100);
+  const rounded = raw.dividedBy(roundTo).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).times(roundTo);
+  return Decimal.min(rounded, price);
+}

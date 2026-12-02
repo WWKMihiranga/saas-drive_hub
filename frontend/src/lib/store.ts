@@ -1,0 +1,230 @@
+"use client";
+/**
+ * One Zustand store the portals read. "mock" mode (default): the in-browser demo, persisted,
+ * every mutation implemented here. "api" mode: `data` is the signed-in area's snapshot from
+ * drivehub-api (see data/portal.ts) and the actions call the API; only preferences persist.
+ * Actions may return a Promise in api mode, so call sites `await` them (harmless in mock mode).
+ */
+import { create } from "zustand";
+import { persist, createJSONStorage } from "zustand/middleware";
+import type { CalEvent, DemoData, Enrolment, EventStatus, Locale, Package, PackageInput, PaymentMethod, Role, Session, Skills, Stage, Student, Vehicle, VehicleInput } from "./types";
+import { buildSeed } from "./seed";
+import { isoDay } from "./dates";
+import { normalizeReg } from "./rules";
+import { USE_API } from "./data/config";
+import { EMPTY_DATA, apiActions } from "./data/portal";
+
+/** Value-returning actions are async in api mode. Void actions may return a Promise too (awaitable). */
+type MaybePromise<T> = T | Promise<T>;
+
+export type ThemePref = "system" | "light" | "dark";
+
+interface State {
+  data: DemoData;
+  seedDay: string;
+  session: Session;
+  locale: Locale;
+  theme: ThemePref;
+  hydrated: boolean;
+}
+
+interface Actions {
+  setRole: (role: Role) => void;
+  setSession: (patch: Partial<Session>) => void;
+  setLocale: (l: Locale) => void;
+  setTheme: (t: ThemePref) => void;
+  resetDemo: () => void;
+  bookLesson: (a: { enrolmentId: string; start: string; minutes?: number; instructorId: string; vehicleId?: string; pickup?: string }) => MaybePromise<CalEvent>;
+  rescheduleEvent: (eventId: string, start: string) => void;
+  cancelEvent: (eventId: string) => void;
+  setAttendance: (eventId: string, status: EventStatus) => void;
+  /** `note` is the instructor's note to the student (stored in api mode). */
+  rateSkills: (enrolmentId: string, skills: Skills, eventId?: string, note?: string) => void;
+  recordPayment: (a: { enrolmentId: string; amount: number; method: PaymentMethod; label?: string }) => MaybePromise<string>;
+  enrol: (a: {
+    student: Omit<Student, "id"> & { id?: string };
+    schoolId: string;
+    /** api mode, online enrolment */
+    schoolSlug?: string;
+    packageId: string;
+    deposit: number;
+    method: PaymentMethod;
+    instructorPreference?: "female" | "any";
+    consent?: boolean;
+  }) => MaybePromise<{ enrolmentId: string; studentId: string; ref?: string }>;
+  setStage: (enrolmentId: string, stage: Stage, patch?: Partial<Enrolment>) => void;
+  setSchoolStatus: (schoolId: string, status: "active" | "pending" | "suspended") => void;
+  toggleVehicleMaintenance: (vehicleId: string) => void;
+  /** Vehicles page: add (no id) or edit a vehicle of the signed-in school. */
+  saveVehicle: (input: VehicleInput, vehicleId?: string) => MaybePromise<Vehicle>;
+  /** Packages page: add (no id) or edit a package of the signed-in school. */
+  savePackage: (input: PackageInput, packageId?: string) => MaybePromise<Package>;
+  addLead: (lead: { name: string; school: string; phone: string; town: string }) => void;
+  /** api mode: reload the signed-in area's data from the API (no-op in mock mode). */
+  refreshPortal: () => void;
+}
+
+const fresh = () => {
+  const now = new Date();
+  // api mode starts empty: each portal loads its own snapshot after sign-in.
+  return { data: USE_API ? EMPTY_DATA : buildSeed(now), seedDay: isoDay(now) };
+};
+
+const DEFAULT_SESSION: Session = { role: "visitor", studentId: "stu-01", schoolId: "sch-01", instructorId: "ins-02" };
+
+let counter = 0;
+const uid = (p: string) => `${p}-${Date.now().toString(36)}${(++counter).toString(36)}`;
+
+export const useDemo = create<State & Actions>()(
+  persist(
+    (set, get) => ({
+      ...fresh(),
+      session: DEFAULT_SESSION,
+      locale: "en",
+      theme: "system",
+      hydrated: false,
+
+      setRole: (role) => set((s) => ({ session: { ...s.session, role } })),
+      setSession: (patch) => set((s) => ({ session: { ...s.session, ...patch } })),
+      setLocale: (locale) => set({ locale }),
+      setTheme: (theme) => set({ theme }),
+      resetDemo: () => set({ ...fresh() }),
+
+      bookLesson: ({ enrolmentId, start, minutes = 60, instructorId, vehicleId, pickup }) => {
+        const { data } = get();
+        const e = data.enrolments.find((x) => x.id === enrolmentId)!;
+        const pkg = data.packages.find((p) => p.id === e.packageId)!;
+        const kind = pkg.cls === "A" ? "Motorcycle" : pkg.cls === "B1" ? "Three-wheeler" : pkg.cls === "C" ? "Heavy vehicle" : "Car";
+        const ev: CalEvent = {
+          id: uid("evt"), schoolId: e.schoolId, type: "lesson", title: `${kind} lesson`, start,
+          end: new Date(new Date(start).getTime() + minutes * 60_000).toISOString(), status: "scheduled",
+          studentId: e.studentId, enrolmentId, instructorId, vehicleId, branchId: e.branchId, pickup,
+        };
+        set({ data: { ...data, events: [...data.events, ev].sort((a, b) => a.start.localeCompare(b.start)) } });
+        return ev;
+      },
+      rescheduleEvent: (eventId, start) =>
+        set(({ data }) => ({
+          data: {
+            ...data,
+            events: data.events.map((ev) => {
+              if (ev.id !== eventId) return ev;
+              const dur = new Date(ev.end).getTime() - new Date(ev.start).getTime();
+              return { ...ev, start, end: new Date(new Date(start).getTime() + dur).toISOString() };
+            }),
+          },
+        })),
+      cancelEvent: (eventId) =>
+        set(({ data }) => ({ data: { ...data, events: data.events.map((ev) => (ev.id === eventId ? { ...ev, status: "cancelled" } : ev)) } })),
+      setAttendance: (eventId, status) =>
+        set(({ data }) => ({ data: { ...data, events: data.events.map((ev) => (ev.id === eventId ? { ...ev, status } : ev)) } })),
+      rateSkills: (enrolmentId, skills, eventId) =>
+        set(({ data }) => ({
+          data: {
+            ...data,
+            enrolments: data.enrolments.map((e) => (e.id === enrolmentId ? { ...e, skills } : e)),
+            events: eventId ? data.events.map((ev) => (ev.id === eventId ? { ...ev, status: "completed" } : ev)) : data.events,
+          },
+        })),
+      recordPayment: ({ enrolmentId, amount, method, label = "Payment" }) => {
+        const ref = `PH-${Math.floor(100000 + Math.random() * 899999)}`;
+        set(({ data }) => {
+          const e = data.enrolments.find((x) => x.id === enrolmentId)!;
+          let remaining = amount;
+          const payments = data.payments.map((p) => {
+            if (p.enrolmentId !== enrolmentId || (p.status !== "due" && p.status !== "overdue") || remaining <= 0) return p;
+            if (remaining >= p.amount) {
+              remaining -= p.amount;
+              return { ...p, status: "paid" as const, method, date: new Date().toISOString(), ref };
+            }
+            const left = p.amount - remaining;
+            remaining = 0;
+            return { ...p, amount: left };
+          });
+          const paidRow = { id: uid("pay"), enrolmentId, schoolId: e.schoolId, studentId: e.studentId, amount, method, date: new Date().toISOString(), status: "paid" as const, ref, label };
+          const merged = payments.some((p) => p.ref === ref) ? payments : [...payments, paidRow];
+          return {
+            data: {
+              ...data,
+              payments: merged,
+              enrolments: data.enrolments.map((x) => (x.id === enrolmentId ? { ...x, paid: Math.min(x.total, x.paid + amount) } : x)),
+            },
+          };
+        });
+        return ref;
+      },
+      enrol: ({ student, schoolId, packageId, deposit, method }) => {
+        const { data } = get();
+        const pkg = data.packages.find((p) => p.id === packageId)!;
+        const studentId = student.id ?? uid("stu");
+        const instructor = data.instructors.find((i) => i.schoolId === schoolId && i.classes.includes(pkg.cls)) ?? data.instructors.find((i) => i.schoolId === schoolId)!;
+        const enrolmentId = uid("enr");
+        const now = new Date();
+        const enrolment: Enrolment = {
+          id: enrolmentId, studentId, schoolId, packageId, instructorId: instructor.id, branchId: instructor.branchId, status: "active", stage: "medical",
+          createdAt: now.toISOString(), medicalDate: isoDay(now), writtenAttempts: 0, trialAttempts: 0, total: pkg.price, paid: deposit, lessonsTotal: pkg.lessons,
+          skills: { mirrors: 0, movingOff: 0, steering: 0, reverseParking: 0, lManoeuvre: 0, roadRules: 0, speed: 0, junctions: 0 },
+        };
+        const students = student.id ? data.students : [...data.students, { ...student, id: studentId } as Student];
+        const pays = [
+          { id: uid("pay"), enrolmentId, schoolId, studentId, amount: deposit, method, date: now.toISOString(), status: "paid" as const, ref: `PH-${Math.floor(100000 + Math.random() * 899999)}`, label: "Deposit" },
+        ];
+        if (pkg.price - deposit > 0)
+          pays.push({ id: uid("pay"), enrolmentId, schoolId, studentId, amount: pkg.price - deposit, method: "card", date: new Date(now.getTime() + 30 * 86400000).toISOString(), status: "due" as never, ref: "—", label: "Balance" });
+        set({ data: { ...data, students, enrolments: [...data.enrolments, enrolment], payments: [...data.payments, ...pays] } });
+        return { enrolmentId, studentId };
+      },
+      setStage: (enrolmentId, stage, patch) =>
+        set(({ data }) => ({ data: { ...data, enrolments: data.enrolments.map((e) => (e.id === enrolmentId ? { ...e, ...patch, stage } : e)) } })),
+      setSchoolStatus: (schoolId, status) =>
+        set(({ data }) => ({ data: { ...data, schools: data.schools.map((s) => (s.id === schoolId ? { ...s, status, verified: status === "active" ? true : s.verified } : s)) } })),
+      toggleVehicleMaintenance: (vehicleId) =>
+        set(({ data }) => ({
+          data: { ...data, vehicles: data.vehicles.map((v) => (v.id === vehicleId ? { ...v, status: v.status === "active" ? "maintenance" : "active" } : v)) },
+        })),
+      saveVehicle: (input, vehicleId) => {
+        const { data, session } = get();
+        const old = data.vehicles.find((v) => v.id === vehicleId);
+        const v: Vehicle = { ...input, reg: normalizeReg(input.reg), model: input.model.trim(), id: old?.id ?? uid("veh"), schoolId: session.schoolId, status: old?.status ?? "active" };
+        set({ data: { ...data, vehicles: old ? data.vehicles.map((x) => (x.id === old.id ? v : x)) : [...data.vehicles, v] } });
+        return v;
+      },
+      savePackage: (input, packageId) => {
+        const { data, session } = get();
+        const old = data.packages.find((p) => p.id === packageId);
+        const p: Package = { ...old, ...input, name: input.name.trim(), id: old?.id ?? uid("pkg"), schoolId: session.schoolId };
+        set({ data: { ...data, packages: old ? data.packages.map((x) => (x.id === old.id ? p : x)) : [...data.packages, p] } });
+        return p;
+      },
+      addLead: (lead) => set(({ data }) => ({ data: { ...data, leads: [...data.leads, { ...lead, id: uid("lead"), createdAt: new Date().toISOString() }] } })),
+
+      refreshPortal: () => {},
+
+      // api mode: the same actions, against drivehub-api.
+      ...(USE_API ? apiActions(set, get) : {}),
+    }),
+    {
+      name: USE_API ? "drivehub-prefs-v1" : "drivehub-demo-v1",
+      version: 1,
+      storage: createJSONStorage(() => {
+        try {
+          return localStorage;
+        } catch {
+          return sessionStorage;
+        }
+      }),
+      skipHydration: true,
+      // api mode keeps only preferences in the browser; data and session come from the API.
+      partialize: (s) => (USE_API ? { locale: s.locale, theme: s.theme } : { data: s.data, seedDay: s.seedDay, session: s.session, locale: s.locale, theme: s.theme }),
+      onRehydrateStorage: () => (state) => {
+        if (!state) return;
+        // Regenerate dated demo data when the stored copy is from an earlier day.
+        if (!USE_API && state.seedDay !== isoDay(new Date())) useDemo.setState({ ...fresh() });
+        useDemo.setState({ hydrated: true });
+      },
+    },
+  ),
+);
+
+/* ------------------------------ Selectors ----------------------------- */
+export const byId = <T extends { id: string }>(arr: T[], id?: string) => (id ? arr.find((x) => x.id === id) : undefined);

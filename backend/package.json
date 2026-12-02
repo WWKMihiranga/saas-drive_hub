@@ -1,0 +1,62 @@
+{
+  "name": "drivehub-api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "DriveHub LK backend API (NestJS + PostgreSQL)",
+  "packageManager": "pnpm@10.33.3",
+  "dependencies": {
+    "@js-joda/core": "^6.3.2",
+    "@js-joda/timezone": "^3.2.1",
+    "@nestjs/common": "^12.5.1",
+    "@nestjs/core": "12.5.1",
+    "@nestjs/platform-express": "^12.5.1",
+    "@nestjs/schedule": "^12.0.4",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "bcryptjs": "^3.0.3",
+    "cookie-parser": "^1.4.7",
+    "cron": "^4.4.0",
+    "decimal.js": "^10.6.0",
+    "express": "^5.3.0",
+    "jose": "^6.2.17",
+    "mysql2": "^3.24.6",
+    "pg": "^8.23.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "swagger-ui-dist": "5.34.0",
+    "uuid": "^14.0.3"
+  },
+  "devDependencies": {
+    "@swc/core": "^1.16.22",
+    "@testcontainers/postgresql": "^12.2.1",
+    "@types/cookie-parser": "^1.4.10",
+    "@types/express": "^5.0.6",
+    "@types/node": "^24.19.2",
+    "@types/pg": "^8.23.1",
+    "@types/supertest": "^7.2.1",
+    "prisma": "7.10.1",
+    "supertest": "^7.3.2",
+    "tsx": "^4.23.15",
+    "typescript": "5.9.3",
+    "unplugin-swc": "^2.0.0",
+    "vitest": "^5.1.0"
+  },
+  "type": "module",
+  "scripts": {
+    "build": "prisma generate && tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "start:dev": "pnpm build && node dist/main.js",
+    "dev": "docker compose up -d postgres && pnpm build && node --enable-source-maps dist/main.js",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "import:mysql": "node dist/tools/mysql-import.js",
+    "parity": "bash tools/parity/run.sh",
+    "postinstall": "prisma generate",
+    "db:pull": "prisma db pull && node tools/prisma-names.mjs && prisma format",
+    "db:generate": "prisma generate",
+    "db:studio": "prisma studio"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

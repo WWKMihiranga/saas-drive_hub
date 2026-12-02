@@ -1,0 +1,532 @@
+@import "tailwindcss";
+/* Only the FlyonUI components we use — keeps the stylesheet small on phones */
+@plugin "flyonui" {
+  themes: false;
+  include: button, badge, input, select, checkbox, radio, switches, textarea, range, radialprogress;
+}
+@import "flyonui/variants.css";
+@source "../../node_modules/flyonui/flyonui.js";
+@custom-variant dark (&:where([data-theme=drivehub-dark], [data-theme=drivehub-dark] *));
+
+/* ------------------------------------------------------------------
+   DriveHub LK — "Signal Yellow & Night Road" design tokens
+   Contrast checked: see plan doc section 7.2
+------------------------------------------------------------------- */
+@plugin "flyonui/theme" {
+  name: "drivehub";
+  default: true;
+  color-scheme: light;
+  --color-base-100: #ffffff;
+  --color-base-200: #f4f5f7;
+  --color-base-300: #e6e8ee;
+  --color-base-content: #161a2b;
+  --color-primary: #ffb800;
+  --color-primary-content: #161a2b;
+  --color-secondary: #161a2b;
+  --color-secondary-content: #ffffff;
+  --color-accent: #f2620f;
+  --color-accent-content: #ffffff;
+  --color-neutral: #161a2b;
+  --color-neutral-content: #ffffff;
+  --color-info: #1d4ed8;
+  --color-info-content: #ffffff;
+  --color-success: #15803d;
+  --color-success-content: #ffffff;
+  --color-warning: #b45309;
+  --color-warning-content: #ffffff;
+  --color-error: #c81e1e;
+  --color-error-content: #ffffff;
+  --radius-selector: 0.5rem;
+  --radius-field: 0.625rem;
+  --radius-box: 1.25rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@plugin "flyonui/theme" {
+  name: "drivehub-dark";
+  color-scheme: dark;
+  --color-base-100: #161a2b;
+  --color-base-200: #0e111b;
+  --color-base-300: #262b40;
+  --color-base-content: #e8eaf0;
+  --color-primary: #ffc233;
+  --color-primary-content: #0e111b;
+  --color-secondary: #262b40;
+  --color-secondary-content: #e8eaf0;
+  --color-accent: #ff8a3d;
+  --color-accent-content: #0e111b;
+  --color-neutral: #e8eaf0;
+  --color-neutral-content: #0e111b;
+  --color-info: #60a5fa;
+  --color-info-content: #0e111b;
+  --color-success: #4ade80;
+  --color-success-content: #0e111b;
+  --color-warning: #fdba74;
+  --color-warning-content: #0e111b;
+  --color-error: #f87171;
+  --color-error-content: #0e111b;
+  --radius-selector: 0.5rem;
+  --radius-field: 0.625rem;
+  --radius-box: 1.25rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+:root {
+  --page: #ffffff;
+  --muted-fg: #565c70;
+  --input-border: #8a90a2;
+  --ink: #161a2b;
+  --band: #161a2b;
+  --band-fg: #ffffff;
+  --accent-text: #c2410c;
+  --ring-a: #ffc400;
+  --ring-b: #ff8a00;
+  --shadow-card: 0 1px 2px rgb(22 26 43 / 0.04), 0 8px 24px rgb(22 26 43 / 0.06);
+  --shadow-float: 0 24px 48px rgb(22 26 43 / 0.1);
+  --header-h: 4rem;
+}
+[data-theme="drivehub-dark"] {
+  --page: #0e111b;
+  --muted-fg: #a3a9bc;
+  --input-border: #767e9c;
+  --ink: #e8eaf0;
+  --band: #161a2b;
+  --band-fg: #e8eaf0;
+  --accent-text: #ff8a3d;
+  --shadow-card: 0 0 0 1px #262b40;
+  --shadow-float: 0 0 0 1px #262b40, 0 24px 48px rgb(0 0 0 / 0.4);
+}
+
+@theme inline {
+  --font-sans: var(--font-inter), "Noto Sans Sinhala Variable", "Noto Sans Tamil Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-montserrat), "Noto Sans Sinhala Variable", "Noto Sans Tamil Variable", ui-sans-serif, sans-serif;
+  --color-page: var(--page);
+  --color-muted: var(--muted-fg);
+  --color-ink: var(--ink);
+  --color-band: var(--band);
+  --color-band-fg: var(--band-fg);
+  --color-accent-text: var(--accent-text);
+  --color-field: var(--input-border);
+  --shadow-card: var(--shadow-card);
+  --shadow-float: var(--shadow-float);
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ------------------------------ Base ------------------------------ */
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+body {
+  background: var(--page);
+  color: var(--color-base-content);
+  font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+::selection {
+  background: #ffb800;
+  color: #161a2b;
+}
+:focus-visible {
+  outline: 2px solid var(--color-base-content);
+  outline-offset: 2px;
+}
+[data-theme="drivehub-dark"] :focus-visible {
+  outline-color: #ffc233;
+}
+
+/* ---------------------------- Type scale --------------------------- */
+.font-heading {
+  font-family: var(--font-heading);
+}
+.t-display {
+  font-family: var(--font-heading);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  font-size: clamp(2.5rem, 6.2vw, 4.75rem);
+  line-height: 0.98;
+}
+.t-h1 {
+  font-family: var(--font-heading);
+  font-weight: 800;
+  font-size: clamp(1.875rem, 3.4vw, 2.5rem);
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+}
+.t-h2 {
+  font-family: var(--font-heading);
+  font-weight: 800;
+  text-transform: uppercase;
+  font-size: clamp(1.5rem, 2.8vw, 2.125rem);
+  line-height: 1.12;
+  letter-spacing: -0.005em;
+}
+.t-h3 {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: clamp(1.125rem, 1.6vw, 1.375rem);
+  line-height: 1.3;
+}
+.t-stat {
+  font-family: var(--font-heading);
+  font-weight: 800;
+  /* scales with the column so "Rs 34.5k" fits a 4-up strip on tablets and a 2-up strip at 320px */
+  font-size: clamp(1.75rem, 3.2vw + 0.5rem, 3rem);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.t-eyebrow {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 0.75rem;
+  line-height: 1rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+/* Sinhala and Tamil have no capitals; letter spacing breaks joined letters */
+:lang(si) :is(.t-display, .t-h2, .t-eyebrow, .uppercase),
+:lang(ta) :is(.t-display, .t-h2, .t-eyebrow, .uppercase) {
+  text-transform: none;
+  letter-spacing: 0;
+}
+:lang(si) body,
+:lang(ta) body {
+  line-height: 1.7;
+}
+:lang(si) .t-display,
+:lang(ta) .t-display {
+  font-size: clamp(2rem, 5vw, 3.75rem);
+  line-height: 1.2;
+}
+
+/* --------------------------- Brand pieces -------------------------- */
+/* Home hero layout, by context:
+   phones   copy → search → visual (search stays in the first screen; ring still peeks in for the splash hand-off)
+   tablets  copy beside the visual, search full-width underneath (room for town + button on one row)
+   desktop  copy and search stacked on the left, visual spanning both rows on the right */
+.hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "copy" "search" "visual";
+  column-gap: 2rem;
+}
+.hero-grid > .hero-copy { grid-area: copy; }
+.hero-grid > .hero-search { grid-area: search; }
+.hero-grid > .hero-visual { grid-area: visual; }
+@media (min-width: 768px) {
+  .hero-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.82fr);
+    grid-template-areas: "copy visual" "search search";
+    align-items: center;
+  }
+}
+@media (min-width: 1024px) {
+  .hero-grid {
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+    grid-template-rows: auto auto;
+    grid-template-areas: "copy visual" "search visual";
+    column-gap: 3.5rem;
+  }
+  .hero-grid > .hero-copy { align-self: end; }
+  .hero-grid > .hero-search { align-self: start; }
+}
+
+/* Home hero headline: sized to its column (container query) so "Driving school" sits on one
+   line from tablet up, and wraps cleanly (no hyphen) on phones. Declared after the :lang rules. */
+.t-display.hero-title {
+  font-size: clamp(2.5rem, 9.4cqi, 4.75rem);
+  line-height: 1.06;
+}
+:lang(si) .t-display.hero-title,
+:lang(ta) .t-display.hero-title {
+  font-size: clamp(2rem, 7cqi, 3.5rem);
+  line-height: 1.2;
+}
+.highlight {
+  background: #ffb800;
+  color: #161a2b;
+  padding: 0 0.18em;
+  border-radius: 4px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+/* In the components layer so utilities (bg-*, ring-*, shadow-*) can still override it;
+   unlayered CSS would beat every Tailwind utility. */
+@layer components {
+  .card-surface {
+    background: var(--color-base-100);
+    border-radius: 1.25rem;
+    box-shadow: var(--shadow-card);
+  }
+}
+.field-border {
+  border-color: var(--input-border);
+}
+.ghost-letter {
+  font-family: var(--font-heading);
+  font-weight: 800;
+  line-height: 0.8;
+  color: var(--color-base-content);
+  opacity: 0.06;
+  user-select: none;
+  pointer-events: none;
+}
+.duotone {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #161a2b;
+}
+.duotone img {
+  filter: grayscale(1) contrast(1.05);
+  mix-blend-mode: luminosity;
+  opacity: 0.85;
+}
+.duotone::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(160deg, rgb(255 184 0 / 0.35), rgb(22 26 43 / 0.15) 60%);
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+.diagonal-top {
+  clip-path: polygon(0 3.5rem, 100% 0, 100% 100%, 0 100%);
+}
+@media (min-width: 1024px) {
+  .diagonal-top {
+    clip-path: polygon(0 6rem, 100% 0, 100% 100%, 0 100%);
+  }
+}
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 800px;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+/* Arrow link (reference R1) */
+.arrow-link {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  white-space: nowrap;
+  gap: 0.75rem;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-base-content);
+}
+.arrow-link svg {
+  color: var(--color-accent);
+  transition: transform 200ms var(--ease-out-soft);
+}
+.arrow-link:hover svg,
+.arrow-link:focus-visible svg {
+  transform: translateX(6px);
+}
+
+/* Lift on hover — desktop pointers only */
+@media (hover: hover) and (pointer: fine) {
+  .lift {
+    transition: transform 200ms var(--ease-out-soft), box-shadow 200ms var(--ease-out-soft);
+  }
+  .lift:hover {
+    transform: translateY(-2px);
+    /* keep a ring-* outline (e.g. a selected card) while lifted */
+    box-shadow: var(--tw-ring-shadow, 0 0 #0000), var(--shadow-float);
+  }
+}
+
+/* Scroll reveal (progressive enhancement; see components/motion/Reveal) */
+.reveal {
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 500ms var(--ease-out-soft), transform 500ms var(--ease-out-soft);
+}
+.reveal.is-in {
+  opacity: 1;
+  transform: none;
+}
+.no-js .reveal,
+.reduce-motion .reveal {
+  opacity: 1;
+  transform: none;
+  transition: none;
+}
+
+/* Spinning hero ring */
+@keyframes ring-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.ring-spin {
+  animation: ring-spin 60s linear infinite;
+}
+.reduce-motion .ring-spin {
+  animation: none;
+}
+
+/* Splash (components/splash/Splash). The first frame lives here so the static
+   HTML paints it before JS; motion's inline styles take over from there. */
+.no-js .dh-splash,
+.splash-seen .dh-splash {
+  display: none;
+}
+.dh-splash :is([data-dot], [data-orbit], [data-ring-svg], [data-letter], [data-lk], [data-tag]) {
+  opacity: 0;
+}
+/* Reduced motion: a still, finished composition (ring + wordmark) */
+.reduce-motion .dh-splash :is([data-ring-svg], [data-letter], [data-lk], [data-tag]) {
+  opacity: 1;
+}
+
+/* Route progress bar */
+@keyframes progress-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(0.85);
+  }
+}
+
+/* Skeleton shimmer */
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+.shimmer {
+  position: relative;
+  overflow: hidden;
+  background: var(--color-base-300);
+  border-radius: 0.75rem;
+}
+.shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.35), transparent);
+  animation: shimmer 1.4s infinite;
+}
+.reduce-motion .shimmer::after {
+  animation: none;
+}
+
+/* Animated icon helpers */
+@keyframes icon-wiggle {
+  0%, 100% { transform: rotate(0); }
+  25% { transform: rotate(-12deg); }
+  75% { transform: rotate(10deg); }
+}
+@keyframes icon-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+.icon-hover-wiggle:hover > svg,
+.group:hover .group-hover-wiggle {
+  animation: icon-wiggle 450ms var(--ease-out-soft);
+}
+.icon-pop > svg {
+  animation: icon-pop 400ms var(--ease-out-soft);
+}
+.icon-draw path,
+.icon-draw circle,
+.icon-draw line,
+.icon-draw polyline,
+.icon-draw rect {
+  stroke-dasharray: 60;
+  stroke-dashoffset: 60;
+  animation: icon-draw 700ms var(--ease-out-soft) forwards;
+}
+@keyframes icon-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.reduce-motion .icon-draw :is(path, circle, line, polyline, rect) {
+  animation: none;
+  stroke-dashoffset: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Calendar event colours (plan 7.3): tint + left border + icon */
+.ev-tint {
+  background: color-mix(in oklab, var(--ev) 12%, var(--color-base-100));
+  border-color: var(--ev);
+}
+/* An icon never sits on a tint of its own colour: on the tinted card it takes the text colour
+   (the coloured left border carries the type), or it gets a solid chip of the event colour (.ev-chip). */
+.ev-tint .ev-icon {
+  color: var(--color-base-content);
+}
+.ev-chip {
+  background: var(--ev);
+  color: #ffffff;
+}
+.ev-chip .ev-icon,
+.ev-tint .ev-chip .ev-icon {
+  color: inherit;
+}
+[data-theme="drivehub-dark"] .ev-tint {
+  background: color-mix(in oklab, var(--ev-dark) 16%, var(--color-base-100));
+  border-color: var(--ev-dark);
+}
+[data-theme="drivehub-dark"] .ev-tint .ev-icon {
+  color: var(--color-base-content);
+}
+[data-theme="drivehub-dark"] .ev-chip {
+  background: var(--ev-dark);
+  color: #0e111b;
+}
+[data-theme="drivehub-dark"] .ev-tint .ev-chip .ev-icon {
+  color: inherit;
+}
+.ev-legend .ev-icon { color: var(--ev); }
+[data-theme="drivehub-dark"] .ev-legend .ev-icon { color: var(--ev-dark); }
+
+/* Neutral buttons on surface colour: FlyonUI's default .btn foreground is light */
+.btn.bg-base-100,
+.btn.bg-base-200 {
+  color: var(--color-base-content);
+}
+.badge.bg-base-100,
+.badge.bg-base-200 {
+  color: var(--color-base-content);
+}
