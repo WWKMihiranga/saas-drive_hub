@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cashPosition, collectedByPackage, collections, enrolmentsByMonth, instructorRows, lessonsByWeek, moneyByMonth, profitLossTable, stageCounts, studentsTable } from "./reports";
+import { byMethod, cashPosition, collectedByPackage, collections, enrolmentsByMonth, enrolmentsByPackage, expectedByWeek, feeSummary, instructorRows, lessonsByWeek, moneyByMonth, overdueAging, paceByDay, periodMonths, profitLossTable, stageCounts, studentsTable } from "./reports";
 import { compact, ticksFor } from "../components/charts/ticks";
 import { toCsv, toXlsx } from "./export";
 import type { CalEvent, Enrolment, Expense, Instructor, Package, Payment } from "./types";
@@ -55,11 +55,47 @@ describe("money", () => {
   });
 });
 
+describe("pace, forecast, methods and ageing", () => {
+  it("report periods and the period before", () => {
+    expect(periodMonths("3", now)).toEqual({ months: ["2026-12", "2026-11", "2026-10"], previous: ["2026-09", "2026-08", "2026-07"] });
+    const ytd = periodMonths("ytd", new Date("2026-03-05T09:00:00"));
+    expect(ytd).toEqual({ months: ["2026-03", "2026-02", "2026-01"], previous: ["2025-03", "2025-02", "2025-01"] });
+  });
+
+  it("this month against last month, day by day", () => {
+    const p = paceByDay([pay("a", {}), pay("b", { date: "2026-11-01T10:00:00", amount: 4000 }), pay("c", { date: "2026-11-20T10:00:00", amount: 9000 }), pay("d", { status: "due", date: "2026-12-05T00:00:00" })], now);
+    expect([p.days, p.today, p.thisMonth.length, p.lastMonth.length]).toEqual([31, 10, 10, 31]);
+    expect([p.thisMonth[0], p.thisMonth[1], p.thisMonth[9]]).toEqual([0, 10000, 10000]);
+    expect([p.lastMonth[9], p.lastMonth[29], p.lastMonth[30]]).toEqual([4000, 13000, 13000]);
+    expect([p.ahead, p.change]).toEqual([6000, 150]);
+  });
+
+  it("instalments due per week ahead", () => {
+    const weeks = expectedByWeek(payments, now, 3);
+    expect(weeks.map((w) => [w.start, w.value, w.count])).toEqual([["2026-12-07", 0, 0], ["2026-12-14", 5000, 1], ["2026-12-21", 0, 0]]);
+    expect(weeks[0].label).toBe("This wk");
+  });
+
+  it("paid by method, with shares, and overdue by age", () => {
+    const rows = [...payments, pay("f", { method: "card", amount: 30000 })];
+    expect(byMethod(rows)).toEqual([{ method: "cash", value: 50000, share: 63 }, { method: "card", value: 30000, share: 38 }]);
+    expect(byMethod(rows, ["2026-11"])).toEqual([{ method: "cash", value: 40000, share: 100 }]);
+    const late = overdueAging([...payments, pay("g", { status: "overdue", date: "2026-09-01T00:00:00", amount: 2000 })], now);
+    expect(late.map((b) => [b.key, b.value, b.count])).toEqual([["30", 3000, 1], ["60", 0, 0], ["60+", 2000, 1]]);
+  });
+});
+
 describe("students and instructors", () => {
   const ens = [en("e1", {}), en("e2", { createdAt: "2026-11-20T00:00:00", stage: "licensed", status: "completed" }), en("e3", { status: "cancelled" as Enrolment["status"], stage: "medical" })];
   it("new enrolments per month and students by stage", () => {
     expect(enrolmentsByMonth(["2026-12", "2026-11"], ens)).toEqual([{ month: "2026-11", value: 1 }, { month: "2026-12", value: 2 }]);
     expect(stageCounts(ens).filter((s) => s.value)).toEqual([{ stage: "training", value: 1 }, { stage: "licensed", value: 1 }]);
+  });
+
+  it("enrolments per package and fees still owed", () => {
+    const pkgs = [{ id: "p1" }, { id: "p2" }] as Package[];
+    expect(enrolmentsByPackage(pkgs, [...ens, en("e4", { packageId: "p2", createdAt: "2026-10-01T00:00:00" })], ["2026-12", "2026-11"]).map((x) => [x.id, x.value])).toEqual([["p1", 3]]);
+    expect(feeSummary(ens)).toEqual({ fees: 80000, paid: 20000, owed: 60000, owing: 2 });
   });
 
   it("instructor activity and lessons per week", () => {

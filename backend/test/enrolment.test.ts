@@ -354,3 +354,36 @@ describe('stage dates', () => {
     expect(await col(e, 'medical_date')).toBe(today().toString());
   });
 });
+
+describe('one open course per class at a school', () => {
+  it('online: an unpaid checkout is replaced, a paid course refuses a second one, another class is fine', async () => {
+    const s = await t.signInFresh('077 666 0290');
+    const body = online('Repeat Learner', today().minusYears(24), '200212345670', null, null);
+    const first = (await t.http.post('/api/v1/me/enrolments').set(s.auth).send(body).expect(201)).body;
+    // Left at the payment step, then tried again: the unpaid one goes, the new one stands.
+    const second = (await t.http.post('/api/v1/me/enrolments').set(s.auth).send(body).expect(201)).body;
+    expect(await status(first.enrolmentId)).toBe('cancelled');
+    expect(await status(second.enrolmentId)).toBe('pending');
+    // The old checkout can't be paid any more: nothing is owed on a replaced enrolment.
+    const refreshed = await t.http.post('/api/v1/auth/refresh').set('Cookie', s.refresh!).expect(200);
+    const auth = { Authorization: `Bearer ${refreshed.body.accessToken}` };
+    await t.http.post(`/api/v1/me/payments/${first.payment.paymentId}/complete-local`).set(auth).send({ method: 'card' }).expect(422);
+    await t.http.post(`/api/v1/me/payments/${second.payment.paymentId}/complete-local`).set(auth).send({ method: 'card' }).expect(200);
+
+    const again = await t.http.post('/api/v1/me/enrolments').set(auth).send({ ...body, packageId: CAR_MANUAL }).expect(409);
+    expect(again.body.code).toBe('already-enrolled');
+    expect(again.body.detail).toContain('car course');
+    expect(await status(second.enrolmentId)).toBe('active');
+
+    await t.http.post('/api/v1/me/enrolments').set(auth).send({ ...body, packageId: BIKE }).expect(201);
+  });
+
+  it('desk: a second open course of the same class is refused', async () => {
+    const owner = await t.signIn(OWNER);
+    const walkIn = (packageId: string) => t.http.post(`/api/v1/schools/${LDA}/enrolments`).set(owner.auth).send({ name: 'Desk Repeat', phone: '077 666 0291', packageId, deposit: 5000, method: 'cash' });
+    await walkIn(CAR_MANUAL).expect(201);
+    const r = await walkIn(CAR_AUTO).expect(409);
+    expect(r.body.code).toBe('already-enrolled');
+    await walkIn(BIKE).expect(201);
+  });
+});

@@ -232,3 +232,40 @@ async function payOnline(enrolmentId: string, amount: number, method: PaymentMet
   if (start.checkout.mode !== "local") throw new ApiError(501, "gateway", "Online payments open PayHere in this environment.");
   return (await apiFetch<{ ref: string }>(`/me/payments/${start.paymentId}/complete-local`, { method: "POST", body: JSON.stringify({ method }) })).ref;
 }
+
+/**
+ * Online enrolment in two steps, so a refusal (NIC on another number, intake full…) is shown before
+ * the learner pays and a failed payment can be retried without enrolling twice. Call after the
+ * learner verified their phone (which signed them in).
+ */
+export async function startOnlineEnrolment(body: {
+  schoolSlug: string;
+  packageId: string;
+  name: string;
+  nic: string;
+  dob: string;
+  language: string;
+  instructorPreference: "female" | "any";
+  town?: string;
+  guardianName?: string;
+  guardianPhone?: string;
+  consent: boolean;
+  start: StartPoint;
+  prior?: PriorLicence;
+}): Promise<{ enrolmentId: string; studentId: string; deposit?: number; paymentId?: string }> {
+  const { start: s, prior: p, ...rest } = body;
+  const start = s.startStage !== "medical" ? { startStage: s.startStage, medicalDate: s.medicalDate || null, permitDate: s.startStage === "written" ? null : s.permitDate || null } : {};
+  const prior = p?.category ? { priorCategory: p.category, priorLicenceDate: p.date || null } : {};
+  const r = await apiFetch<{ enrolmentId: string; studentId: string; deposit?: number; payment?: { paymentId: string; amount?: number } }>("/me/enrolments", {
+    method: "POST",
+    body: JSON.stringify({ ...rest, ...start, ...prior }),
+  });
+  // The new enrolment gave this account a student profile: pick up the STUDENT grant.
+  await refresh();
+  return { enrolmentId: r.enrolmentId, studentId: r.studentId, deposit: r.deposit ?? r.payment?.amount, paymentId: r.payment?.paymentId };
+}
+
+/** Pays the deposit started by startOnlineEnrolment (local checkout in this environment). */
+export async function completeDeposit(paymentId: string, method: PaymentMethod): Promise<string> {
+  return (await apiFetch<{ ref: string }>(`/me/payments/${paymentId}/complete-local`, { method: "POST", body: JSON.stringify({ method }) })).ref;
+}

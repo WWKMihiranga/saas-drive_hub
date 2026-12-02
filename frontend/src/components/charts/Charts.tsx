@@ -45,12 +45,12 @@ function column(x: number, base: number, top: number, w: number) {
     : `M${x},${base}V${top - r}Q${x},${top} ${x + r},${top}H${x + w - r}Q${x + w},${top} ${x + w},${top - r}V${base}Z`;
 }
 
-export function Legend({ items, className }: { items: { label: string; color: string }[]; className?: string }) {
+export function Legend({ items, className }: { items: { label: string; color: string; line?: boolean }[]; className?: string }) {
   return (
     <ul className={cn("flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted", className)}>
       {items.map((i) => (
         <li key={i.label} className="inline-flex items-center gap-1.5">
-          <span className="size-2.5 rounded-[3px]" style={{ background: i.color }} aria-hidden />
+          <span className={i.line ? "h-0.5 w-3.5 rounded-full" : "size-2.5 rounded-[3px]"} style={{ background: i.color }} aria-hidden />
           {i.label}
         </li>
       ))}
@@ -80,11 +80,13 @@ const TipRow = ({ color, label, value }: { color?: string; label: string; value:
 
 /**
  * Columns per category (one or two series side by side). `extra(i)` adds rows to the tooltip, e.g.
- * profit for the month. The last category can be emphasised (`currentLabel`, e.g. "so far").
+ * profit for the month. `line` draws one more series of the same unit as a line over the columns
+ * (e.g. profit, on the same axis: never a second scale).
  */
 export function ColumnChart({
   labels,
   series,
+  line,
   format,
   height = 220,
   title,
@@ -93,6 +95,7 @@ export function ColumnChart({
 }: {
   labels: string[];
   series: Series[];
+  line?: Series;
   format: (n: number) => string;
   height?: number;
   /** For the hidden table and the chart's accessible name. */
@@ -104,9 +107,9 @@ export function ColumnChart({
   const [ref, width] = useWidth<HTMLDivElement>();
   const [active, setActive] = useState<number | null>(null);
   const id = useId();
-  const all = series.flatMap((s) => s.values);
+  const all = [...series, ...(line ? [line] : [])].flatMap((s) => s.values);
   const ticks = ticksFor(Math.min(0, ...all), Math.max(1, ...all));
-  const big = ticks.at(-1)! >= 10_000;
+  const big = Math.max(Math.abs(ticks[0]), ticks.at(-1)!) >= 10_000;
   const left = big ? 40 : 34;
   const top = 10;
   const bottom = 26;
@@ -123,7 +126,7 @@ export function ColumnChart({
 
   return (
     <figure className="min-w-0">
-      {series.length > 1 && <Legend className="mb-3" items={series} />}
+      {series.length + (line ? 1 : 0) > 1 && <Legend className="mb-3" items={[...series, ...(line ? [{ ...line, line: true }] : [])]} />}
       <div ref={ref} className="relative" style={{ height }} onPointerLeave={() => setActive(null)}>
         {width > 0 && (
           <svg width={width} height={height} role="img" aria-labelledby={`${id}-t`} className="block overflow-visible">
@@ -158,7 +161,7 @@ export function ColumnChart({
                     fill="transparent"
                     tabIndex={0}
                     className="cursor-default outline-none focus-visible:fill-base-content/5"
-                    aria-label={`${label}: ${series.map((s) => `${s.label} ${format(s.values[i] ?? 0)}`).join(", ")}`}
+                    aria-label={`${label}: ${[...series, ...(line ? [line] : [])].map((s) => `${s.label} ${format(s.values[i] ?? 0)}`).join(", ")}`}
                     onPointerEnter={() => setActive(i)}
                     onFocus={() => setActive(i)}
                     onBlur={() => setActive(null)}
@@ -166,6 +169,14 @@ export function ColumnChart({
                 </g>
               );
             })}
+            {line && n > 0 && (
+              <g className="pointer-events-none">
+                <path className="dh-draw" pathLength={1} d={line.values.map((v, i) => `${i ? "L" : "M"}${(left + band * i + band / 2).toFixed(1)},${y(v).toFixed(1)}`).join("")} fill="none" stroke={line.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+                {line.values.map((v, i) => (
+                  <circle key={i} cx={left + band * i + band / 2} cy={y(v)} r={active === i ? 4.5 : 3.5} fill={line.color} stroke="var(--color-base-100)" strokeWidth={2} />
+                ))}
+              </g>
+            )}
           </svg>
         )}
         {active != null && width > 0 && (
@@ -177,6 +188,7 @@ export function ColumnChart({
             {series.map((s) => (
               <TipRow key={s.key} color={s.color} label={s.label} value={format(s.values[active] ?? 0)} />
             ))}
+            {line && <TipRow color={line.color} label={line.label} value={format(line.values[active] ?? 0)} />}
             {extra?.(active).map((r) => (
               <div key={r.label} className="mt-1 border-t border-base-300 pt-1">
                 <TipRow label={r.label} value={r.value} />
@@ -191,7 +203,7 @@ export function ColumnChart({
         <thead>
           <tr>
             <th scope="col">Period</th>
-            {series.map((s) => (
+            {[...series, ...(line ? [line] : [])].map((s) => (
               <th key={s.key} scope="col">
                 {s.label}
               </th>
@@ -202,7 +214,7 @@ export function ColumnChart({
           {labels.map((l, i) => (
             <tr key={l + i}>
               <th scope="row">{l}</th>
-              {series.map((s) => (
+              {[...series, ...(line ? [line] : [])].map((s) => (
                 <td key={s.key}>{format(s.values[i] ?? 0)}</td>
               ))}
             </tr>
@@ -316,7 +328,7 @@ export function MeterList({ rows, color, format, empty = "Nothing yet." }: { row
   const max = Math.max(1, ...rows.map((r) => r.value));
   if (!rows.length) return <p className="text-sm text-muted">{empty}</p>;
   return (
-    <ul className="space-y-3">
+    <ul className="space-y-4">
       {rows.map((r) => {
         const body = (
           <>
@@ -329,8 +341,8 @@ export function MeterList({ rows, color, format, empty = "Nothing yet." }: { row
                 </span>
                 <span className="shrink-0 font-semibold tnum">{format(r.value)}</span>
               </span>
-              <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-base-200" aria-hidden>
-                <span className="dh-grow-x block h-full rounded-full" style={{ width: `${Math.max(2, (r.value / max) * 100)}%`, background: color }} />
+              <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-base-200" aria-hidden>
+                <span className="dh-grow-x block h-full rounded-full" style={{ width: `${r.value > 0 ? Math.max(2, (r.value / max) * 100) : 0}%`, background: color }} />
               </span>
             </span>
           </>
@@ -360,7 +372,7 @@ export function SegmentedBar({ parts, format }: { parts: { key: string; label: s
       <div className="flex h-3 gap-0.5 overflow-hidden rounded-full bg-base-200" role="img" aria-label={parts.map((p) => `${p.label}: ${format(p.value)}`).join(", ")}>
         {total > 0 && parts.filter((p) => p.value > 0).map((p) => <span key={p.key} className={cn("dh-grow-x h-full", bg[p.tone])} style={{ width: `${(p.value / total) * 100}%` }} />)}
       </div>
-      <ul className="mt-4 space-y-2.5">
+      <ul className="mt-5 space-y-3.5">
         {parts.map((p) => (
           <li key={p.key} className="flex items-center gap-3 text-sm">
             <span className={cn("flex size-7 shrink-0 items-center justify-center rounded-lg", bg[p.tone], p.tone === "success" ? "text-success-content" : p.tone === "warning" ? "text-warning-content" : "text-error-content")}>{p.icon}</span>
@@ -373,5 +385,136 @@ export function SegmentedBar({ parts, format }: { parts: { key: string; label: s
         ))}
       </ul>
     </div>
+  );
+}
+
+/**
+ * Several series over the same x steps, on one axis (e.g. this month against last month, day by day).
+ * A series may stop early (this month runs to today). Crosshair tooltip, a legend, the end of each
+ * line marked, and a hidden table. `tip(i)` titles the tooltip.
+ */
+export function LineChart({ labels, series, format, height = 200, title, tip, marks: markAt }: { labels: string[]; series: Series[]; format: (n: number) => string; height?: number; title: string; tip?: (i: number) => string; marks?: number[] }) {
+  const [ref, width] = useWidth<HTMLDivElement>();
+  const [active, setActive] = useState<number | null>(null);
+  const id = useId();
+  const vals = series.flatMap((s) => s.values);
+  const ticks = ticksFor(Math.min(0, ...vals), Math.max(1, ...vals));
+  const big = ticks.at(-1)! >= 10_000;
+  const left = big ? 40 : 34;
+  const top = 12;
+  const bottom = 26;
+  const right = 8;
+  const plotW = Math.max(0, width - left - right);
+  const plotH = height - top - bottom;
+  const lo = ticks[0];
+  const hi = ticks.at(-1)!;
+  const n = labels.length;
+  const x = (i: number) => left + (n > 1 ? (i / (n - 1)) * plotW : plotW / 2);
+  const y = (v: number) => top + plotH - ((v - lo) / (hi - lo)) * plotH;
+  const path = (v: number[]) => v.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p).toFixed(1)}`).join("");
+  const marks = markAt ?? (n > 1 ? [0, Math.round((n - 1) / 3), Math.round(((n - 1) * 2) / 3), n - 1] : [0]);
+  const pick = (clientX: number, el: Element) => {
+    const r = el.getBoundingClientRect();
+    const i = Math.round(((clientX - r.left - left) / Math.max(1, plotW)) * (n - 1));
+    setActive(Math.max(0, Math.min(n - 1, i)));
+  };
+
+  return (
+    <figure className="min-w-0">
+      {series.length > 1 && <Legend className="mb-3" items={series.map((s) => ({ ...s, line: true }))} />}
+      <div ref={ref} className="relative" style={{ height }}>
+        {width > 0 && n > 0 && (
+          <svg
+            width={width}
+            height={height}
+            role="img"
+            aria-labelledby={`${id}-t`}
+            tabIndex={0}
+            className="block overflow-visible outline-none focus-visible:ring-2 focus-visible:ring-base-content/30"
+            onPointerMove={(e) => pick(e.clientX, e.currentTarget)}
+            onPointerLeave={() => setActive(null)}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowLeft") setActive((a) => Math.max(0, (a ?? n) - 1));
+              if (e.key === "ArrowRight") setActive((a) => Math.min(n - 1, (a ?? -1) + 1));
+            }}
+            onBlur={() => setActive(null)}
+          >
+            <title id={`${id}-t`}>{title}</title>
+            {ticks.map((t) => (
+              <g key={t}>
+                <line x1={left} x2={width - right} y1={y(t)} y2={y(t)} stroke="var(--color-base-300)" strokeWidth={1} shapeRendering="crispEdges" />
+                <text x={left - 8} y={y(t)} dy="0.32em" textAnchor="end" className="fill-muted text-[10px] tnum">
+                  {compact(t, big)}
+                </text>
+              </g>
+            ))}
+            {marks.map((i) => (
+              <text key={i} x={x(i)} y={height - 8} textAnchor={i === 0 ? "start" : i === n - 1 ? "end" : "middle"} className="fill-muted text-[10px]">
+                {labels[i]}
+              </text>
+            ))}
+            {active != null && <line x1={x(active)} x2={x(active)} y1={top} y2={top + plotH} stroke="var(--color-base-content)" strokeOpacity={0.25} strokeWidth={1} />}
+            {/* Drawn last series first, so the first (the one that matters) sits on top. */}
+            {[...series].reverse().map((s) => (
+              <g key={s.key}>
+                {s.values.length > 1 && <path className="dh-draw" pathLength={1} d={path(s.values)} fill="none" stroke={s.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />}
+                {active != null && s.values[active] != null ? (
+                  <circle cx={x(active)} cy={y(s.values[active])} r={4.5} fill={s.color} stroke="var(--color-base-100)" strokeWidth={2} />
+                ) : (
+                  active == null && s.values.length > 0 && <circle cx={x(s.values.length - 1)} cy={y(s.values.at(-1)!)} r={4.5} fill={s.color} stroke="var(--color-base-100)" strokeWidth={2} />
+                )}
+              </g>
+            ))}
+          </svg>
+        )}
+        {active != null && width > 0 && (
+          <Tooltip x={x(active)} width={width}>
+            <p className="mb-1 font-semibold text-base-content">{tip ? tip(active) : labels[active]}</p>
+            {series.map((s) => (s.values[active] != null ? <TipRow key={s.key} color={s.color} label={s.label} value={format(s.values[active])} /> : null))}
+          </Tooltip>
+        )}
+      </div>
+      <div className="sr-only">
+        <table>
+          <caption>{title}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Day</th>
+              {series.map((s) => (
+                <th key={s.key} scope="col">
+                  {s.label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {labels.map((l, i) => (
+              <tr key={l + i}>
+                <th scope="row">{l}</th>
+                {series.map((s) => (
+                  <td key={s.key}>{s.values[i] != null ? format(s.values[i]) : "—"}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </figure>
+  );
+}
+
+/** A tiny trend line for a stat tile. Decorative: the tile's text carries the figure. */
+export function Sparkline({ values, color, className }: { values: number[]; color: string; className?: string }) {
+  if (values.length < 2) return null;
+  const lo = Math.min(...values);
+  const hi = Math.max(...values);
+  const span = hi - lo || 1;
+  const pts = values.map((v, i) => `${((i / (values.length - 1)) * 100).toFixed(2)},${(26 - ((v - lo) / span) * 24).toFixed(2)}`);
+  const line = `M${pts.join("L")}`;
+  return (
+    <svg viewBox="0 0 100 28" preserveAspectRatio="none" className={cn("block h-7 w-full overflow-visible", className)} aria-hidden>
+      <path d={`${line}L100,28L0,28Z`} fill={color} opacity={0.1} />
+      <path d={line} fill="none" stroke={color} strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+    </svg>
   );
 }

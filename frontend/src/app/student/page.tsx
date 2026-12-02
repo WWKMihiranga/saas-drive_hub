@@ -15,7 +15,17 @@ import { cn, fmtDate, fmtDay, fmtRange, rs } from "@/lib/format";
 
 export default function StudentHome() {
   const t = useT();
-  const { data, student, enrolments, events, deadlines, primary, dates } = useStudentView();
+  const { data, student, enrolments, courses, events, deadlines, primary, dates } = useStudentView();
+  // The medical and permit belong to the learner, not the course: one row each, however many courses.
+  const keyDates = Object.values(
+    deadlines
+      .filter((d) => d.daysLeft >= 0)
+      .reduce<Record<string, (typeof deadlines)[number] & { schools: Set<string> }>>((acc, d) => {
+        const k = `${d.kind}-${fmtDate(d.date)}`;
+        (acc[k] ??= { ...d, schools: new Set() }).schools.add(d.schoolId);
+        return acc;
+      }, {}),
+  ).slice(0, 3);
   const now = new Date();
   const upcoming = useMemo(() => events.filter((e) => new Date(e.end) > now && e.status === "scheduled").slice(0, 4), [events]); // eslint-disable-line react-hooks/exhaustive-deps
   const next = upcoming[0];
@@ -111,10 +121,7 @@ export default function StudentHome() {
           <Reveal delay={60}>
             <Card title={t("student.keyDates")}>
               <ul className="space-y-3">
-                {deadlines
-                  .filter((d) => d.daysLeft >= 0)
-                  .slice(0, 3)
-                  .map((d) => (
+                {keyDates.map((d) => (
                     <li key={d.id} className="flex items-center gap-3">
                       <span className={cn("flex size-10 shrink-0 flex-col items-center justify-center rounded-xl text-center leading-none", d.daysLeft <= 14 ? "bg-warning text-warning-content" : "bg-base-200")}>
                         <span className="font-heading text-sm font-extrabold">{d.daysLeft === 0 ? "Now" : d.daysLeft}</span>
@@ -123,7 +130,8 @@ export default function StudentHome() {
                       <div className="min-w-0 text-sm">
                         <p className="font-semibold">{d.kind === "earliestTrial" ? "Earliest trial date" : d.kind === "permit" ? "Learner's permit expires" : "Medical expires"}</p>
                         <p className="text-muted">
-                          {fmtDate(d.date)} · {data.schools.find((s) => s.id === d.schoolId)?.name.split(" ").slice(0, 2).join(" ")}
+                          {fmtDate(d.date)} ·{" "}
+                          {d.schools.size > 1 ? "All your courses" : data.schools.find((s) => s.id === d.schoolId)?.name.split(" ").slice(0, 2).join(" ")}
                         </p>
                       </div>
                     </li>
@@ -155,20 +163,28 @@ export default function StudentHome() {
         </div>
       </div>
 
-      {enrolments.length > 1 && (
+      {courses.length > 1 && (
         <Reveal>
-          <Card title="Your schools">
+          <Card title="Your courses">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {enrolments.map((e) => {
+              {courses.map((e) => {
                 const s = data.schools.find((x) => x.id === e.schoolId)!;
                 const p = data.packages.find((x) => x.id === e.packageId)!;
+                // Each course opens its own licence journey; one whose deposit isn't paid opens Payments.
+                const unpaid = e.status === "pending";
                 return (
-                  <Link key={e.id} href={`/schools/${s.slug}/`} className="flex items-center gap-3 rounded-2xl border border-base-300 p-3 hover:bg-base-200">
+                  <Link
+                    key={e.id}
+                    href={unpaid ? "/student/payments/" : `/student/journey/#course-${e.id}`}
+                    className="flex items-center gap-3 rounded-2xl border border-base-300 p-3 hover:bg-base-200"
+                  >
                     <SchoolMark monogram={s.monogram} hue={s.hue} size="sm" />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold">{s.name}</p>
+                      <p className="truncate text-sm font-semibold">
+                        {packageTitle(p)} <span className="font-normal text-muted">· {s.name}</span>
+                      </p>
                       <p className="text-xs text-muted">
-                        {packageTitle(p)} · {t(`stage.${e.stage}` as never)}
+                        {unpaid ? <span className="font-semibold text-accent-text">Deposit not paid</span> : e.status === "completed" ? "Completed" : t(`stage.${e.stage}` as never)}
                       </p>
                     </div>
                     <ArrowRight className="size-4 text-accent" aria-hidden />

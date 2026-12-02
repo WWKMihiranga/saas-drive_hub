@@ -19,12 +19,12 @@ const CHECKLIST: Record<Stage, string[]> = {
 };
 
 export default function JourneyPage() {
-  const { data, student, enrolments } = useStudentView();
+  const { data, student, courses } = useStudentView();
   return (
     <>
       <PageHeader eyebrow="Medical → licence" title="Licence journey" sub="Every DMT date worked out for you, per vehicle class." />
       <div className="space-y-6">
-        {enrolments.map((e) => {
+        {courses.map((e) => {
           const s = data.schools.find((x) => x.id === e.schoolId)!;
           const p = data.packages.find((x) => x.id === e.packageId)!;
           const d = computeLicenceDates(e, student, isHeavy(data.packages.find((x) => x.id === e.packageId) ?? { cls: "B" }));
@@ -44,89 +44,95 @@ export default function JourneyPage() {
             ["Trial booked", e.trialDate, "DMT practical trial"],
           ];
           return (
-            <Card key={e.id} title={`${packageTitle(p)} · ${s.name}`}>
-              <StageTracker stage={e.stage} startStage={e.startStage} dates={{ medical: e.medicalDate, written: e.writtenDate, permit: e.permitDate, trial: e.trialDate, licensed: e.licensedDate }} />
-              {(e.stage === "written" || e.stage === "trial") && (() => {
-                const r = retakeState(e, e.stage);
-                if (!r.lastFail) return null;
-                const name = e.stage === "written" ? "written test" : "trial";
-                return (
-                  <div className="mt-6 rounded-2xl border border-warning/40 bg-warning/10 p-4 text-sm text-base-content">
-                    <p className="font-semibold">
-                      Not passed on {fmtDate(`${r.lastFail.on}T00:00:00`)} — that&apos;s part of learning to drive.
-                    </p>
-                    <p className="mt-1">
-                      {r.limit
-                        ? `That was the last attempt on this application. ${s.name} will help you re-apply to the DMT.`
-                        : `You can re-sit the ${name} from ${fmtDate(`${r.retakeFrom}T00:00:00`)} (${r.left} of ${r.allowed} attempts left). The DMT re-sit fee is ${rs(r.fee)}.`}
-                    </p>
-                    {r.lastFail.faults.length > 0 && (
-                      <div className="mt-3">
-                        <p className="text-xs font-semibold uppercase tracking-wide text-muted">Practise before your re-trial</p>
-                        <ul className="mt-1.5 flex flex-wrap gap-1.5">
-                          {r.lastFail.faults.map((f) => (
-                            <li key={f} className="rounded-full bg-base-100 px-2.5 py-1 text-xs font-medium">
-                              {SKILL_LABEL[f]}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                  </div>
-                );
-              })()}
-              {(e.attempts?.length ?? 0) > 0 && (
-                <div className="mt-6">
-                  <p className="t-eyebrow mb-3 text-muted">Your attempts</p>
-                  <AttemptHistory enrolment={e} />
-                </div>
-              )}
-              <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
-                <div>
-                  <p className="t-eyebrow text-muted">Key dates</p>
-                  <dl className="mt-3 divide-y divide-base-300 rounded-2xl border border-base-300">
-                    {rows
-                      .filter(([, v]) => v)
-                      .map(([k, v, note]) => {
-                        const future = new Date(v!) > new Date();
-                        return (
-                          <div key={k} className="flex items-center justify-between gap-4 px-4 py-3">
-                            <div>
-                              <dt className="text-sm font-medium">{k}</dt>
-                              <dd className="text-xs text-muted">{note}</dd>
-                            </div>
-                            <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-sm font-semibold tnum", future ? "bg-primary/20" : "bg-base-200")}>{fmtDate(v!)}</span>
+            // Anchored so "Your courses" on the home page opens this course.
+            <div key={e.id} id={`course-${e.id}`} className="scroll-mt-24">
+              <Card title={`${packageTitle(p)} · ${s.name}`}>
+                <StageTracker
+                  stage={e.stage}
+                  startStage={e.startStage}
+                  dates={{ medical: e.medicalDate, written: e.writtenDate, permit: e.permitDate, trial: e.trialDate, licensed: e.licensedDate }}
+                />
+                {(e.stage === "written" || e.stage === "trial") &&
+                  (() => {
+                    const r = retakeState(e, e.stage);
+                    if (!r.lastFail) return null;
+                    const name = e.stage === "written" ? "written test" : "trial";
+                    return (
+                      <div className="mt-6 rounded-2xl border border-warning/40 bg-warning/10 p-4 text-sm text-base-content">
+                        <p className="font-semibold">Not passed on {fmtDate(`${r.lastFail.on}T00:00:00`)} — that&apos;s part of learning to drive.</p>
+                        <p className="mt-1">
+                          {r.limit
+                            ? `That was the last attempt on this application. ${s.name} will help you re-apply to the DMT.`
+                            : `You can re-sit the ${name} from ${fmtDate(`${r.retakeFrom}T00:00:00`)} (${r.left} of ${r.allowed} attempts left). The DMT re-sit fee is ${rs(r.fee)}.`}
+                        </p>
+                        {r.lastFail.faults.length > 0 && (
+                          <div className="mt-3">
+                            <p className="text-xs font-semibold uppercase tracking-wide text-muted">Practise before your re-trial</p>
+                            <ul className="mt-1.5 flex flex-wrap gap-1.5">
+                              {r.lastFail.faults.map((f) => (
+                                <li key={f} className="rounded-full bg-base-100 px-2.5 py-1 text-xs font-medium">
+                                  {SKILL_LABEL[f]}
+                                </li>
+                              ))}
+                            </ul>
                           </div>
-                        );
-                      })}
-                  </dl>
+                        )}
+                      </div>
+                    );
+                  })()}
+                {(e.attempts?.length ?? 0) > 0 && (
+                  <div className="mt-6">
+                    <p className="t-eyebrow mb-3 text-muted">Your attempts</p>
+                    <AttemptHistory enrolment={e} />
+                  </div>
+                )}
+                <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
+                  <div>
+                    <p className="t-eyebrow text-muted">Key dates</p>
+                    <dl className="mt-3 divide-y divide-base-300 rounded-2xl border border-base-300">
+                      {rows
+                        .filter(([, v]) => v)
+                        .map(([k, v, note]) => {
+                          const future = new Date(v!) > new Date();
+                          return (
+                            <div key={k} className="flex items-center justify-between gap-4 px-4 py-3">
+                              <div>
+                                <dt className="text-sm font-medium">{k}</dt>
+                                <dd className="text-xs text-muted">{note}</dd>
+                              </div>
+                              <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-sm font-semibold tnum", future ? "bg-primary/20" : "bg-base-200")}>{fmtDate(v!)}</span>
+                            </div>
+                          );
+                        })}
+                    </dl>
+                  </div>
+                  <div>
+                    <p className="t-eyebrow text-muted">What to do now</p>
+                    <ul className="mt-3 space-y-2">
+                      {CHECKLIST[e.stage].map((c, i) => (
+                        <li key={c} className="flex items-start gap-3 rounded-2xl bg-base-200 p-3 text-sm">
+                          {i === 0 && idx > 2 ? <CheckCircle2 className="size-5 shrink-0 text-success" aria-hidden /> : <Circle className="size-5 shrink-0 text-muted" aria-hidden />}
+                          {c}
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="t-eyebrow mt-6 text-muted">Documents</p>
+                    <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      {[
+                        ["NIC", true],
+                        ["Medical certificate", true],
+                        ["Learner's permit", !!e.permitDate],
+                      ].map(([n, ok]) => (
+                        <li key={n as string} className={cn("flex items-center gap-2 rounded-xl border p-3 text-sm", ok ? "border-base-300" : "border-dashed border-base-300 text-muted")}>
+                          <FileText className="size-4" aria-hidden /> {n as string}
+                          {ok ? <CheckCircle2 className="ml-auto size-4 text-success" aria-label="Uploaded" /> : <span className="ml-auto text-xs">Pending</span>}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 </div>
-                <div>
-                  <p className="t-eyebrow text-muted">What to do now</p>
-                  <ul className="mt-3 space-y-2">
-                    {CHECKLIST[e.stage].map((c, i) => (
-                      <li key={c} className="flex items-start gap-3 rounded-2xl bg-base-200 p-3 text-sm">
-                        {i === 0 && idx > 2 ? <CheckCircle2 className="size-5 shrink-0 text-success" aria-hidden /> : <Circle className="size-5 shrink-0 text-muted" aria-hidden />}
-                        {c}
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="t-eyebrow mt-6 text-muted">Documents</p>
-                  <ul className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
-                    {[
-                      ["NIC", true],
-                      ["Medical certificate", true],
-                      ["Learner's permit", !!e.permitDate],
-                    ].map(([n, ok]) => (
-                      <li key={n as string} className={cn("flex items-center gap-2 rounded-xl border p-3 text-sm", ok ? "border-base-300" : "border-dashed border-base-300 text-muted")}>
-                        <FileText className="size-4" aria-hidden /> {n as string}
-                        {ok ? <CheckCircle2 className="ml-auto size-4 text-success" aria-label="Uploaded" /> : <span className="ml-auto text-xs">Pending</span>}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-            </Card>
+              </Card>
+            </div>
           );
         })}
       </div>

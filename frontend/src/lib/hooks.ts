@@ -19,11 +19,14 @@ export function useStudentView() {
       (e) => e.status !== "cancelled" && (e.studentId === student.id || (e.type === "theory" && schoolIds.has(e.schoolId) && e.attendees?.includes(student.id))),
     );
     const payments = data.payments.filter((p) => ids.has(p.enrolmentId));
-    const deadlines = deadlinesFor(data, (e) => e.studentId === student.id);
-    const primary = enrolments.find((e) => e.status === "active") ?? enrolments[0];
+    // Courses still on the go or finished; a cancelled one (e.g. a checkout replaced by a new one) only
+    // lives on in the payment history.
+    const courses = enrolments.filter((e) => e.status !== "cancelled");
+    const deadlines = deadlinesFor(data, (e) => e.studentId === student.id && e.status !== "cancelled");
+    const primary = enrolments.find((e) => e.status === "active") ?? courses[0] ?? enrolments[0];
     const pkg = primary && data.packages.find((p) => p.id === primary.packageId);
     const dates = primary ? computeLicenceDates(primary, student, !!pkg && isHeavy(pkg)) : undefined;
-    return { data, student, enrolments, events, payments, deadlines, primary, dates };
+    return { data, student, enrolments, courses, events, payments, deadlines, primary, dates };
   }, [data, studentId]);
 }
 

@@ -14,8 +14,27 @@ const TABS = [
   { key: "price", icon: Wallet, label: "Price" },
 ] as const;
 
-/** R3-style spec card: colour blob, round icon tabs, label/value list. */
-export function PackageCard({ pkg, hue, onEnrol, selected, cta = "Enrol" }: { pkg: Package; hue: number; onEnrol?: () => void; selected?: boolean; cta?: string }) {
+/**
+ * R3-style spec card: colour blob, round icon tabs, label/value list. With `onSelect` the whole card
+ * is a choice (a radio in a group named `name`): tap anywhere on it; the chosen one says "Selected".
+ */
+export function PackageCard({
+  pkg,
+  hue,
+  onEnrol,
+  onSelect,
+  name = "package",
+  selected,
+  cta = "Enrol",
+}: {
+  pkg: Package;
+  hue: number;
+  onEnrol?: () => void;
+  onSelect?: () => void;
+  name?: string;
+  selected?: boolean;
+  cta?: string;
+}) {
   const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("details");
   const deposit = Math.round((pkg.price * 0.3) / 500) * 500;
   const rows: [string, string][] =
@@ -37,18 +56,32 @@ export function PackageCard({ pkg, hue, onEnrol, selected, cta = "Enrol" }: { pk
             ["Instalments", pkg.instalments ? "Up to 3, no extra fee" : "Pay in full"],
           ];
   return (
-    <article className={cn("card-surface lift relative flex flex-col overflow-hidden", selected && "shadow-card ring-2 ring-primary")}>
+    <article
+      className={cn(
+        "card-surface lift relative flex w-full flex-col overflow-hidden",
+        selected && "shadow-card ring-2 ring-primary",
+        onSelect && "cursor-pointer has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-base-content",
+      )}
+      // The info tabs stay usable inside a selectable card; anywhere else on it chooses it.
+      onClick={onSelect ? (e) => !(e.target as HTMLElement).closest("[role=tab]") && onSelect() : undefined}
+    >
+      {onSelect && (
+        <input
+          type="radio"
+          name={name}
+          className="sr-only"
+          checked={!!selected}
+          onChange={onSelect}
+          aria-label={`${packageTitle(pkg)} ${pkg.transmission === "auto" ? "automatic" : "manual"}, ${rs(pkg.price)}`}
+        />
+      )}
       {/* Flow layout (not absolute corners) so long class names like "Three-wheeler" never run under the icon. */}
       <div className="@container relative flex h-44 flex-col justify-between gap-2 overflow-hidden p-5">
         {/* The school's colour: a light tint behind navy text, a deep tint behind light text in dark mode */}
         <div className="absolute -left-10 -top-24 size-72 rounded-full dark:hidden" style={{ background: `oklch(0.9 0.08 ${hue})` }} aria-hidden />
         <div className="absolute -left-10 -top-24 hidden size-72 rounded-full dark:block" style={{ background: `oklch(0.36 0.07 ${hue})` }} aria-hidden />
         <div className="relative flex items-start justify-between gap-3">
-          {pkg.popular ? (
-            <span className="rounded-[4px] bg-[#161a2b] px-2 py-0.5 text-[0.65rem] font-bold uppercase tracking-wider text-primary">Most chosen</span>
-          ) : (
-            <span aria-hidden />
-          )}
+          {pkg.popular ? <span className="rounded-[4px] bg-[#161a2b] px-2 py-0.5 text-[0.65rem] font-bold uppercase tracking-wider text-primary">Most chosen</span> : <span aria-hidden />}
           {/* Heavy courses show what they are (lorry, bus) rather than a generic heavy vehicle */}
           {isHeavy(pkg) ? (
             <CategoryIcon code={categoriesOf(pkg).find((c) => HEAVY.includes(c)) ?? "C1"} className="size-14 shrink-0 text-[#161a2b]/80 @[17rem]:size-16 dark:text-white/80" />
@@ -104,7 +137,12 @@ export function PackageCard({ pkg, hue, onEnrol, selected, cta = "Enrol" }: { pk
             <p className="text-xs text-muted">Total</p>
             <p className="font-heading text-2xl font-extrabold tnum">{rs(pkg.price)}</p>
           </div>
-          {onEnrol && (
+          {onSelect && selected && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#161a2b] px-3 py-1.5 text-xs font-semibold text-primary dark:bg-primary dark:text-[#161a2b]">
+              <Check className="size-3.5" strokeWidth={3} aria-hidden /> Selected
+            </span>
+          )}
+          {onEnrol && !onSelect && (
             <button onClick={onEnrol} className="btn btn-primary h-11 rounded-xl px-5">
               {selected ? <Check className="size-4" aria-hidden /> : <BookOpen className="size-4" aria-hidden />}
               {selected ? "Selected" : cta}

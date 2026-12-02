@@ -5,12 +5,13 @@ import { USE_API } from "@/lib/data/config";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
-  ArrowDown, ArrowDownUp, ArrowUp, Banknote, BellRing, CalendarRange, CircleDollarSign, Clock, CreditCard, FileDown, FileSpreadsheet, FileText, Landmark,
-  QrCode, Search, Smartphone, TriangleAlert, Wallet,
+  ArrowDown, ArrowDownUp, ArrowUp, BellRing, CalendarRange, CircleDollarSign, Clock, FileDown, FileSpreadsheet, FileText,
+  Search, TriangleAlert, Wallet,
 } from "lucide-react";
 import { useSchoolView } from "@/lib/hooks";
 import { KpiTile, PageHeader, StatusBadge } from "@/components/domain/portal";
 import { PersonAvatar } from "@/components/ui/Brand";
+import { METHOD_ICON } from "@/components/domain/bits";
 import { Menu, MenuAction } from "@/components/ui/Popover";
 import { Select } from "@/components/ui/Select";
 import { toast } from "@/components/ui/Toast";
@@ -19,7 +20,6 @@ import { isoDay } from "@/lib/dates";
 import { PERIOD_LABEL, filterPayments, paymentTotals, paymentsTable, periodRange, sortPayments, type PaySort, type PayStatus, type Period, type SortKey } from "@/lib/payments";
 import type { Payment, PaymentMethod } from "@/lib/types";
 
-const METHOD_ICON: Record<PaymentMethod, typeof Banknote> = { cash: Banknote, bank: Landmark, card: CreditCard, lankaqr: QrCode, ezcash: Smartphone };
 const STATUS_LABEL: Record<Payment["status"], string> = { paid: "Paid", due: "Due", overdue: "Overdue", refunded: "Refunded" };
 
 /** Phones: the column headers become one "Sort by" dropdown. */

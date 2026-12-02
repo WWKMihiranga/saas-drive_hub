@@ -1,10 +1,13 @@
 "use client";
 import Link from "next/link";
-import { ArrowRight, BadgeCheck, Bike, Bus, Car, MapPin, Star, Venus } from "lucide-react";
+import { ArrowRight, BadgeCheck, Banknote, Bike, Bus, Car, CreditCard, Landmark, MapPin, QrCode, Smartphone, Star, Venus } from "lucide-react";
 import { cn, rs } from "@/lib/format";
-import type { SchoolSummary, VehicleClass } from "@/lib/types";
+import type { PaymentMethod, SchoolSummary, VehicleClass } from "@/lib/types";
 import { SchoolMark } from "@/components/ui/Brand";
 import { useT, type I18nKey } from "@/lib/i18n";
+
+/** How a payment was made (Payments page, dashboard, reports). */
+export const METHOD_ICON: Record<PaymentMethod, typeof Car> = { cash: Banknote, bank: Landmark, card: CreditCard, lankaqr: QrCode, ezcash: Smartphone };
 
 export function ArrowLink({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) {
   return (

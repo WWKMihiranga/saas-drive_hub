@@ -4,18 +4,48 @@ import { CreditCard, Loader2, Lock, QrCode, Smartphone } from "lucide-react";
 import type { PaymentMethod } from "@/lib/types";
 import { cn, rs } from "@/lib/format";
 
-const METHODS: { id: PaymentMethod; label: string; sub: string; icon: typeof CreditCard }[] = [
-  { id: "card", label: "Card", sub: "Visa, Mastercard, Amex", icon: CreditCard },
-  { id: "lankaqr", label: "LankaQR", sub: "Scan with any banking app", icon: QrCode },
+export const PAY_METHODS: {
+  id: PaymentMethod;
+  label: string;
+  sub: string;
+  icon: typeof CreditCard;
+}[] = [
+  {
+    id: "card",
+    label: "Card",
+    sub: "Visa, Mastercard, Amex",
+    icon: CreditCard,
+  },
+  {
+    id: "lankaqr",
+    label: "LankaQR",
+    sub: "Scan with any banking app",
+    icon: QrCode,
+  },
   { id: "ezcash", label: "eZ Cash", sub: "Mobile wallet", icon: Smartphone },
 ];
 
 /**
  * Demo checkout in the shape of a PayHere hosted page. Clearly labelled as a
- * demo; collects no real card data.
+ * demo; collects no real card data. Pass `method`/`onMethodChange` and leave out `onPaid` when the
+ * page has its own Pay button (the enrolment step bar keeps it on screen).
  */
-export function MockPayHere({ amount, merchant, onPaid }: { amount: number; merchant: string; onPaid: (m: PaymentMethod) => void }) {
-  const [method, setMethod] = useState<PaymentMethod>("card");
+export function MockPayHere({
+  amount,
+  merchant,
+  onPaid,
+  method: controlled,
+  onMethodChange,
+}: {
+  amount: number;
+  merchant: string;
+  onPaid?: (m: PaymentMethod) => void | Promise<void>;
+  method?: PaymentMethod;
+  onMethodChange?: (m: PaymentMethod) => void;
+}) {
+  const [own, setOwn] = useState<PaymentMethod>("card");
+  const method = controlled ?? own;
+  const setMethod = onMethodChange ?? setOwn;
   const [busy, setBusy] = useState(false);
   return (
     <div className="overflow-hidden rounded-2xl border border-base-300">
@@ -28,7 +58,7 @@ export function MockPayHere({ amount, merchant, onPaid }: { amount: number; merc
       </div>
       <div className="space-y-2 p-4">
         <p className="text-sm font-medium">Choose how to pay</p>
-        {METHODS.map((m) => (
+        {PAY_METHODS.map((m) => (
           <label
             key={m.id}
             className={cn(
@@ -57,20 +87,20 @@ export function MockPayHere({ amount, merchant, onPaid }: { amount: number; merc
             <p className="text-sm text-muted">Scan with your bank app, then tap Pay to simulate a successful scan.</p>
           </div>
         )}
-        <button
-          className="btn btn-primary mt-2 h-12 w-full rounded-xl text-base"
-          disabled={busy}
-          onClick={() => {
-            setBusy(true);
-            setTimeout(() => {
-              setBusy(false);
-              onPaid(method);
-            }, 1100);
-          }}
-        >
-          {busy ? <Loader2 className="size-5 animate-spin" aria-hidden /> : <Lock className="size-4" aria-hidden />}
-          {busy ? "Processing…" : `Pay ${rs(amount)}`}
-        </button>
+        {onPaid && (
+          <button
+            className="btn btn-primary mt-2 h-12 w-full rounded-xl text-base"
+            disabled={busy}
+            onClick={() => {
+              setBusy(true);
+              // Stays busy until the caller has recorded the payment (so it can't be paid twice).
+              setTimeout(() => void Promise.resolve(onPaid(method)).finally(() => setBusy(false)), 1100);
+            }}
+          >
+            {busy ? <Loader2 className="size-5 animate-spin" aria-hidden /> : <Lock className="size-4" aria-hidden />}
+            {busy ? "Processing…" : `Pay ${rs(amount)}`}
+          </button>
+        )}
         <p className="text-center text-xs text-muted">No real payment is taken in this demo.</p>
       </div>
     </div>
@@ -82,7 +112,11 @@ function FakeQr() {
   return (
     <svg viewBox="0 0 11 11" className="size-24 shrink-0 rounded-lg bg-white p-1.5" aria-hidden shapeRendering="crispEdges">
       {cells.map((c, i) => (c ? <rect key={i} x={i % 11} y={Math.floor(i / 11)} width="1" height="1" fill="#161a2b" /> : null))}
-      {[[0, 0], [8, 0], [0, 8]].map(([x, y]) => (
+      {[
+        [0, 0],
+        [8, 0],
+        [0, 8],
+      ].map(([x, y]) => (
         <g key={`${x}${y}`}>
           <rect x={x} y={y} width="3" height="3" fill="#161a2b" />
           <rect x={x + 0.6} y={y + 0.6} width="1.8" height="1.8" fill="#fff" />

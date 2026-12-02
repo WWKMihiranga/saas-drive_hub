@@ -7,6 +7,7 @@ import { EVENT_COLOR, EVENT_LABEL, SKILL_LABEL, cn, fmtDay, fmtRange } from "@/l
 import { SKILL_KEYS, isTrialReady } from "@/lib/rules";
 import { useDemo } from "@/lib/store";
 import { ClassIcon } from "./bits";
+import { Sparkline } from "@/components/charts/Charts";
 
 export function PageHeader({ eyebrow, title, sub, actions }: { eyebrow?: string; title: string; sub?: React.ReactNode; actions?: React.ReactNode }) {
   return (
@@ -21,13 +22,21 @@ export function PageHeader({ eyebrow, title, sub, actions }: { eyebrow?: string;
   );
 }
 
-export function Card({ children, className, title, action }: { children: React.ReactNode; className?: string; title?: string; action?: React.ReactNode }) {
+/**
+ * A content card. `sub` is a line under the title (aligned with it); `roomy` gives the dashboard and
+ * report cards more padding and a larger gap under the header.
+ */
+export function Card({ children, className, title, sub, action, roomy }: { children: React.ReactNode; className?: string; title?: string; sub?: React.ReactNode; action?: React.ReactNode; roomy?: boolean }) {
   return (
-    <section className={cn("card-surface min-w-0 p-5 sm:p-6", className)}>
+    <section className={cn("card-surface min-w-0", roomy ? "p-5 sm:p-7" : "p-5 sm:p-6", className)}>
       {(title || action) && (
-        <div className="mb-4 flex items-center justify-between gap-3">
-          {title && <h2 className="font-heading text-base font-bold">{title}</h2>}
-          {action}
+        <div className={cn("flex justify-between gap-3", sub ? "items-start" : "items-center", roomy ? "mb-5 sm:mb-6" : "mb-4")}>
+          <div className="min-w-0">
+            {title && <h2 className="font-heading text-base font-bold">{title}</h2>}
+            {sub && <p className="mt-1 text-sm text-muted">{sub}</p>}
+          </div>
+          {/* With a subtitle, the action stays level with the title's line, not the block's middle. */}
+          {action && <div className={cn("shrink-0", !!sub && "flex h-6 items-center")}>{action}</div>}
         </div>
       )}
       {children}
@@ -35,9 +44,39 @@ export function Card({ children, className, title, action }: { children: React.R
   );
 }
 
-export function KpiTile({ label, value, delta, hint, icon: Icon, tone = "default" }: { label: string; value: React.ReactNode; delta?: number; hint?: string; icon?: typeof Car; tone?: "default" | "warning" | "success" }) {
+/** The closing figure of a card (a total), pinned to the card's foot so cards in a row end level. Give the card `flex flex-col`. */
+export function CardTotal({ label, value, tone }: { label: string; value: string; tone?: "error" }) {
   return (
-    <div className="card-surface @container p-4 sm:p-5">
+    <div className="mt-auto pt-6">
+      <div className="flex items-baseline justify-between gap-3 border-t border-base-300 pt-4 text-sm">
+        <span className="text-muted">{label}</span>
+        <span className={cn("shrink-0 font-semibold tnum", tone === "error" && "text-error")}>{value}</span>
+      </div>
+    </div>
+  );
+}
+
+/** A heading for a group of cards on the dashboard and reports. */
+export function SectionHeading({ title, sub, action, className }: { title: string; sub?: string; action?: React.ReactNode; className?: string }) {
+  return (
+    <div className={cn("mb-4 flex items-end justify-between gap-4 sm:mb-5", className)}>
+      <div className="min-w-0">
+        <h2 className="t-h3">{title}</h2>
+        {sub && <p className="mt-1 text-sm text-muted">{sub}</p>}
+      </div>
+      {action && <div className="shrink-0 pb-0.5">{action}</div>}
+    </div>
+  );
+}
+
+/**
+ * A headline figure. `delta` is a % change, green when it moves the good way (`goodWhen: "down"` for
+ * costs); `spark` adds a small trend line under it (decorative: the text carries the figure).
+ */
+export function KpiTile({ label, value, delta, hint, icon: Icon, tone = "default", spark, sparkColor = "var(--viz-in)", goodWhen = "up" }: { label: string; value: React.ReactNode; delta?: number; hint?: string; icon?: typeof Car; tone?: "default" | "warning" | "success"; spark?: number[]; sparkColor?: string; goodWhen?: "up" | "down" }) {
+  const good = delta !== undefined && (goodWhen === "down" ? delta <= 0 : delta >= 0);
+  return (
+    <div className="card-surface @container flex flex-col p-4 sm:p-5">
       <div className="flex items-start justify-between gap-2">
         <p className="text-sm text-muted">{label}</p>
         {Icon && (
@@ -58,13 +97,18 @@ export function KpiTile({ label, value, delta, hint, icon: Icon, tone = "default
       {(delta !== undefined || hint) && (
         <p className="mt-2 flex flex-wrap items-center gap-1 text-xs text-muted">
           {delta !== undefined && (
-            <span className={cn("font-semibold tnum", delta >= 0 ? "text-success" : "text-error")}>
+            <span className={cn("font-semibold tnum", good ? "text-success" : "text-error")}>
               {delta >= 0 ? "+" : "\u2212"}
               {Math.abs(delta)}%
             </span>
           )}
           {hint}
         </p>
+      )}
+      {spark && spark.length > 1 && (
+        <div className="mt-auto pt-3">
+          <Sparkline values={spark} color={sparkColor} />
+        </div>
       )}
     </div>
   );

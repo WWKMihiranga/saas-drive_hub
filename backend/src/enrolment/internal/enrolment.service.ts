@@ -27,6 +27,8 @@ import { Enrolment, EnrolmentSchema } from './enrolment.entity.js';
 
 export const STAGES = ['medical', 'written', 'permit', 'training', 'trial', 'licensed'];
 const NIC = /^(\d{9}[vVxX]|\d{12})$/;
+/** Vehicle classes as learners say them, for messages. */
+const CLASS_NAME: Record<string, string> = { B: 'car', A: 'motorcycle', B1: 'three-wheeler', C: 'heavy vehicle' };
 /** Below this many trial results the school's own (imported) pass rate is kept. */
 const PASS_RATE_MIN_RESULTS = 10;
 
@@ -162,7 +164,6 @@ export class EnrolmentService extends Enrolments implements OnModuleInit {
       const preference = r.instructorPreference === 'female' ? 'female' : 'any';
       const start = await this.startPoint(r, r.dob, school.id, pkg, today);
       const prior = await this.priorLicence(r, r.dob, school.id, pkg, today);
-      await this.checkIntake(school.id, pkg);
       const studentId = await this.learners.findOrCreate({
         name: strip(r.name),
         nic: r.nic,
@@ -175,6 +176,8 @@ export class EnrolmentService extends Enrolments implements OnModuleInit {
         guardian,
         userId: user.userId,
       });
+      await this.oneOpenCourse(studentId, school, pkg, 'online', user.userId);
+      await this.checkIntake(school.id, pkg);
       const e = await this.create(studentId, school, pkg, preference, 'pending', 'online', today);
       if (start) await this.joinAt(e, start, 'online', user.userId);
       if (prior) e.recordPriorLicence(prior.category, prior.date);
@@ -209,9 +212,10 @@ export class EnrolmentService extends Enrolments implements OnModuleInit {
       const today = this.today();
       const start = await this.startPoint(r, r.dob, schoolId, pkg, today);
       const prior = await this.priorLicence(r, r.dob, schoolId, pkg, today);
-      await this.checkIntake(schoolId, pkg);
       const userId = await this.memberships.userIdForPhone(phone);
       const studentId = await this.learners.findOrCreate({ name: strip(r.name), nic: r.nic, dob: r.dob, phone, email: null, language: 'si', gender: null, town: school.town, guardian: null, userId });
+      await this.oneOpenCourse(studentId, school, pkg, 'desk', user.userId);
+      await this.checkIntake(schoolId, pkg);
       const e = await this.create(studentId, school, pkg, 'any', 'active', 'desk', today);
       if (start) await this.joinAt(e, start, 'desk', user.userId);
       if (prior) e.recordPriorLicence(prior.category, prior.date);
@@ -676,6 +680,37 @@ export class EnrolmentService extends Enrolments implements OnModuleInit {
     const patch = e.startAt(start.stage, start.medicalDate, start.permitDate);
     patch.set('declared', declared);
     await this.transition(e.id, 'medical', start.stage, patch, byUser);
+  }
+
+  /**
+   * A learner has one open course per vehicle class at a school: a second car course while the first
+   * is running is a mistake (paid twice, two instructors, two sets of DMT dates). An online enrolment
+   * left unpaid at checkout is replaced instead, so going back and trying again never piles them up.
+   */
+  private async oneOpenCourse(studentId: string, school: SchoolView, pkg: PackageView, channel: 'online' | 'desk', by: string) {
+    await this.schools.lock(school.id);
+    const open = await this.db.query<{ id: string; status: string; paid: string; channel: string }>(
+      "SELECT e.id, e.status, e.paid, e.channel FROM enrolment e JOIN training_package p ON p.id = e.package_id WHERE e.student_id = ?::uuid AND e.school_id = ?::uuid AND p.cls = ? AND e.status IN ('pending', 'active')",
+      [studentId, school.id, pkg.cls],
+    );
+    const abandoned = (r: (typeof open)[number]) => r.status === 'pending' && r.channel === 'online' && new Decimal(r.paid).isZero();
+    if (open.some((r) => !abandoned(r))) {
+      const course = CLASS_NAME[pkg.cls] ?? 'this kind of';
+      throw new ConflictException(
+        'already-enrolled',
+        channel === 'online'
+          ? `You're already enrolled at ${school.name} for a ${course} course. You'll find it on your dashboard.`
+          : `This student already has an open ${course} course here. Open their file instead of enrolling them again.`,
+      );
+    }
+    for (const r of open) {
+      const e = await this.find(r.id);
+      if (!e) continue;
+      e.cancel('Replaced by a new enrolment (the deposit was never paid).');
+      await this.billing.rebalance(e.id, school.id, studentId, new Decimal(0), this.today());
+      await this.events.publish(new EnrolmentCancelled(e.id, school.id, studentId));
+      await this.audit.record('enrolment.replace', 'enrolment', e.id, school.id, { by, channel });
+    }
   }
 
   /** DMT cap on new learners per school per calendar month (Asia/Colombo). Serialised per school. */

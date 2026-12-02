@@ -2,12 +2,12 @@
  * Dashboard and Reports figures: money by month, cash position over time, collections, students by
  * stage and month, instructor activity, and the exported report tables. Pure, unit tested.
  */
-import { addDays, isoDay } from "./dates";
-import { CATEGORY_LABEL, monthLabel, profitByMonth } from "./expenses";
+import { addDays, daysBetween, isoDay, startOfWeek } from "./dates";
+import { CATEGORY_LABEL, monthLabel, profitByMonth, recentMonths } from "./expenses";
 import { STAGES } from "./rules";
 import type { ExportTable } from "./export";
 import type { LedgerRow } from "./cashbook";
-import type { CalEvent, Enrolment, Expense, Instructor, Package, Payment, Stage } from "./types";
+import type { CalEvent, Enrolment, Expense, Instructor, Package, Payment, PaymentMethod, Stage } from "./types";
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -94,6 +94,111 @@ export function collectedByPackage(packages: Package[], payments: Payment[], enr
     .map((pkg) => ({ id: pkg.id, pkg, value: round2(payments.filter((p) => p.status === "paid" && inRange(p) && enrolments.find((e) => e.id === p.enrolmentId)?.packageId === pkg.id).reduce((a, p) => a + p.amount, 0)) }))
     .filter((x) => x.value > 0)
     .sort((a, b) => b.value - a.value);
+}
+
+/* --------------------------- Periods and pace --------------------------- */
+
+export type ReportPeriod = "3" | "6" | "12" | "ytd";
+
+/**
+ * The months (yyyy-mm, this month first) of a report period, and the same number of months just
+ * before it, to compare with. "This year" compares with the same months of last year.
+ */
+export function periodMonths(period: ReportPeriod, now = new Date()): { months: string[]; previous: string[] } {
+  if (period === "ytd") {
+    const months = recentMonths(now.getMonth() + 1, now);
+    return { months, previous: months.map((m) => `${Number(m.slice(0, 4)) - 1}${m.slice(4)}`) };
+  }
+  const n = Number(period);
+  const both = recentMonths(n * 2, now);
+  return { months: both.slice(0, n), previous: both.slice(n) };
+}
+
+/**
+ * Money collected so far this month, day by day, against last month (running totals). `thisMonth`
+ * runs to today; `lastMonth` covers this month's length (a shorter last month holds its total).
+ * `ahead` is how far this month is ahead of last month on the same day of the month.
+ */
+export function paceByDay(payments: Payment[], now = new Date()) {
+  const y = now.getFullYear(), m = now.getMonth();
+  const days = new Date(y, m + 1, 0).getDate();
+  const lastDays = new Date(y, m, 0).getDate();
+  const today = now.getDate();
+  const running = (year: number, month: number, upTo: number, length: number) => {
+    const key = isoDay(new Date(year, month, 1)).slice(0, 7);
+    const perDay = Array.from({ length: upTo }, () => 0);
+    for (const p of payments) {
+      if (p.status !== "paid") continue;
+      const d = isoDay(p.date);
+      if (d.slice(0, 7) !== key) continue;
+      const day = Number(d.slice(8));
+      if (day <= upTo) perDay[day - 1] += p.amount;
+    }
+    const out: number[] = [];
+    perDay.forEach((v, i) => out.push(round2((out[i - 1] ?? 0) + v)));
+    while (out.length < length) out.push(out.at(-1) ?? 0);
+    return out;
+  };
+  const thisMonth = running(y, m, today, today);
+  const lastMonth = running(y, m - 1, Math.min(lastDays, days), days);
+  const now$ = thisMonth.at(-1) ?? 0;
+  const then$ = lastMonth[today - 1] ?? 0;
+  return { days, today, thisMonth, lastMonth, ahead: round2(now$ - then$), change: then$ > 0 ? Math.round(((now$ - then$) / then$) * 100) : undefined };
+}
+
+/** Instalments falling due in each of the next `weeks` weeks (from this week's Monday); overdue ones are counted apart. */
+export function expectedByWeek(payments: Payment[], now = new Date(), weeks = 6) {
+  const start = startOfWeek(now);
+  return Array.from({ length: weeks }, (_, i) => {
+    const s = addDays(start, i * 7);
+    const e = addDays(s, 7);
+    const rows = payments.filter((p) => p.status === "due" && new Date(p.date) >= s && new Date(p.date) < e);
+    return { start: isoDay(s), label: i === 0 ? "This wk" : s.toLocaleDateString("en-GB", { day: "numeric", month: "short" }), value: round2(rows.reduce((a, p) => a + p.amount, 0)), count: rows.length };
+  });
+}
+
+/** Paid money by payment method within `months` (all time when omitted), largest first, with each method's share. */
+export function byMethod(payments: Payment[], months?: string[]) {
+  const by = new Map<PaymentMethod, number>();
+  for (const p of payments) {
+    if (p.status !== "paid" || (months && !months.includes(isoDay(p.date).slice(0, 7)))) continue;
+    by.set(p.method, round2((by.get(p.method) ?? 0) + p.amount));
+  }
+  const total = [...by.values()].reduce((a, v) => a + v, 0);
+  return [...by.entries()].map(([method, value]) => ({ method, value, share: total > 0 ? Math.round((value / total) * 100) : 0 })).sort((a, b) => b.value - a.value);
+}
+
+/** Overdue money by how late it is. */
+export function overdueAging(payments: Payment[], now = new Date()) {
+  const buckets = [
+    { key: "30", label: "1–30 days", max: 30 },
+    { key: "60", label: "31–60 days", max: 60 },
+    { key: "60+", label: "Over 60 days", max: Infinity },
+  ].map((b) => ({ ...b, value: 0, count: 0 }));
+  for (const p of payments) {
+    if (p.status !== "overdue") continue;
+    const late = Math.max(0, daysBetween(p.date, now));
+    const b = buckets.find((x) => late <= x.max)!;
+    b.value = round2(b.value + p.amount);
+    b.count++;
+  }
+  return buckets.map(({ key, label, value, count }) => ({ key, label, value, count }));
+}
+
+/** New enrolments per package within `months`, most first. */
+export function enrolmentsByPackage(packages: Package[], enrolments: Enrolment[], months: string[]) {
+  return packages
+    .map((pkg) => ({ id: pkg.id, pkg, value: enrolments.filter((e) => e.packageId === pkg.id && months.includes(isoDay(e.createdAt).slice(0, 7))).length }))
+    .filter((x) => x.value > 0)
+    .sort((a, b) => b.value - a.value);
+}
+
+/** Course fees of current and finished enrolments: paid so far and still owed. */
+export function feeSummary(enrolments: Enrolment[]) {
+  const live = enrolments.filter((e) => e.status === "active" || e.status === "completed");
+  const fees = round2(live.reduce((a, e) => a + e.total, 0));
+  const paid = round2(live.reduce((a, e) => a + Math.min(e.paid, e.total), 0));
+  return { fees, paid, owed: round2(fees - paid), owing: live.filter((e) => e.total - e.paid > 0).length };
 }
 
 /* ------------------------------ Exports ------------------------------ */

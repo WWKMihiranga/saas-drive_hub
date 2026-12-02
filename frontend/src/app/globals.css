@@ -288,6 +288,15 @@ body {
 .field-border {
   border-color: var(--input-border);
 }
+/* A field with an error shows it on the border too (and in the focus ring), not only in the message. */
+.field-border[aria-invalid="true"],
+.field-border:has([aria-invalid="true"]) {
+  border-color: var(--color-error);
+  --input-color: var(--color-error);
+}
+.field-border[aria-invalid="true"]:focus-visible {
+  outline-color: var(--color-error);
+}
 /* Number fields look like the other fields: no browser spin arrows (arrow keys still step the value). */
 input.input[type="number"] {
   appearance: textfield;
@@ -666,4 +675,33 @@ input.input[type="month"]::-webkit-date-and-time-value {
   .dh-grow-x {
     animation: none;
   }
+}
+
+/* Chart lines draw in once, left to right (paths carry pathLength="1"). */
+.dh-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: dh-draw 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+@keyframes dh-draw {
+  to { stroke-dashoffset: 0; }
+}
+.reduce-motion .dh-draw {
+  animation: none;
+  stroke-dashoffset: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dh-draw {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Charts on the navy band (dashboard hero): grid, axis text and tooltip take the band's colours. */
+.on-band {
+  --color-base-100: #1e2335;
+  --color-base-200: rgb(255 255 255 / 0.06);
+  --color-base-300: rgb(255 255 255 / 0.12);
+  --color-base-content: #ffffff;
+  --muted-fg: rgb(255 255 255 / 0.62);
 }
