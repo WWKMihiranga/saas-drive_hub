@@ -2,7 +2,7 @@
  * Business rules shared by the mock adapter and (later) the real API.
  * Pure functions — unit tested in rules.test.ts.
  */
-import type { CalEvent, DemoData, Enrolment, Skills, SkillKey, Stage, StartPoint, StartStage, Student, Vehicle, Instructor, Package, PackageInput, PriorLicence, VehicleInput } from "./types";
+import type { CalEvent, DemoData, Enrolment, ExamAttempt, Skills, SkillKey, Stage, StartPoint, StartStage, Student, Vehicle, Instructor, Package, PackageInput, PriorLicence, VehicleInput } from "./types";
 import { PRIOR, isHeavy, mainClass, vehicleTypes } from "./licence";
 import { addDays, addMonths, ageOn, isoDay, overlaps, startOfDay } from "./dates";
 
@@ -20,6 +20,11 @@ export const LICENCE_RULES = {
   minAgeHeavy: 21,
   /** Heavy vehicles: years a light licence (B or B1) must be held first. */
   heavyPriorLicenceYears: 2,
+  /** Re-sits after a fail (DMT practice; the admin's rule library sets the real values). */
+  writtenRetakeWaitDays: 14,
+  trialRetakeWaitDays: 14,
+  maxTrialAttempts: 3,
+  trialRetakeFee: 1000,
 };
 
 export const STAGES: Stage[] = ["medical", "written", "permit", "training", "trial", "licensed"];
@@ -313,7 +318,7 @@ export function medicalDateKnown(e: Pick<Enrolment, "startStage" | "medicalDate"
 /* Licence journey: the next step for the school office, and when it may be taken. Each step is
    recorded on the day it really happened (same rules as drivehub-api, EnrolmentService). */
 
-export type StepAction = "medical" | "written" | "training" | "toTrial" | "trial";
+export type StepAction = "medical" | "written" | "training" | "toTrial" | "trial" | "reapply";
 
 export interface NextStep {
   action: StepAction;
@@ -329,6 +334,8 @@ export interface NextStep {
   unbooked?: boolean;
   /** Earliest date a result may carry (yyyy-mm-dd). */
   minDate?: string;
+  /** "reapply": which test reached its attempt limit. */
+  test?: "written" | "trial";
 }
 
 const EXAM_NAME = { medical: "NTMI medical", written: "written test", trial: "trial" } as const;
@@ -348,6 +355,19 @@ export function nextStep(e: Enrolment, student: Student, events: CalEvent[], now
     const ev = bookedExam(events, e.id, type);
     const name = EXAM_NAME[type];
     const cap = name[0].toUpperCase() + name.slice(1);
+    // After a fail with no re-sit booked yet: the waiting period, or a new application at the limit.
+    if (!ev && type !== "medical") {
+      const r = retakeState(e, type);
+      if (r.limit)
+        return { action: "reapply" as const, test: type, label: "New DMT application", ready: true, note: `All ${r.allowed} ${name} attempts are used. Record the student's new DMT application, then book the re-sit.` };
+      if (r.lastFail)
+        return {
+          label,
+          ready: true,
+          unbooked: true,
+          note: `Didn't pass on ${fmtShort(r.lastFail.on)} (attempt ${r.fails} of ${r.allowed}). Book the re-sit from ${fmtShort(r.retakeFrom!)}${type === "trial" && r.lastFail.faults.length ? " after refresher lessons" : ""}.`,
+        };
+    }
     if (!ev) return { label, ready: true, unbooked: true, note: `No ${name} booked. Book one, or record ${type === "medical" ? "it" : "the result"} with the date it happened.` };
     if (isoDay(ev.start) > today) return { label, ready: false, exam: ev, note: `${cap} on ${dayOf(ev.start)}. You can record ${type === "medical" ? "it" : "the result"} from that day.` };
     return { label, ready: true, exam: ev, note: `${cap} was on ${dayOf(ev.start)}. Record ${type === "medical" ? "it" : "the result"} ${after}.` };
@@ -401,4 +421,48 @@ export function checkPriorLicence(prior: PriorLicence, dob?: string, now = new D
   const age = LICENCE_RULES.minAgeHeavy;
   if (dob && ageOn(dob, now) < age - 1) errors.dob = `Heavy vehicle courses are from age ${age - 1} (the licence itself from ${age}).`;
   return errors;
+}
+
+/* ------------------------------------------------------------------ */
+/* Failed written tests and trials: same rules as drivehub-api (EnrolmentService.retakeState). */
+
+export interface RetakeState {
+  /** Fails since the last new DMT application. */
+  fails: number;
+  allowed: number;
+  left: number;
+  /** All attempts used: a new DMT application is needed before another re-sit. */
+  limit: boolean;
+  lastFail?: ExamAttempt;
+  /** yyyy-mm-dd: the first day a re-sit can be booked. */
+  retakeFrom?: string;
+  /** DMT re-sit fee (paid at the DMT). */
+  fee: number;
+}
+
+export function retakeState(e: Pick<Enrolment, "attempts" | "reapplied">, test: "written" | "trial"): RetakeState {
+  const since = (e.reapplied ?? []).filter((r) => r.test === test).at(-1)?.on;
+  // Fails after the latest new application count (the one that used the last attempt doesn't).
+  const fails = (e.attempts ?? []).filter((a) => a.test === test && !a.passed && (!since || a.on > since));
+  const allowed = test === "written" ? LICENCE_RULES.maxWrittenAttempts : LICENCE_RULES.maxTrialAttempts;
+  const wait = test === "written" ? LICENCE_RULES.writtenRetakeWaitDays : LICENCE_RULES.trialRetakeWaitDays;
+  const lastFail = fails.at(-1);
+  return {
+    fails: fails.length,
+    allowed,
+    left: Math.max(0, allowed - fails.length),
+    limit: fails.length >= allowed,
+    lastFail,
+    retakeFrom: lastFail ? isoDay(addDays(localDay(lastFail.on), wait)) : undefined,
+    fee: test === "written" ? LICENCE_RULES.writtenRetakeFee : LICENCE_RULES.trialRetakeFee,
+  };
+}
+
+/** A booked re-sit date that breaks the waiting period or the attempt limit, as a message; undefined when fine. */
+export function retakeProblem(e: Pick<Enrolment, "attempts" | "reapplied">, test: "written" | "trial", day: string): string | undefined {
+  const s = retakeState(e, test);
+  const name = test === "written" ? "written test" : "trial";
+  if (s.limit) return `All ${s.allowed} ${name} attempts are used. Record a new DMT application on the student file first.`;
+  if (s.retakeFrom && day < s.retakeFrom) return `After a failed ${name} the re-sit is from ${fmtShort(s.retakeFrom)}.`;
+  return undefined;
 }

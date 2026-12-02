@@ -156,6 +156,23 @@ export interface Student {
 
 export type Skills = Record<SkillKey, number>;
 
+/** A DMT written test or trial sat (pass or fail), oldest first. */
+export interface ExamAttempt {
+  test: "written" | "trial";
+  /** yyyy-mm-dd */
+  on: string;
+  passed: boolean;
+  /** Trial: what the examiner faulted. */
+  faults: SkillKey[];
+  note?: string;
+}
+
+/** A failed test or trial: what went wrong (for the retraining plan). */
+export interface FailDetails {
+  faults: SkillKey[];
+  note: string;
+}
+
 /** Stages a learner can register at (stage-wise registration). */
 export type StartStage = Extract<Stage, "medical" | "written" | "training" | "trial">;
 
@@ -192,6 +209,9 @@ export interface Enrolment {
   trialDate?: string;
   trialAttempts: number;
   licensedDate?: string;
+  /** Written tests and trials sat, and new DMT applications after the attempt limit (api: from the stage history). */
+  attempts?: ExamAttempt[];
+  reapplied?: { test: "written" | "trial"; on: string }[];
   /** Heavy vehicle courses: the light licence the student held when enrolling. */
   priorCategory?: "B" | "B1";
   priorLicenceDate?: string;
@@ -314,7 +334,11 @@ export type LicenceRuleKey =
   | "maxWrittenAttempts"
   | "noviceMonthlyCap"
   | "minAgeHeavy"
-  | "heavyPriorLicenceYears";
+  | "heavyPriorLicenceYears"
+  | "writtenRetakeWaitDays"
+  | "trialRetakeWaitDays"
+  | "maxTrialAttempts"
+  | "trialRetakeFee";
 
 /** As on the admin Plans page: 0 = unlimited. */
 export interface PlanRow {

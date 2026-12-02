@@ -19,8 +19,9 @@ import { Learners, type GuardianRecord } from '../../learners/api.js';
 import { Memberships } from '../../identity/api.js';
 import { Billing, PaymentReceived, PaymentRefunded, type PaymentStart } from '../../billing/api.js';
 import { LicenceRules } from '../../platform/api.js';
-import { Notifier, Sms } from '../../notifications/api.js';
-import { EnrolmentCancelled, Enrolments, SKILL_KEYS, type EnrolmentView } from '../api.js';
+import { Notifier, Phrase, Sms } from '../../notifications/api.js';
+import { EnrolmentCancelled, Enrolments, SKILL_KEYS, type AttemptView, type EnrolmentView, type ExamHistory } from '../api.js';
+import { LocalDate as JodaDate } from '@js-joda/core';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { Enrolment, EnrolmentSchema } from './enrolment.entity.js';
 
@@ -371,7 +372,7 @@ export class EnrolmentService extends Enrolments implements OnModuleInit {
     return e;
   }
 
-  async recordResult(enrolmentId: string, test: string | null, passed: boolean, on: LocalDate, byUser: string | null): Promise<EnrolmentView> {
+  async recordResult(enrolmentId: string, test: string | null, passed: boolean, on: LocalDate, byUser: string | null, faults: string[] | null = null, note: string | null = null): Promise<EnrolmentView> {
     return this.tx(async () => {
       const e = await this.find(enrolmentId);
       if (!e) throw new NotFoundException('enrolment', enrolmentId);
@@ -401,13 +402,21 @@ export class EnrolmentService extends Enrolments implements OnModuleInit {
       } else {
         if (need === 'written') e.failWritten(on);
         else e.failTrial(on);
+        // What the examiner faulted (trial) and their note, for the retraining plan.
+        const faulted = [...new Set(faults ?? [])];
+        if (faulted.some((f) => !SKILL_KEYS.includes(f))) throw new InvalidParameterException('faults', 'Faults are skills from the progress list.');
+        const remark = note == null || isBlank(note) ? null : strip(note);
+        if (remark != null && remark.length > 300) throw new InvalidParameterException('note', 'Keep the note to 300 characters.');
         patch = new Map<string, unknown>([
           ['result', 'fail'],
           ['test', need],
           ['on', on.toString()],
         ]);
+        if (faulted.length) patch.set('faults', faulted);
+        if (remark) patch.set('note', remark);
       }
       await this.transition(enrolmentId, from, e.stage, patch, byUser);
+      if (!passed) await this.tellFailed(e, need as 'written' | 'trial', on);
       if (need === 'trial') {
         await this.db.flush();
         const rows = await this.db.query<{ sat: string; first: string | null }>(
@@ -422,6 +431,103 @@ export class EnrolmentService extends Enrolments implements OnModuleInit {
     });
   }
 
+  /* ------------------------------- failed tests: re-sits ------------------------------- */
+
+  async histories(enrolmentIds: Iterable<string>): Promise<Map<string, ExamHistory>> {
+    const ids = [...new Set(enrolmentIds)];
+    const out = new Map<string, ExamHistory>(ids.map((id) => [id, { attempts: [], reapplied: [] }]));
+    if (ids.length === 0) return out;
+    const rows = await this.db.query<{ enrolment_id: string; to_stage: string; payload: Record<string, unknown> | string | null }>(
+      `SELECT enrolment_id, to_stage, payload FROM stage_transition WHERE enrolment_id IN (${placeholders(ids.length)}) ORDER BY transitioned_at, id`,
+      ids,
+    );
+    for (const r of rows) {
+      const p = (typeof r.payload === 'string' ? JSON.parse(r.payload) : (r.payload ?? {})) as Record<string, unknown>;
+      const h = out.get(r.enrolment_id)!;
+      const date = (v: unknown) => JodaDate.parse(String(v));
+      if (p.result === 'fail' && (p.test === 'written' || p.test === 'trial')) {
+        h.attempts.push({ test: p.test, on: date(p.on), passed: false, faults: Array.isArray(p.faults) ? (p.faults as string[]) : [], note: typeof p.note === 'string' ? p.note : null });
+      } else if (r.to_stage === 'permit' && p.writtenDate && !p.joinedAt) {
+        h.attempts.push({ test: 'written', on: date(p.writtenDate), passed: true, faults: [], note: null });
+      } else if (r.to_stage === 'licensed' && p.licensedDate) {
+        h.attempts.push({ test: 'trial', on: date(p.licensedDate), passed: true, faults: [], note: null });
+      } else if (p.reapplied === 'written' || p.reapplied === 'trial') {
+        h.reapplied.push({ test: p.reapplied, on: date(p.on) });
+      }
+    }
+    return out;
+  }
+
+  /** Fails since the last new application, attempts left, and the first re-sit day. */
+  private async retakeState(e: Enrolment, test: 'written' | 'trial', today: LocalDate) {
+    const h = (await this.histories([e.id])).get(e.id)!;
+    const since = h.reapplied.filter((x) => x.test === test).at(-1)?.on ?? null;
+    // Fails after the latest new application count (the one that used the last attempt doesn't).
+    const fails = h.attempts.filter((a) => a.test === test && !a.passed && (since == null || a.on.isAfter(since)));
+    const cls = await this.classOf(e);
+    const rule = (key: string) => this.rules.intValue(key, e.schoolId, cls, today);
+    const allowed = await rule(test === 'written' ? LicenceRules.MAX_WRITTEN_ATTEMPTS : LicenceRules.MAX_TRIAL_ATTEMPTS);
+    const wait = await rule(test === 'written' ? LicenceRules.WRITTEN_RETAKE_WAIT_DAYS : LicenceRules.TRIAL_RETAKE_WAIT_DAYS);
+    const lastFail = fails.at(-1)?.on ?? null;
+    return { fails: fails.length, allowed, left: Math.max(0, allowed - fails.length), limit: fails.length >= allowed, retakeFrom: lastFail ? lastFail.plusDays(wait) : null };
+  }
+
+  async checkRetake(enrolmentId: string, test: string, on: LocalDate): Promise<void> {
+    if (test !== 'written' && test !== 'trial') return;
+    await this.tx(async () => {
+      const e = await this.find(enrolmentId);
+      if (!e) throw new NotFoundException('enrolment', enrolmentId);
+      const s = await this.retakeState(e, test, this.today());
+      const name = test === 'written' ? 'written test' : 'trial';
+      if (s.limit) {
+        throw new BusinessRuleException('attempt-limit', `All ${s.allowed} ${name} attempts are used. Record a new DMT application on the student file first.`, { allowed: s.allowed });
+      }
+      if (s.retakeFrom != null && on.isBefore(s.retakeFrom)) {
+        throw new BusinessRuleException('retake-too-soon', `After a failed ${name} the re-sit is from ${dayLabel(s.retakeFrom)}.`, { from: s.retakeFrom.toString() });
+      }
+    });
+  }
+
+  /** The office records a new DMT application after the attempt limit: the count starts again. */
+  async reapply(user: CurrentUser, schoolId: string, enrolmentId: string, test: string | null): Promise<EnrolmentView> {
+    return this.tx(async () => {
+      user.requireSchool(schoolId, Roles.OFFICE);
+      const e = await this.open(schoolId, enrolmentId);
+      if (test !== 'written' && test !== 'trial') throw new InvalidParameterException('test', 'test must be written or trial.');
+      if (e.stage !== test) throw new BusinessRuleException('stage-out-of-order', `This student isn't at the ${test} stage (they are at ${e.stage}).`);
+      const s = await this.retakeState(e, test, this.today());
+      if (!s.limit) throw new BusinessRuleException('attempts-left', `They still have ${s.left} attempt${s.left === 1 ? '' : 's'} on this application.`);
+      await this.transition(enrolmentId, e.stage, e.stage, new Map<string, unknown>([['reapplied', test], ['on', this.today().toString()]]), user.userId);
+      await this.audit.record('enrolment.reapply', 'enrolment', enrolmentId, schoolId, { test });
+      return e.toView();
+    });
+  }
+
+  /** SMS and in-app notice after a fail: when they can re-sit, and how many attempts are left. */
+  private async tellFailed(e: Enrolment, test: 'written' | 'trial', on: LocalDate) {
+    const student = await this.learners.byId(e.studentId);
+    const school = await this.schools.byId(e.schoolId);
+    if (!student || !school) return;
+    const s = await this.retakeState(e, test, this.today());
+    const params = new Map<string, unknown>([
+      ['school', school.name],
+      ['exam', new Phrase('exam.' + test)],
+      ['date', on],
+      ['from', s.retakeFrom ?? on],
+      ['left', s.left],
+    ]);
+    const template = s.limit ? 'exam.failed.limit' : 'exam.failed';
+    const spec = { audience: 'student', ownerId: e.studentId, kind: 'exam', tone: 'warning', title: 'notice.exam.failed' } as const;
+    const phone = PhoneNumbers.normalizeMobile(student.phone);
+    if (phone == null) {
+      await this.sms.notice({ ...spec, template, params, locale: student.language, dedupeKey: null });
+      return;
+    }
+    let m = Sms.to(phone, template).withLocale(student.language).school(e.schoolId).user(student.userId).notice(spec);
+    for (const [k, v] of params) m = m.param(k, v);
+    await this.sms.sms(m);
+  }
+
   async trialBooked(enrolmentId: string, on: LocalDate): Promise<void> {
     await this.tx(async () => {
       (await this.find(enrolmentId))?.bookTrial(on);
@@ -429,11 +535,14 @@ export class EnrolmentService extends Enrolments implements OnModuleInit {
   }
 
   /** Student file "Record written test fail" / "Record trial fail" (and passes), without a calendar entry. */
-  async result(user: CurrentUser, schoolId: string, enrolmentId: string, test: string | null, passed: boolean, on: LocalDate | null = null): Promise<EnrolmentView> {
+  async result(user: CurrentUser, schoolId: string, enrolmentId: string, test: string | null, passed: boolean, on: LocalDate | null = null, faults: string[] | null = null, note: string | null = null): Promise<EnrolmentView> {
     return this.tx(async () => {
       user.requireSchool(schoolId, Roles.OFFICE);
       await this.open(schoolId, enrolmentId);
-      return this.recordResult(enrolmentId, test, passed, on ?? this.today(), user.userId);
+      const day = on ?? this.today();
+      // Without a calendar entry the booking checks didn't run: the waiting period and limit apply here.
+      if (test === 'written' || test === 'trial') await this.checkRetake(enrolmentId, test, day);
+      return this.recordResult(enrolmentId, test, passed, day, user.userId, faults, note);
     });
   }
 

@@ -4,8 +4,9 @@ import { CheckCircle2, Circle, FileText } from "lucide-react";
 import { useStudentView } from "@/lib/hooks";
 import { Card, PageHeader } from "@/components/domain/portal";
 import { StageTracker } from "@/components/domain/StageTracker";
-import { computeLicenceDates, medicalDateKnown, stageIndex } from "@/lib/rules";
-import { cn, fmtDate } from "@/lib/format";
+import { computeLicenceDates, medicalDateKnown, retakeState, stageIndex } from "@/lib/rules";
+import { AttemptHistory } from "@/components/domain/AttemptHistory";
+import { cn, fmtDate, SKILL_LABEL, rs } from "@/lib/format";
 import type { Stage } from "@/lib/types";
 
 const CHECKLIST: Record<Stage, string[]> = {
@@ -45,6 +46,41 @@ export default function JourneyPage() {
           return (
             <Card key={e.id} title={`${packageTitle(p)} · ${s.name}`}>
               <StageTracker stage={e.stage} startStage={e.startStage} dates={{ medical: e.medicalDate, written: e.writtenDate, permit: e.permitDate, trial: e.trialDate, licensed: e.licensedDate }} />
+              {(e.stage === "written" || e.stage === "trial") && (() => {
+                const r = retakeState(e, e.stage);
+                if (!r.lastFail) return null;
+                const name = e.stage === "written" ? "written test" : "trial";
+                return (
+                  <div className="mt-6 rounded-2xl border border-warning/40 bg-warning/10 p-4 text-sm text-base-content">
+                    <p className="font-semibold">
+                      Not passed on {fmtDate(`${r.lastFail.on}T00:00:00`)} — that&apos;s part of learning to drive.
+                    </p>
+                    <p className="mt-1">
+                      {r.limit
+                        ? `That was the last attempt on this application. ${s.name} will help you re-apply to the DMT.`
+                        : `You can re-sit the ${name} from ${fmtDate(`${r.retakeFrom}T00:00:00`)} (${r.left} of ${r.allowed} attempts left). The DMT re-sit fee is ${rs(r.fee)}.`}
+                    </p>
+                    {r.lastFail.faults.length > 0 && (
+                      <div className="mt-3">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-muted">Practise before your re-trial</p>
+                        <ul className="mt-1.5 flex flex-wrap gap-1.5">
+                          {r.lastFail.faults.map((f) => (
+                            <li key={f} className="rounded-full bg-base-100 px-2.5 py-1 text-xs font-medium">
+                              {SKILL_LABEL[f]}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+              {(e.attempts?.length ?? 0) > 0 && (
+                <div className="mt-6">
+                  <p className="t-eyebrow mb-3 text-muted">Your attempts</p>
+                  <AttemptHistory enrolment={e} />
+                </div>
+              )}
               <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
                 <div>
                   <p className="t-eyebrow text-muted">Key dates</p>

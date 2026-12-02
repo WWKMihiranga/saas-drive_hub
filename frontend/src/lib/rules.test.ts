@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildSeed } from "./seed";
-import { FRESH_START, checkPackage, checkPriorLicence, checkSlot, checkStartPoint, checkVehicle, computeLicenceDates, deadlinesFor, isTrialReady, medicalDateKnown, nextStep, normalizeReg, skillScore, startFields, startOutlook } from "./rules";
+import { FRESH_START, checkPackage, checkPriorLicence, checkSlot, checkStartPoint, checkVehicle, computeLicenceDates, deadlinesFor, isTrialReady, medicalDateKnown, nextStep, normalizeReg, retakeProblem, retakeState, skillScore, startFields, startOutlook } from "./rules";
 import { addDays, atTime, overlaps } from "./dates";
 import type { CalEvent, Enrolment, Student } from "./types";
 
@@ -212,5 +212,33 @@ describe("heavy vehicle courses", () => {
     const heavy = computeLicenceDates(e, s, true);
     expect(heavy.trialEligibleReason).toBe("age");
     expect(heavy.earliestTrial!.getFullYear()).toBe(2027);
+  });
+});
+
+describe("failed tests and re-sits", () => {
+  const now = new Date("2026-11-16T09:00:00");
+  const fail = (test: "written" | "trial", on: string) => ({ test, on, passed: false, faults: [] });
+  const base = { id: "e", status: "active", stage: "written", medicalDate: "2026-09-01", writtenAttempts: 1, trialAttempts: 0 } as Enrolment;
+  const student = { id: "s", dob: "2000-01-01" } as Student;
+
+  it("a fail sets the re-sit date and counts against the limit", () => {
+    const e = { ...base, attempts: [fail("written", "2026-11-10")] };
+    expect(retakeState(e, "written")).toMatchObject({ fails: 1, allowed: 3, left: 2, limit: false, retakeFrom: "2026-11-24" });
+    expect(retakeProblem(e, "written", "2026-11-20")).toMatch(/re-sit is from 24 Nov 2026/);
+    expect(retakeProblem(e, "written", "2026-11-24")).toBeUndefined();
+  });
+
+  it("the limit needs a new application; then the count starts again", () => {
+    const three = [fail("written", "2026-08-01"), fail("written", "2026-09-01"), fail("written", "2026-10-01")];
+    expect(retakeProblem({ attempts: three }, "written", "2026-12-01")).toMatch(/new DMT application/);
+    expect(retakeState({ attempts: three, reapplied: [{ test: "written", on: "2026-10-20" }] }, "written")).toMatchObject({ fails: 0, limit: false });
+  });
+
+  it("the student file says what to do next", () => {
+    const once = nextStep({ ...base, attempts: [fail("written", "2026-11-10")] }, student, [], now)!;
+    expect(once).toMatchObject({ action: "written", unbooked: true });
+    expect(once.note).toMatch(/attempt 1 of 3\). Book the re-sit from 24 Nov 2026/);
+    const limit = nextStep({ ...base, attempts: [fail("written", "2026-08-01"), fail("written", "2026-09-01"), fail("written", "2026-10-01")] }, student, [], now)!;
+    expect(limit).toMatchObject({ action: "reapply", test: "written", label: "New DMT application" });
   });
 });

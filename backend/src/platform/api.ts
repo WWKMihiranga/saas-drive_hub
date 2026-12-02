@@ -60,6 +60,13 @@ export abstract class LicenceRules {
   static readonly MIN_AGE_HEAVY = 'minAgeHeavy';
   /** Heavy vehicles: years a light licence (B or B1) must be held first. */
   static readonly HEAVY_PRIOR_LICENCE_YEARS = 'heavyPriorLicenceYears';
+  /** Days after a failed written test before the re-sit. */
+  static readonly WRITTEN_RETAKE_WAIT_DAYS = 'writtenRetakeWaitDays';
+  /** Days after a failed trial before the re-trial. */
+  static readonly TRIAL_RETAKE_WAIT_DAYS = 'trialRetakeWaitDays';
+  static readonly MAX_TRIAL_ATTEMPTS = 'maxTrialAttempts';
+  /** DMT fee for a re-trial (paid at the DMT; shown to the school and student). */
+  static readonly TRIAL_RETAKE_FEE = 'trialRetakeFee';
 
   abstract intValue(key: string, schoolId: string | null, cls: VehicleClass | null, on: LocalDate): Promise<number>;
   /** All platform defaults in effect on a date (admin page, frontend rule hints). */

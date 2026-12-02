@@ -262,6 +262,8 @@ export class BookingService implements OnModuleInit {
         if (car != null) await this.fleet.lock(car.id);
         await this.learners.lock(e.studentId);
         await this.clash(a.start, end, teacher?.id ?? null, car?.id ?? null, e.studentId, null);
+        // Re-sits: not before the waiting period after a fail, and not past the attempt limit.
+        if (type === 'written' || type === 'trial') await this.enrolments.checkRetake(e.id, type, a.start.atZone(this.zone.id).toLocalDate());
         ev = this.events.persist(CalendarEvent.appointment(schoolId, type, ttl, a.start, end, e.studentId, e.id, teacher?.id ?? null, car?.id ?? null, e.branchId, null, [], note, user.userId));
         if (type === 'trial') await this.enrolments.trialBooked(e.id, a.start.atZone(this.zone.id).toLocalDate());
         await this.notifyStudent(e.studentId, schoolId, 'exam.booked', [
@@ -323,6 +325,8 @@ export class BookingService implements OnModuleInit {
         ]);
       } else {
         await this.clash(start, end, ev.instructorId, ev.vehicleId, ev.studentId, ev.id);
+        // A re-sit can't be moved earlier than the waiting period after a fail allows.
+        if ((ev.type === 'written' || ev.type === 'trial') && ev.enrolmentId != null) await this.enrolments.checkRetake(ev.enrolmentId, ev.type, start.atZone(this.zone.id).toLocalDate());
         ev.move(start, end);
         if (ev.type === 'trial' && ev.enrolmentId != null) await this.enrolments.trialBooked(ev.enrolmentId, start.atZone(this.zone.id).toLocalDate());
         if (ev.studentId != null) {
@@ -349,7 +353,7 @@ export class BookingService implements OnModuleInit {
    * The office records a written test, trial or medical result on its calendar entry, from that day on;
    * the licence stage follows with the entry's date. A medical "not passed" only closes the entry.
    */
-  async result(user: CurrentUser, eventId: string, passed: boolean): Promise<EventView> {
+  async result(user: CurrentUser, eventId: string, passed: boolean, faults: string[] | null = null, note: string | null = null): Promise<EventView> {
     return this.tx(async () => {
       const ev = await this.event(eventId);
       if (this.access(user, ev) !== 'OFFICE') throw new ForbiddenException('The school office records results.');
@@ -361,7 +365,7 @@ export class BookingService implements OnModuleInit {
       if (ev.type === 'medical') {
         if (passed) await this.enrolments.recordMedical(ev.enrolmentId, day, user.userId);
       } else {
-        await this.enrolments.recordResult(ev.enrolmentId, ev.type, passed, day, user.userId);
+        await this.enrolments.recordResult(ev.enrolmentId, ev.type, passed, day, user.userId, faults, note);
       }
       ev.status = 'completed';
       return ev.toView();

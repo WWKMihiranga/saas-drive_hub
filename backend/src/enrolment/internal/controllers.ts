@@ -115,8 +115,17 @@ export class EnrolmentController {
   async result(@Req() req: Request) {
     const schoolId = pathUuid(req, 'schoolId');
     const enrolmentId = pathUuid(req, 'enrolmentId');
-    const b = readBody(req, { test: F.string(), passed: F.booleanObj(), on: F.localDate() });
-    return enrolmentJson(await this.service.result(currentUser(), schoolId, enrolmentId, b.test, b.passed === true, b.on));
+    const b = readBody(req, { test: F.string(), passed: F.booleanObj(), on: F.localDate(), faults: F.list(F.string()), note: F.string() });
+    return enrolmentJson(await this.service.result(currentUser(), schoolId, enrolmentId, b.test, b.passed === true, b.on, (b.faults ?? []).filter((x): x is string => x != null), b.note));
+  }
+
+  /** After the attempt limit: record the student's new DMT application, so re-sits can be booked again */
+  @Post('schools/:schoolId/enrolments/:enrolmentId/reapply')
+  async reapply(@Req() req: Request) {
+    const schoolId = pathUuid(req, 'schoolId');
+    const enrolmentId = pathUuid(req, 'enrolmentId');
+    const b = readBody(req, { test: F.string() });
+    return enrolmentJson(await this.service.reapply(currentUser(), schoolId, enrolmentId, b.test));
   }
 }
 

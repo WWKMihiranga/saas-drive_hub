@@ -17,6 +17,8 @@ import { Card, EventRow, PageHeader, ReadinessBadge, SkillBars, StatusBadge } fr
 import { StageTracker } from "@/components/domain/StageTracker";
 import { PersonAvatar } from "@/components/ui/Brand";
 import { Dialog } from "@/components/ui/Dialog";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { AttemptHistory } from "@/components/domain/AttemptHistory";
 import { toast } from "@/components/ui/Toast";
 import { balance, computeLicenceDates, medicalDateKnown, nextStep } from "@/lib/rules";
 import { METHOD_LABEL, fmtDate, rs } from "@/lib/format";
@@ -33,6 +35,8 @@ export function StudentFile() {
   const setStage = useDemo((s) => s.setStage);
   const pay = useDemo((s) => s.recordPayment);
   const [payOpen, setPayOpen] = useState(false);
+  const [reapplying, setReapplying] = useState(false);
+  const reapply = useDemo((s) => s.reapply);
   const [amount, setAmount] = useState(5000);
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const e = enrolments.find((x) => x.id === id);
@@ -62,6 +66,7 @@ export function StudentFile() {
   const takeStep = async () => {
     if (!next?.ready) return;
     if (next.action === "medical") return show("medical");
+    if (next.action === "reapply") return setReapplying(true);
     if (next.action === "written" || next.action === "trial") return show("result");
     const to = next.action === "training" ? "training" : "trial";
     if (await attempt(() => setStage(e.id, to), "Couldn't update the stage")) toast(to === "training" ? "Student moved to training" : "Trial stage", to === "training" ? "Book their practical lessons." : "Book the DMT trial.");
@@ -144,7 +149,7 @@ export function StudentFile() {
               ["Medical valid to", medicalDateKnown(e) ? fmtDate(d.medicalExpiry) : "—"],
               ["Permit expires", d.permitExpiry ? fmtDate(d.permitExpiry) : "—"],
               ["Earliest trial", d.earliestTrial ? fmtDate(d.earliestTrial) : "—"],
-              ["Written attempts", String(e.writtenAttempts)],
+              e.stage === "trial" || e.stage === "licensed" ? ["Trial attempts", String(e.trialAttempts)] : ["Written attempts", String(e.writtenAttempts)],
             ].map(([k, v]) => (
               <div key={k} className="rounded-xl bg-base-200 p-3">
                 <dt className="text-xs text-muted">{k}</dt>
@@ -152,6 +157,12 @@ export function StudentFile() {
               </div>
             ))}
           </dl>
+          {(e.attempts?.length ?? 0) > 0 && (
+            <div className="mt-6">
+              <p className="t-eyebrow mb-3 text-muted">Exam attempts</p>
+              <AttemptHistory enrolment={e} />
+            </div>
+          )}
         </Card>
         <Card>
           <div className="flex items-center gap-3">
@@ -230,6 +241,23 @@ export function StudentFile() {
       {next?.action === "medical" && <RecordMedicalDialog key={`m${open.n}`} open={open.what === "medical"} onClose={close} enrolment={e} exam={next.exam} onBook={() => show("exam")} />}
       {(next?.action === "written" || next?.action === "trial") && (
         <RecordResultDialog key={`t${open.n}`} open={open.what === "result"} onClose={close} enrolment={e} test={next.action} exam={next.exam} minDate={next.minDate} onBook={() => show("exam")} />
+      )}
+      {next?.action === "reapply" && next.test && (
+        <ConfirmDialog
+          open={reapplying}
+          onClose={() => setReapplying(false)}
+          danger={false}
+          title="Record a new DMT application?"
+          description={`All ${next.test === "written" ? "written test" : "trial"} attempts on the last application are used. Record this once ${s.name.split(" ")[0]} has re-applied at the DMT; the attempts count starts again and a re-sit can be booked.`}
+          confirmLabel="Yes, record it"
+          keepLabel="Not yet"
+          onConfirm={async () => {
+            const test = next.test!;
+            const ok = await attempt(() => reapply(e.id, test), "Couldn't record the application");
+            if (ok) toast("New DMT application recorded", `Book the ${test === "written" ? "written test" : "trial"} re-sit when it's ready.`);
+            return ok;
+          }}
+        />
       )}
       <AppointmentDialog key={`a${open.n}`} open={open.what === "exam"} onClose={close} enrolmentId={e.id} type={e.stage === "trial" ? "trial" : e.stage === "medical" ? "medical" : "written"} />
       <Dialog

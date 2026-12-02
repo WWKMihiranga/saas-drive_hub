@@ -36,6 +36,22 @@ export interface EnrolmentView {
   instructorPreference: string;
 }
 
+/** One DMT written test or trial sat, from the stage history. */
+export interface AttemptView {
+  test: 'written' | 'trial';
+  on: LocalDate;
+  passed: boolean;
+  /** Trial: the skills the examiner faulted (SKILL_KEYS). */
+  faults: string[];
+  note: string | null;
+}
+
+/** An enrolment's exam history: attempts, and new DMT applications after reaching the attempt limit. */
+export interface ExamHistory {
+  attempts: AttemptView[];
+  reapplied: { test: 'written' | 'trial'; on: LocalDate }[];
+}
+
 /** EnrolmentView#balance: what is still to pay, never below zero. */
 export function balance(e: EnrolmentView): Decimal {
   return Decimal.max(new Decimal(e.total).minus(e.paid), 0);
@@ -65,7 +81,14 @@ export abstract class Enrolments {
    * issued; trial: licensed); a fail counts the attempt. Trial results also update the school's
    * first-try pass rate. The caller has checked the school.
    */
-  abstract recordResult(enrolmentId: string, test: string | null, passed: boolean, on: LocalDate, byUser: string | null): Promise<EnrolmentView>;
+  abstract recordResult(enrolmentId: string, test: string | null, passed: boolean, on: LocalDate, byUser: string | null, faults?: string[] | null, note?: string | null): Promise<EnrolmentView>;
+  /** Exam attempts per enrolment (portals). */
+  abstract histories(enrolmentIds: Iterable<string>): Promise<Map<string, ExamHistory>>;
+  /**
+   * Before booking a written test or trial for `on`: the re-sit waiting period after a fail, and the
+   * attempt limit (until a new DMT application). Throws a 422 explaining which.
+   */
+  abstract checkRetake(enrolmentId: string, test: string, on: LocalDate): Promise<void>;
   /**
    * The NTMI medical was done on `on` (its calendar entry, on or after that day): the student moves on
    * to the written test. The caller has checked the school.

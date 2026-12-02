@@ -6,7 +6,8 @@ import { isoDay } from "@/lib/dates";
 import { Dialog } from "@/components/ui/Dialog";
 import { useDemo } from "@/lib/store";
 import { toast } from "@/components/ui/Toast";
-import type { CalEvent } from "@/lib/types";
+import type { CalEvent, FailDetails } from "@/lib/types";
+import { FailDetailsForm } from "./FailDetailsForm";
 import { EVENT_LABEL, SKILL_LABEL, cn, fmtDate, fmtDay, fmtRange } from "@/lib/format";
 import { EventIcon, eventStyle } from "./portal";
 
@@ -22,6 +23,9 @@ export function EventDetails({ ev, onClose, audience }: { ev: CalEvent | null; o
   const [confirm, setConfirm] = useState(false);
   const [moving, setMoving] = useState<{ date: string; time: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  // A failed written test or trial: the fail details step (re-sit date, what went wrong).
+  const [failing, setFailing] = useState(false);
+  const [fail, setFail] = useState<FailDetails>({ faults: [], note: "" });
   const [now] = useState(() => Date.now());
   if (!ev) return <Dialog open={false} onClose={onClose} title="">{null}</Dialog>;
   const school = data.schools.find((s) => s.id === ev.schoolId);
@@ -73,8 +77,11 @@ export function EventDetails({ ev, onClose, audience }: { ev: CalEvent | null; o
   const close = () => {
     setConfirm(false);
     setMoving(null);
+    setFailing(false);
+    setFail({ faults: [], note: "" });
     onClose();
   };
+  const failEnrolment = data.enrolments.find((e) => e.id === ev.enrolmentId);
 
   const move = async () => {
     if (!moving) return;
@@ -90,13 +97,13 @@ export function EventDetails({ ev, onClose, audience }: { ev: CalEvent | null; o
 
   const result = async (passed: boolean) => {
     setBusy(true);
-    const ok = await attempt(() => recordResult(ev.id, passed), "Couldn't record the result");
+    const ok = await attempt(() => recordResult(ev.id, passed, passed ? undefined : fail), "Couldn't record the result");
     setBusy(false);
     if (!ok) return;
     const day = fmtDate(ev.start);
     if (ev.type === "medical") toast(passed ? "Medical recorded" : "Not fit yet", passed ? `Done on ${day}. Next: the DMT written test.` : "Book another medical when they're ready.", passed ? "success" : "info");
     else if (passed) toast("Pass recorded", ev.type === "trial" ? `Licensed on ${day}.` : `Learner's permit from ${day}.`);
-    else toast("Fail recorded", "The attempt is counted. Book a retake when they're ready.", "info");
+    else toast("Fail recorded", "The student has been sent an SMS with the re-sit date.", "info");
     close();
   };
 
@@ -122,11 +129,20 @@ export function EventDetails({ ev, onClose, audience }: { ev: CalEvent | null; o
         </button>
       </div>
     </div>
+  ) : canResult && failing ? (
+    <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
+      <button className="btn h-11 rounded-xl border-base-300 bg-base-100" disabled={busy} onClick={() => setFailing(false)}>
+        Back
+      </button>
+      <button className="btn btn-secondary h-11 rounded-xl px-6" disabled={busy} onClick={() => result(false)}>
+        {busy ? <span className="loading loading-spinner loading-sm" aria-hidden /> : <ThumbsDown className="size-4" aria-hidden />} Record fail
+      </button>
+    </div>
   ) : canResult ? (
     <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
       <p className="text-sm font-semibold sm:mr-auto">Result</p>
       <div className="grid grid-cols-2 gap-2 sm:flex">
-        <button className="btn h-11 rounded-xl border-base-300 bg-base-100" disabled={busy} onClick={() => result(false)}>
+        <button className="btn h-11 rounded-xl border-base-300 bg-base-100" disabled={busy} onClick={() => (ev.type === "medical" || !failEnrolment ? result(false) : setFailing(true))}>
           <ThumbsDown className="size-4" aria-hidden /> {ev.type === "medical" ? "Not fit" : "Failed"}
         </button>
         <button className="btn btn-secondary h-11 rounded-xl" disabled={busy} onClick={() => result(true)}>
@@ -235,19 +251,25 @@ export function EventDetails({ ev, onClose, audience }: { ev: CalEvent | null; o
           </p>
         </div>
       </div>
-      <dl className="mt-2 divide-y divide-base-300">
-        {rows
-          .filter(([, v]) => v)
-          .map(([k, v]) => (
-            <div key={k} className="flex gap-4 py-3 text-sm">
-              <dt className="w-24 shrink-0 text-muted">{k}</dt>
-              <dd className="min-w-0 flex-1 font-medium">
-                {k === "Pickup" && <MapPin className="mr-1 inline size-3.5 -translate-y-px" aria-hidden />}
-                {v}
-              </dd>
-            </div>
-          ))}
-      </dl>
+      {failing && failEnrolment && (ev.type === "written" || ev.type === "trial") ? (
+        <div className="mt-5">
+          <FailDetailsForm enrolment={failEnrolment} test={ev.type} on={isoDay(ev.start)} value={fail} onChange={setFail} />
+        </div>
+      ) : (
+        <dl className="mt-2 divide-y divide-base-300">
+          {rows
+            .filter(([, v]) => v)
+            .map(([k, v]) => (
+              <div key={k} className="flex gap-4 py-3 text-sm">
+                <dt className="w-24 shrink-0 text-muted">{k}</dt>
+                <dd className="min-w-0 flex-1 font-medium">
+                  {k === "Pickup" && <MapPin className="mr-1 inline size-3.5 -translate-y-px" aria-hidden />}
+                  {v}
+                </dd>
+              </div>
+            ))}
+        </dl>
+      )}
       {audience === "student" && ev.type === "lesson" && ev.status === "scheduled" && hoursAway <= CUTOFF_H && hoursAway > 0 && (
         <p className="mt-3 rounded-xl bg-warning/10 p-3 text-sm text-base-content">Less than {CUTOFF_H} hours to go — call the school to change this lesson.</p>
       )}

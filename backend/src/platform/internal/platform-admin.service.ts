@@ -50,6 +50,10 @@ export const RULE_RANGES = new Map<string, [number, number]>([
   [LicenceRules.NOVICE_MONTHLY_CAP, [1, 1_000]],
   [LicenceRules.MIN_AGE_HEAVY, [18, 30]],
   [LicenceRules.HEAVY_PRIOR_LICENCE_YEARS, [0, 10]],
+  [LicenceRules.WRITTEN_RETAKE_WAIT_DAYS, [0, 180]],
+  [LicenceRules.TRIAL_RETAKE_WAIT_DAYS, [0, 180]],
+  [LicenceRules.MAX_TRIAL_ATTEMPTS, [1, 10]],
+  [LicenceRules.TRIAL_RETAKE_FEE, [0, 100_000]],
 ]);
 
 export const LEAD_STATUSES = new Set(['new', 'contacted', 'converted', 'closed']);

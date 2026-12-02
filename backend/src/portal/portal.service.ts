@@ -78,7 +78,7 @@ export class PortalService {
         vehicles,
         packages: (await this.packages.ofSchools(schoolIds)).map(packageJson),
         students: (await this.learners.byIds([studentId])).map(student),
-        enrolments: mine,
+        enrolments: await this.withHistory(mine),
         events,
         payments: await this.billing.rowsForEnrolments(mine.map((e) => e.id)),
         reviews: (await this.reviews.ofEnrolments(mine.map((e) => e.id))).map(reviewJson),
@@ -111,7 +111,7 @@ export class PortalService {
         vehicles: await this.fleet.ofSchool(schoolId),
         packages: (await this.packages.ofSchools([schoolId])).map(packageJson),
         students: await this.studentsFor(schoolId, all.map((e) => e.studentId)),
-        enrolments: all,
+        enrolments: await this.withHistory(all),
         events: await this.calendar.ofSchool(schoolId, now.minus(BACK), now.plus(AHEAD)),
         payments: await this.billing.rowsForSchool(schoolId),
         reviews: [],
@@ -210,6 +210,12 @@ export class PortalService {
     const planById = new Map((await this.plans.all()).map((p) => [p.id, p]));
     const allowance = live.map((s) => planById.get(s.planId)).filter((p) => p != null).reduce((sum, p) => sum + p!.smsPerMonth, 0);
     return { liveDelta: delta, smsSentThisMonth: await this.smsUsage.sentBetween(monthStart, now.plusSeconds(1)), smsAllowance: allowance, growth };
+  }
+
+  /** Enrolments with their written test and trial attempts (pass/fail, faults) and new DMT applications. */
+  private async withHistory(list: EnrolmentView[]): Promise<EnrolmentView[]> {
+    const h = await this.enrolments.histories(list.map((e) => e.id));
+    return list.map((e) => ({ ...e, ...(h.get(e.id) ?? { attempts: [], reapplied: [] }) }));
   }
 
   private async licenceRules(): Promise<Map<string, number>> {

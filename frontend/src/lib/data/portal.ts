@@ -3,7 +3,7 @@
  * "api" mode: the portals keep reading the same DemoData shape from the store; it is filled from
  * the API snapshot for the signed-in area (already filtered by the server to what the user may see).
  */
-import type { CalEvent, DemoData, Package, PackageInput, PaymentMethod, PriorLicence, Role, Session, Skills, Stage, StartPoint, Student, Vehicle, VehicleInput } from "@/lib/types";
+import type { CalEvent, DemoData, FailDetails, Package, PackageInput, PaymentMethod, PriorLicence, Role, Session, Skills, Stage, StartPoint, Student, Vehicle, VehicleInput } from "@/lib/types";
 import { LICENCE_RULES } from "@/lib/rules";
 import { ApiError, apiFetch } from "./api";
 import { refresh, type ApiRole, type Me } from "./auth";
@@ -138,12 +138,16 @@ export function apiActions(set: Set, get: Get) {
       else await apiFetch(`/schools/${school()}/enrolments/${enrolmentId}/stage`, { method: "POST", body: JSON.stringify({ to: "written", on }) });
       await reload();
     },
-    async recordExamResult(eventId: string, passed: boolean) {
-      await apiFetch(`/events/${eventId}/result`, { method: "POST", body: JSON.stringify({ passed }) });
+    async recordExamResult(eventId: string, passed: boolean, fail?: FailDetails) {
+      await apiFetch(`/events/${eventId}/result`, { method: "POST", body: JSON.stringify({ passed, ...(fail && !passed ? { faults: fail.faults, note: fail.note.trim() || null } : {}) }) });
       await reload();
     },
-    async recordTestResult(enrolmentId: string, test: "written" | "trial", passed: boolean, on: string) {
-      await apiFetch(`/schools/${school()}/enrolments/${enrolmentId}/result`, { method: "POST", body: JSON.stringify({ test, passed, on }) });
+    async recordTestResult(enrolmentId: string, test: "written" | "trial", passed: boolean, on: string, fail?: FailDetails) {
+      await apiFetch(`/schools/${school()}/enrolments/${enrolmentId}/result`, { method: "POST", body: JSON.stringify({ test, passed, on, ...(fail && !passed ? { faults: fail.faults, note: fail.note.trim() || null } : {}) }) });
+      await reload();
+    },
+    async reapply(enrolmentId: string, test: "written" | "trial") {
+      await apiFetch(`/schools/${school()}/enrolments/${enrolmentId}/reapply`, { method: "POST", body: JSON.stringify({ test }) });
       await reload();
     },
     async setSchoolStatus(schoolId: string, status: "active" | "pending" | "suspended") {

@@ -145,7 +145,7 @@ describe('appointments', () => {
   it('a written test is booked and its result moves the student on', async () => {
     const owner = await t.signIn(OWNER);
     const { enrolmentId: e } = await walkIn('Appointment Test', '077 666 0901');
-    await toStage(e, 'written');
+    await t.http.post(`/api/v1/schools/${LDA}/enrolments/${e}/stage`).set(owner.auth).send({ to: 'written', on: LocalDate.now(COLOMBO).minusDays(40).toString() }).expect(200);
     const r = await expectStatus(appointment({ type: 'written', enrolmentId: e, start: at(20, DayOfWeek.WEDNESDAY, 9), note: 'DMT Werahera, gate 2' }), 201);
     expect(r.body.type).toBe('written');
     expect(r.body.title).toBe('DMT written test');
@@ -154,7 +154,8 @@ describe('appointments', () => {
     expect(clash.body.problems).toContain('student_busy');
     // No result before the exam day.
     expect((await t.http.post(`/api/v1/events/${r.body.id}/result`).set(owner.auth).send({ passed: false }).expect(422)).body.code).toBe('exam-not-yet');
-    await t.db.query("UPDATE calendar_event SET start_at = now() - interval '1 minute', end_at = now() + interval '59 minutes' WHERE id = $1", [r.body.id]);
+    // Sat (and failed) 20 days ago: the re-sit waiting period (14 days) is over today.
+    await t.db.query("UPDATE calendar_event SET start_at = now() - interval '20 days', end_at = now() - interval '20 days' + interval '1 hour' WHERE id = $1", [r.body.id]);
     expect((await t.http.post(`/api/v1/events/${r.body.id}/result`).set(owner.auth).send({ passed: false }).expect(200)).body.status).toBe('completed');
     expect(await stage(e)).toBe('written');
     expect((await t.http.post(`/api/v1/schools/${LDA}/enrolments/${e}/result`).set(owner.auth).send({ test: 'written', passed: true }).expect(200)).body.writtenAttempts).toBe(2);

@@ -7,7 +7,7 @@
  */
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
-import type { CalEvent, DemoData, Enrolment, EventStatus, Locale, Package, PackageInput, PaymentMethod, PriorLicence, Role, Session, Skills, Stage, StartPoint, Student, Vehicle, VehicleInput } from "./types";
+import type { CalEvent, DemoData, Enrolment, EventStatus, FailDetails, Locale, Package, PackageInput, PaymentMethod, PriorLicence, Role, Session, Skills, Stage, StartPoint, Student, Vehicle, VehicleInput } from "./types";
 import { buildSeed } from "./seed";
 import { isoDay } from "./dates";
 import { normalizeReg, startFields } from "./rules";
@@ -59,10 +59,12 @@ interface Actions {
   setStage: (enrolmentId: string, stage: Stage, patch?: Partial<Enrolment>) => void;
   /** NTMI medical done on `on` (yyyy-mm-dd); with `eventId`, on its calendar entry. Moves to the written test. */
   recordMedical: (enrolmentId: string, on: string, eventId?: string) => MaybePromise<void>;
-  /** A result on a booked written test, trial or medical, dated that entry's day. */
-  recordExamResult: (eventId: string, passed: boolean) => MaybePromise<void>;
+  /** A result on a booked written test, trial or medical, dated that entry's day; `fail`: what went wrong. */
+  recordExamResult: (eventId: string, passed: boolean, fail?: FailDetails) => MaybePromise<void>;
   /** A written test or trial result without a calendar entry, dated `on`. */
-  recordTestResult: (enrolmentId: string, test: "written" | "trial", passed: boolean, on: string) => MaybePromise<void>;
+  recordTestResult: (enrolmentId: string, test: "written" | "trial", passed: boolean, on: string, fail?: FailDetails) => MaybePromise<void>;
+  /** After the attempt limit: the student's new DMT application (re-sits can be booked again). */
+  reapply: (enrolmentId: string, test: "written" | "trial") => MaybePromise<void>;
   setSchoolStatus: (schoolId: string, status: "active" | "pending" | "suspended") => void;
   toggleVehicleMaintenance: (vehicleId: string) => void;
   /** Vehicles page: add (no id) or edit a vehicle of the signed-in school. */
@@ -199,21 +201,23 @@ export const useDemo = create<State & Actions>()(
           },
         }));
       },
-      recordExamResult: (eventId, passed) => {
+      recordExamResult: (eventId, passed, fail) => {
         const ev = get().data.events.find((x) => x.id === eventId);
         if (!ev?.enrolmentId) return;
         const on = isoDay(ev.start);
         set(({ data }) => ({ data: { ...data, events: data.events.map((x) => (x.id === eventId ? { ...x, status: "completed" } : x)) } }));
         if (ev.type === "medical") {
           if (passed) get().recordMedical(ev.enrolmentId, on);
-        } else if (ev.type === "written" || ev.type === "trial") get().recordTestResult(ev.enrolmentId, ev.type, passed, on);
+        } else if (ev.type === "written" || ev.type === "trial") get().recordTestResult(ev.enrolmentId, ev.type, passed, on, fail);
       },
-      recordTestResult: (enrolmentId, test, passed, on) => {
+      recordTestResult: (enrolmentId, test, passed, on, fail) => {
         set(({ data }) => ({
           data: {
             ...data,
-            enrolments: data.enrolments.map((e) => {
-              if (e.id !== enrolmentId) return e;
+            enrolments: data.enrolments.map((x) => {
+              if (x.id !== enrolmentId) return x;
+              // Keep the attempt (and what went wrong) in the history, as the API does.
+              const e = { ...x, attempts: [...(x.attempts ?? []), { test, on, passed, faults: passed ? [] : (fail?.faults ?? []), note: passed ? undefined : fail?.note.trim() || undefined }] };
               if (test === "written")
                 return passed
                   ? { ...e, stage: "permit", writtenDate: on, writtenResult: "pass", writtenAttempts: e.writtenAttempts + 1, permitDate: on }
@@ -224,6 +228,9 @@ export const useDemo = create<State & Actions>()(
             }),
           },
         }));
+      },
+      reapply: (enrolmentId, test) => {
+        set(({ data }) => ({ data: { ...data, enrolments: data.enrolments.map((e) => (e.id === enrolmentId ? { ...e, reapplied: [...(e.reapplied ?? []), { test, on: isoDay(new Date()) }] } : e)) } }));
       },
       setSchoolStatus: (schoolId, status) =>
         set(({ data }) => ({ data: { ...data, schools: data.schools.map((s) => (s.id === schoolId ? { ...s, status, verified: status === "active" ? true : s.verified } : s)) } })),

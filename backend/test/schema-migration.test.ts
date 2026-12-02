@@ -59,7 +59,7 @@ const insertSchool = (id: string, slug: string, dmtReg: string) =>
 describe('schema migrations', () => {
   it('all migrations applied, and applying again does nothing', async () => {
     const applied = (await db.query('SELECT version FROM schema_history ORDER BY installed_rank')).rows.map((r) => r.version);
-    expect(applied).toEqual(['1', '2', '3', '4', '5']);
+    expect(applied).toEqual(['1', '2', '3', '4', '5', '6']);
     expect(await migrate(url)).toBe(0);
   });
 

@@ -13,6 +13,7 @@ import { createAppointment } from "@/lib/data/owner";
 import { useSchoolView } from "@/lib/hooks";
 import { addDays, isoDay } from "@/lib/dates";
 import { EVENT_LABEL, cn } from "@/lib/format";
+import { retakeProblem } from "@/lib/rules";
 import type { AppointmentInput } from "@/lib/types";
 
 type Kind = AppointmentInput["type"];
@@ -64,6 +65,12 @@ export function AppointmentDialog({ open, onClose, enrolmentId, type = "written"
     const start = new Date(`${f.date}T${f.time}:00`);
     if (Number.isNaN(start.getTime()) || start.getTime() <= Date.now()) e.start = "Choose a date and time in the future.";
     if (!theory && !f.enrolmentId) e.enrolmentId = "Choose the student.";
+    // Re-sits: the waiting period after a fail and the attempt limit (the API checks them too).
+    const chosen = enrolments.find((x) => x.id === f.enrolmentId);
+    if (!theory && chosen && (f.type === "written" || f.type === "trial")) {
+      const problem = retakeProblem(chosen, f.type, f.date);
+      if (problem) e[problem.startsWith("All ") ? "enrolmentId" : "start"] = problem;
+    }
     if (theory && !f.branchId) e.branchId = "Choose the branch.";
     if (theory && (f.capacity < Math.max(1, f.attendees.length) || f.capacity > 100)) e.capacity = "Seats must be 1 to 100, and at least the students added.";
     if (!Number.isInteger(f.minutes) || f.minutes < 15 || f.minutes > 480) e.minutes = "Choose 15 minutes to 8 hours.";

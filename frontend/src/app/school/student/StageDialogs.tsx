@@ -1,16 +1,17 @@
 "use client";
 import { useState } from "react";
-import { CalendarPlus, Check, ThumbsDown, ThumbsUp } from "lucide-react";
+import { ArrowLeft, CalendarPlus, Check, ThumbsDown, ThumbsUp } from "lucide-react";
+import { FailDetailsForm } from "@/components/domain/FailDetailsForm";
 import { Dialog } from "@/components/ui/Dialog";
 import { Field, describedBy } from "@/components/ui/Field";
 import { toast } from "@/components/ui/Toast";
 import { EventRow } from "@/components/domain/portal";
 import { attemptForm } from "@/lib/data/attempt";
 import { useDemo } from "@/lib/store";
-import { LICENCE_RULES } from "@/lib/rules";
-import { addMonths, isoDay } from "@/lib/dates";
+import { LICENCE_RULES, retakeProblem, retakeState } from "@/lib/rules";
+import { addDays, addMonths, isoDay } from "@/lib/dates";
 import { fmtDate } from "@/lib/format";
-import type { CalEvent, Enrolment } from "@/lib/types";
+import type { CalEvent, Enrolment, FailDetails } from "@/lib/types";
 
 const local = (d: string) => new Date(`${d}T00:00:00`);
 
@@ -113,21 +114,35 @@ export function RecordResultDialog({
   const [on, setOn] = useState(exam ? isoDay(exam.start) : today);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState<"pass" | "fail" | null>(null);
+  // "Failed" first opens the fail details (re-sit date, attempts left, what went wrong).
+  const [failing, setFailing] = useState(false);
+  const [fail, setFail] = useState<FailDetails>({ faults: [], note: "" });
   const name = test === "written" ? "written test" : "trial";
 
+  const check = () => {
+    if (exam) return true;
+    if (!on) return (setError(`Enter the date of the ${name}.`), false);
+    if (on > today) return (setError(`The ${name} date can't be in the future.`), false);
+    if (minDate && on < minDate) return (setError(test === "written" ? `The written test can't be before the medical (${fmtDate(local(minDate))}).` : `The trial can't be before ${fmtDate(local(minDate))}, the earliest trial date.`), false);
+    // Without a calendar entry, the re-sit rules are checked here (the API checks them too).
+    const problem = retakeProblem(enrolment, test, on);
+    if (problem) return (setError(problem), false);
+    return true;
+  };
+
   const save = async (passed: boolean) => {
-    if (!exam) {
-      if (!on) return setError(`Enter the date of the ${name}.`);
-      if (on > today) return setError(`The ${name} date can't be in the future.`);
-      if (minDate && on < minDate) return setError(test === "written" ? `The written test can't be before the medical (${fmtDate(local(minDate))}).` : `The trial can't be before ${fmtDate(local(minDate))}, the earliest trial date.`);
-    }
+    if (!check()) return;
     setBusy(passed ? "pass" : "fail");
-    const ok = await attemptForm(() => (exam ? onExam(exam.id, passed) : onDate(enrolment.id, test, passed, on)), (_f, m) => setError(m), "Couldn't record the result");
+    const ok = await attemptForm(() => (exam ? onExam(exam.id, passed, passed ? undefined : fail) : onDate(enrolment.id, test, passed, on, passed ? undefined : fail)), (_f, m) => setError(m), "Couldn't record the result");
     setBusy(null);
     if (!ok) return;
     onClose();
     const day = fmtDate(local(on));
-    if (!passed) toast(test === "written" ? "Written test fail recorded" : "Trial fail recorded", "The attempt is counted. Book a retake when they're ready.", "info");
+    if (!passed) {
+      const r = retakeState(enrolment, test);
+      const wait = test === "written" ? LICENCE_RULES.writtenRetakeWaitDays : LICENCE_RULES.trialRetakeWaitDays;
+      toast(test === "written" ? "Written test fail recorded" : "Trial fail recorded", r.fails + 1 >= r.allowed ? "That was the last attempt on this application." : `The student can re-sit from ${fmtDate(addDays(local(on), wait))}. They've been sent an SMS.`, "info");
+    }
     else if (test === "written") toast("Written test passed", `Learner's permit from ${day}.`);
     else toast("Licence recorded", `Passed the trial on ${day}.`);
   };
@@ -138,19 +153,32 @@ export function RecordResultDialog({
       onClose={onClose}
       size="sm"
       title={test === "written" ? "Written test result" : "Trial result"}
-      description={test === "written" ? "A pass issues the learner's permit on the test day." : "A pass records the licence on the trial day."}
+      description={failing ? `Not passed on ${fmtDate(local(on))}. What happens next:` : test === "written" ? "A pass issues the learner's permit on the test day." : "A pass records the licence on the trial day."}
       footer={
+        failing ? (
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
+            <button className="btn h-11 rounded-xl border-base-300 bg-base-100" disabled={!!busy} onClick={() => setFailing(false)}>
+              <ArrowLeft className="size-4" aria-hidden /> Back
+            </button>
+            <button className="btn btn-secondary h-11 rounded-xl px-6" disabled={!!busy} onClick={() => save(false)}>
+              {busy === "fail" ? <span className="loading loading-spinner loading-sm" aria-hidden /> : <ThumbsDown className="size-4" aria-hidden />} Record fail
+            </button>
+          </div>
+        ) : (
         <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
-          <button className="btn h-11 rounded-xl border-base-300 bg-base-100" disabled={!!busy} onClick={() => save(false)}>
+          <button className="btn h-11 rounded-xl border-base-300 bg-base-100" disabled={!!busy} onClick={() => check() && setFailing(true)}>
             {busy === "fail" ? <span className="loading loading-spinner loading-sm" aria-hidden /> : <ThumbsDown className="size-4" aria-hidden />} Failed
           </button>
           <button className="btn btn-secondary h-11 rounded-xl px-6" disabled={!!busy} onClick={() => save(true)}>
             {busy === "pass" ? <span className="loading loading-spinner loading-sm" aria-hidden /> : <ThumbsUp className="size-4" aria-hidden />} Passed
           </button>
         </div>
+        )
       }
     >
-      {exam ? (
+      {failing ? (
+        <FailDetailsForm enrolment={enrolment} test={test} on={on} value={fail} onChange={setFail} />
+      ) : exam ? (
         <EventRow ev={exam} showDay />
       ) : (
         <div className="space-y-4">

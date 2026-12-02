@@ -84,8 +84,8 @@ export class SchedulingController {
   @Post('events/:eventId/result')
   async result(@Req() req: Request) {
     const eventId = pathUuid(req, 'eventId');
-    const b = readBody(req, { passed: F.booleanObj() });
-    return this.booking.result(currentUser(), eventId, b.passed === true);
+    const b = readBody(req, { passed: F.booleanObj(), faults: F.list(F.string()), note: F.string() });
+    return this.booking.result(currentUser(), eventId, b.passed === true, (b.faults ?? []).filter((x): x is string => x != null), b.note);
   }
 
   /** Cancel an upcoming lesson (students: free up to the school's cut-off) */
