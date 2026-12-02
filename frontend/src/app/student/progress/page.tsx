@@ -25,7 +25,7 @@ export default function ProgressPage() {
                   <div className="my-4">
                     <ProgressRing value={skillScore(e.skills)} size={150} label="Overall" />
                   </div>
-                  <ReadinessBadge skills={e.skills} />
+                  <ReadinessBadge skills={e.skills} licensed={e.stage === "licensed"} />
                   <p className="mt-4 text-sm text-muted">
                     Focus next on <span className="font-semibold text-base-content">{weakest.map((w) => SKILL_LABEL[w].toLowerCase()).join(" and ")}</span>.
                   </p>

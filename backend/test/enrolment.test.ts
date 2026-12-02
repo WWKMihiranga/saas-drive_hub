@@ -386,4 +386,14 @@ describe('one open course per class at a school', () => {
     expect(r.body.code).toBe('already-enrolled');
     await walkIn(BIKE).expect(201);
   });
+
+  it("a course nobody at the school teaches yet is refused, not given to another class's instructor", async () => {
+    const s = await t.signInFresh('077 666 0292');
+    const r = await t.http
+      .post('/api/v1/me/enrolments')
+      .set(s.auth)
+      .send({ schoolSlug: 'hill-country-drivers', packageId: id('pkg-04-2'), name: 'Bike Learner', nic: '200312345671', dob: '2003-01-01', consent: true })
+      .expect(422);
+    expect(r.body.code).toBe('no-instructor');
+  });
 });

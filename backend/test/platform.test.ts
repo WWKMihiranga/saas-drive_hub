@@ -58,6 +58,9 @@ describe('admin platform', () => {
   it('rule library changes apply at once and keep history', async () => {
     const admin = await t.admin();
     const owner = await t.signIn(OWNER);
+    // One new learner this month first, so a cap of 1 is reached on any day (the seed's enrolments
+    // are back-dated, so early in a month there may be none yet).
+    await t.http.post(`/api/v1/schools/${LDA}/enrolments`).set(owner.auth).send({ name: 'This Month', phone: '077 000 0200', packageId: id('pkg-01-1'), deposit: 0, method: 'cash' }).expect(201);
     try {
       expect((await putRules(admin, { noviceMonthlyCap: 1 }).expect(200)).body.noviceMonthlyCap).toBe(1);
       expect((await t.http.get(`/api/v1/schools/${LDA}/portal`).set(owner.auth)).body.licenceRules.noviceMonthlyCap).toBe(1);

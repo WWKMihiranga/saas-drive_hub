@@ -6,14 +6,15 @@ import { ExpenseDialog } from "@/components/domain/ExpenseDialog";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Menu, MenuAction } from "@/components/ui/Popover";
 import { Select } from "@/components/ui/Select";
+import { PAGE_SIZE, Pagination, usePaged } from "@/components/ui/Pagination";
 import { toast } from "@/components/ui/Toast";
 import { attempt } from "@/lib/data/attempt";
-import { CATEGORIES, CATEGORY_LABEL, describe, expenseTotals, expensesTable, filterExpenses, sortExpenses, type ExpenseSort, type ExpenseSortKey } from "@/lib/expenses";
+import { CATEGORIES, CATEGORY_LABEL, describe, expensesTable, filterExpenses, sortExpenses, type ExpenseSort, type ExpenseSortKey } from "@/lib/expenses";
 import { PERIOD_LABEL, periodRange, type Period } from "@/lib/payments";
 import { useSchoolView } from "@/lib/hooks";
 import { useDemo } from "@/lib/store";
 import { isoDay } from "@/lib/dates";
-import { cn, fmtDate, rs } from "@/lib/format";
+import { cn, fmtDate, plural, rs } from "@/lib/format";
 import type { Expense, ExpenseCategory } from "@/lib/types";
 
 const PERIODS: Period[] = ["thisMonth", "lastMonth", "next30", "all", "custom"];
@@ -65,8 +66,7 @@ export function ExpensesTab() {
 
   const inPeriod = useMemo(() => filterExpenses(all, { period, from, to, category: "", vehicleId, query }, vehicles), [all, period, from, to, vehicleId, query, vehicles]);
   const rows = useMemo(() => sortExpenses(category ? inPeriod.filter((e) => e.category === category) : inPeriod, sort), [inPeriod, category, sort]);
-  const totals = expenseTotals(rows);
-  const breakdown = expenseTotals(inPeriod);
+  const paged = usePaged(rows, PAGE_SIZE.rows, JSON.stringify([period, from, to, category, vehicleId, query, sort]));
   const count = (c: ExpenseCategory | "") => (c ? inPeriod.filter((e) => e.category === c).length : inPeriod.length);
   const reg = (id?: string) => vehicles.find((v) => v.id === id)?.reg;
 
@@ -88,7 +88,7 @@ export function ExpensesTab() {
       const table = expensesTable(rows, { school: school.name, scope: scope(), vehicles, generated: new Date() });
       const blob = kind === "csv" ? toCsv(table) : kind === "xlsx" ? toXlsx(table) : toPdf(table, rs);
       download(blob, `${school.slug}-expenses-${isoDay(new Date())}.${kind}`);
-      toast("Export ready", `${rows.length} expenses · ${kind === "xlsx" ? "Excel" : kind.toUpperCase()}`);
+      toast("Export ready", `${plural(rows.length, "expense")} · ${kind === "xlsx" ? "Excel" : kind.toUpperCase()}`);
     } catch {
       toast("Couldn't export", "Downloads may be blocked in this browser.", "warning");
     } finally {
@@ -116,7 +116,8 @@ export function ExpensesTab() {
     <>
       {/* Filters: categories, then period, vehicle, search, sort (phones) and export */}
       <div className="card-surface p-4 sm:p-5">
-        <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label="Category">
+        {/* One swipeable row; from laptops up two even rows of five with the counts lined up (icons return at xl, where they fit) */}
+        <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0 lg:grid lg:grid-cols-5 lg:overflow-visible" role="group" aria-label="Category">
           {(["", ...CATEGORIES] as (ExpenseCategory | "")[]).map((x) => {
             const on = category === x;
             const Icon = x ? CATEGORY_ICON[x] : ReceiptText;
@@ -125,16 +126,17 @@ export function ExpensesTab() {
                 key={x || "all"}
                 onClick={() => setCategory(x)}
                 aria-pressed={on}
-                className={cn("flex h-10 shrink-0 items-center gap-2 rounded-full border px-3.5 text-sm", on ? "border-transparent bg-[#161a2b] font-semibold text-white dark:bg-primary dark:text-[#0e111b]" : "border-base-300 bg-base-100")}
+                className={cn("flex h-10 shrink-0 items-center gap-2 rounded-full border px-3.5 text-sm lg:min-w-0", on ? "border-transparent bg-[#161a2b] font-semibold text-white dark:bg-primary dark:text-[#0e111b]" : "border-base-300 bg-base-100")}
               >
-                <Icon className="size-4" aria-hidden />
-                {x ? CATEGORY_LABEL[x] : "All"}
-                <span className={cn("rounded-full px-1.5 text-xs tnum", on ? "bg-white/15 dark:bg-[#0e111b]/15" : "bg-base-200")}>{count(x)}</span>
+                <Icon className="size-4 shrink-0 lg:max-xl:hidden" aria-hidden />
+                <span className="lg:truncate">{x ? CATEGORY_LABEL[x] : "All"}</span>
+                <span className={cn("rounded-full px-1.5 text-xs tnum lg:ml-auto", on ? "bg-white/15 dark:bg-[#0e111b]/15" : "bg-base-200")}>{count(x)}</span>
               </button>
             );
           })}
         </div>
-        <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        {/* Search, period and vehicle share the width; Export sits flush right */}
+        <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,1fr))_auto]">
           <label className="relative block">
             <span className="sr-only">Search details, paid to or receipt</span>
             <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
@@ -150,11 +152,11 @@ export function ExpensesTab() {
             onChange={setVehicleId}
             options={[{ value: "", label: "All vehicles" }, ...vehicles.filter((v) => v.status !== "retired").map((v) => ({ value: v.id, label: v.reg, hint: v.model }))]}
           />
-          <div className="flex gap-2">
-            <Select size="sm" className="h-10 min-w-0 flex-1 md:hidden" label="Sort by" icon={<ArrowDownUp className="size-4" />} value={sortId} onChange={(v) => setSort(SORTS.find(([id]) => id === v)![1])} options={SORTS.map(([id, , l]) => ({ value: id, label: l }))} />
+          <div className="flex justify-end gap-2">
+            <Select size="sm" className="h-10 min-w-0 flex-1 lg:hidden" label="Sort by" icon={<ArrowDownUp className="size-4" />} value={sortId} onChange={(v) => setSort(SORTS.find(([id]) => id === v)![1])} options={SORTS.map(([id, , l]) => ({ value: id, label: l }))} />
             <Menu
               label="Export expenses"
-              buttonClassName="btn h-10 shrink-0 rounded-full border-base-300 bg-base-100 px-4 text-sm md:w-full"
+              buttonClassName="btn h-10 shrink-0 rounded-full border-base-300 bg-base-100 px-4 text-sm"
               button={
                 <>
                   {busy ? <span className="loading loading-spinner loading-sm" aria-hidden /> : <FileDown className="size-4" aria-hidden />} Export
@@ -163,7 +165,7 @@ export function ExpensesTab() {
             >
               {(done) => (
                 <>
-                  <p className="px-2.5 pb-1 pt-1.5 text-xs text-muted">{rows.length} expenses, as filtered</p>
+                  <p className="px-2.5 pb-1 pt-1.5 text-xs text-muted">{plural(rows.length, "expense")}, as filtered</p>
                   <MenuAction icon={<FileSpreadsheet className="size-4" />} onClick={() => (done(), exportAs("xlsx"))}>
                     Excel (.xlsx)
                   </MenuAction>
@@ -192,37 +194,8 @@ export function ExpensesTab() {
         )}
       </div>
 
-      {/* Where the money went in this period (all categories) */}
-      {breakdown.categories.length > 0 && (
-        <ul className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Spent by category">
-          {breakdown.categories.map((c) => (
-            <li key={c.category}>
-              <button
-                type="button"
-                onClick={() => setCategory(category === c.category ? "" : c.category)}
-                aria-pressed={category === c.category}
-                className={cn("card-surface flex w-full items-center gap-3 p-3 text-left transition-colors hover:bg-base-200/50", category === c.category && "ring-2 ring-[#161a2b] dark:ring-primary")}
-              >
-                <CategoryIconTile category={c.category} className="size-9" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-xs text-muted">{CATEGORY_LABEL[c.category]}</span>
-                  <span className="block truncate text-sm font-semibold tnum">{rs(c.total)}</span>
-                  <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-base-200" aria-hidden>
-                    <span className="block h-full rounded-full bg-muted" style={{ width: `${Math.max(4, Math.round((c.total / breakdown.total) * 100))}%` }} />
-                  </span>
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 px-1 text-sm" aria-live="polite">
-        <span className="font-semibold">{totals.count} expenses</span>
-        <span className="text-muted">
-          Total <span className="font-semibold text-base-content tnum">{rs(totals.total)}</span>
-        </span>
-      </div>
+      {/* Where paging brings the list back to; with the list's own margin, the same gap as above the filters */}
+      <div id={paged.anchor} className="h-2 scroll-mt-24" />
 
       {rows.length === 0 ? (
         <div className="card-surface mt-3 flex flex-col items-center gap-2 px-6 py-12 text-center">
@@ -234,8 +207,8 @@ export function ExpensesTab() {
         </div>
       ) : (
         <>
-          {/* Tablets and desktop: a sortable table */}
-          <div className="card-surface mt-3 hidden overflow-hidden md:block">
+          {/* Desktop: a sortable table (its fixed columns need the width) */}
+          <div className="card-surface mt-3 hidden overflow-hidden lg:block">
             <table className="w-full table-fixed text-left text-sm">
               <colgroup>
                 <col className="w-[13%]" />
@@ -258,7 +231,7 @@ export function ExpensesTab() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-base-300">
-                {rows.map((e) => {
+                {paged.items.map((e) => {
                   const details = describe(e, vehicles);
                   return (
                     <tr key={e.id} className="transition-colors hover:bg-base-200/50">
@@ -282,9 +255,9 @@ export function ExpensesTab() {
             </table>
           </div>
 
-          {/* Phones: cards */}
-          <ul className="card-surface mt-3 divide-y divide-base-300 overflow-hidden md:hidden">
-            {rows.map((e) => {
+          {/* Phones and tablets: cards */}
+          <ul className="card-surface mt-3 divide-y divide-base-300 overflow-hidden lg:hidden">
+            {paged.items.map((e) => {
               const details = describe(e, vehicles);
               return (
                 <li key={e.id} className="flex gap-3 px-4 py-3.5">
@@ -304,6 +277,7 @@ export function ExpensesTab() {
               );
             })}
           </ul>
+          <Pagination paged={paged} noun="expenses" />
         </>
       )}
 

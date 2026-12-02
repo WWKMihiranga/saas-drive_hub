@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/domain/portal";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Menu, MenuAction } from "@/components/ui/Popover";
 import { Select } from "@/components/ui/Select";
+import { PAGE_SIZE, Pagination, usePaged } from "@/components/ui/Pagination";
 import { toast } from "@/components/ui/Toast";
 import { attempt } from "@/lib/data/attempt";
 import { accountName, ledgerFor, ledgerTable, type LedgerRow } from "@/lib/cashbook";
@@ -56,6 +57,8 @@ function CashBook() {
 
   const [lo, hi] = periodRange(period, new Date(), from, to);
   const view = account ? ledgerFor(ledgers[account.id], lo, hi) : null;
+  // Oldest first with the running balance, so it opens on the last page: the latest entries.
+  const paged = usePaged(view?.rows ?? [], PAGE_SIZE.rows, `${account?.id}|${period}|${from}|${to}`, { fromEnd: true });
   const scope = period === "custom" ? `${lo ? fmtDate(lo) : "Start"} to ${hi ? fmtDate(hi) : "today"}` : PERIOD_LABEL[period];
 
   const exportAs = async (kind: "csv" | "xlsx" | "pdf") => {
@@ -224,6 +227,7 @@ function CashBook() {
             ))}
           </dl>
 
+          <div id={paged.anchor} className="scroll-mt-24" />
           {view.rows.length === 0 ? (
             <div className="card-surface mt-4 flex flex-col items-center gap-2 px-6 py-12 text-center">
               <span className="flex size-12 items-center justify-center rounded-2xl bg-base-200">
@@ -234,8 +238,8 @@ function CashBook() {
             </div>
           ) : (
             <>
-              {/* Tablets and desktop: the ledger, oldest first, with the running balance */}
-              <div className="card-surface mt-4 hidden overflow-hidden md:block">
+              {/* Desktop: the ledger, oldest first, with the running balance (its fixed columns need the width) */}
+              <div className="card-surface mt-4 hidden overflow-hidden lg:block">
                 <table className="w-full table-fixed text-left text-sm">
                   <colgroup>
                     <col className="w-[8.5rem]" />
@@ -258,7 +262,7 @@ function CashBook() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-base-300">
-                    {period !== "all" && (
+                    {period !== "all" && paged.page === 1 && (
                       <tr className="bg-base-200/30 text-muted">
                         <td className="py-2.5 pl-5 pr-3 tnum">{lo ? fmtDate(lo) : "—"}</td>
                         <td className="px-3 py-2.5 italic" colSpan={3}>
@@ -268,7 +272,7 @@ function CashBook() {
                         <td />
                       </tr>
                     )}
-                    {view.rows.map((r) => (
+                    {paged.items.map((r) => (
                       <tr key={r.id} className="transition-colors hover:bg-base-200/50">
                         <td className="whitespace-nowrap py-3 pl-5 pr-3 tnum">{day(r.date)}</td>
                         <td className="min-w-0 px-3 py-3">
@@ -285,9 +289,9 @@ function CashBook() {
                 </table>
               </div>
 
-              {/* Phones */}
-              <ul className="card-surface mt-5 divide-y divide-base-300 overflow-hidden md:hidden">
-                {view.rows.map((r) => (
+              {/* Phones and tablets */}
+              <ul className="card-surface mt-5 divide-y divide-base-300 overflow-hidden lg:hidden">
+                {paged.items.map((r) => (
                   <li key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 px-4 py-4">
                     <p className="line-clamp-2 text-sm leading-snug">{title(r)}</p>
                     <p className={"text-right text-sm font-semibold tnum"}>{r.in ? `+ ${rs(r.in)}` : `− ${rs(r.out)}`}</p>
@@ -297,6 +301,7 @@ function CashBook() {
                   </li>
                 ))}
               </ul>
+              <Pagination paged={paged} noun="entries" />
             </>
           )}
         </section>

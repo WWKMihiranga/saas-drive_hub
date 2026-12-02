@@ -113,7 +113,9 @@ export class JpaInstructorDirectory extends InstructorDirectory {
         const female = teaching.find((i) => i.isFemale());
         if (female) return female.toView();
       }
-      return (teaching[0] ?? all[0])?.toView() ?? null;
+      // Nobody teaches this class: no one is assigned (the enrolment is refused), rather than a
+      // car-only instructor ending up with a motorcycle learner.
+      return teaching[0]?.toView() ?? null;
     });
   }
 

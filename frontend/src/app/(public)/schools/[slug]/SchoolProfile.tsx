@@ -14,9 +14,11 @@ import { LOCALE_LABEL, useT, type I18nKey } from "@/lib/i18n";
 import type { PhotoKey } from "@/lib/media";
 import type { Review, SchoolProfileData, VehicleClass } from "@/lib/types";
 import { cn, fmtDate, rs } from "@/lib/format";
+import { Pagination, usePaged } from "@/components/ui/Pagination";
 
 const TABS = ["About", "Packages", "Branches", "Instructors", "Reviews"] as const;
-const REVIEWS_SHOWN = 4;
+/** Two columns of three. */
+const REVIEWS_PER_PAGE = 6;
 
 export function SchoolProfile({ data, reviews }: { data: SchoolProfileData; reviews: Review[] }) {
   const t = useT();
@@ -24,10 +26,10 @@ export function SchoolProfile({ data, reviews }: { data: SchoolProfileData; revi
   const { school, branches, instructors, packages } = data;
   const [tab, setTab] = useState<(typeof TABS)[number]>("About");
   const [revCls, setRevCls] = useState<VehicleClass | "">("");
-  const [allReviews, setAllReviews] = useState(false);
   const revClasses = [...new Set(reviews.map((r) => r.cls))];
   const revFiltered = reviews.filter((r) => !revCls || r.cls === revCls);
-  const revVisible = allReviews ? revFiltered : revFiltered.slice(0, REVIEWS_SHOWN);
+  const revPaged = usePaged(revFiltered, REVIEWS_PER_PAGE, revCls);
+  const revVisible = revPaged.items;
   const minPrice = fromPrice(school);
 
   const go = (id: string) => {
@@ -226,7 +228,7 @@ export function SchoolProfile({ data, reviews }: { data: SchoolProfileData; revi
                       key={c || "all"}
                       type="button"
                       aria-pressed={revCls === c}
-                      onClick={() => (setRevCls(c), setAllReviews(false))}
+                      onClick={() => setRevCls(c)}
                       className={cn(
                         "inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition-colors",
                         revCls === c ? "border-transparent bg-[#161a2b] text-white dark:bg-primary dark:text-[#0e111b]" : "border-base-300 bg-base-100 hover:border-field",
@@ -240,7 +242,7 @@ export function SchoolProfile({ data, reviews }: { data: SchoolProfileData; revi
               )}
             </aside>
 
-            <div className="min-w-0">
+            <div id={revPaged.anchor} className="min-w-0 scroll-mt-24">
               {revVisible.length ? (
                 <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
                   {revVisible.map((r) => (
@@ -268,11 +270,7 @@ export function SchoolProfile({ data, reviews }: { data: SchoolProfileData; revi
               ) : (
                 <p className="card-surface p-6 text-muted">No reviews yet.</p>
               )}
-              {revFiltered.length > REVIEWS_SHOWN && !allReviews && (
-                <button type="button" onClick={() => setAllReviews(true)} className="btn mt-4 h-11 w-full rounded-xl border-base-300 bg-base-100 sm:w-auto">
-                  Show all {revFiltered.length} reviews
-                </button>
-              )}
+              <Pagination paged={revPaged} noun="reviews" />
             </div>
           </div>
         </section>

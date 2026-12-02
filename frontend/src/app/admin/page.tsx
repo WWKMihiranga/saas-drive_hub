@@ -8,6 +8,7 @@ import { Card, KpiTile, PageHeader } from "@/components/domain/portal";
 import { MiniBars } from "@/components/domain/MiniBars";
 import { SchoolMark } from "@/components/ui/Brand";
 import { toast } from "@/components/ui/Toast";
+import { PAGE_SIZE, Pagination, usePaged } from "@/components/ui/Pagination";
 import { useState } from "react";
 import type { Lead } from "@/lib/types";
 import { LEAD_STATUS_LABEL, LeadDialog } from "./AdminDialogs";
@@ -22,6 +23,8 @@ export default function AdminHome() {
   const [lead, setLead] = useState<{ lead: Lead | null; n: number }>({ lead: null, n: 0 });
   const active = data.schools.filter((s) => s.status === "active");
   const pending = data.schools.filter((s) => s.status === "pending");
+  const apps = usePaged(pending, 5);
+  const leads = usePaged(data.leads, PAGE_SIZE.short);
   // api mode: plan prices, the growth series and SMS usage come from the API; mock mode keeps the demo figures.
   const price: Record<string, number> = data.plans ? Object.fromEntries(data.plans.map((p) => [p.code, p.price])) : PRICE;
   const mrr = active.reduce((a, s) => a + (price[s.plan] ?? 0), 0);
@@ -43,8 +46,9 @@ export default function AdminHome() {
       <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-3">
         <Card title="Applications to review" className="xl:col-span-2">
           {pending.length === 0 && <p className="text-sm text-muted">No applications waiting. Nice.</p>}
+          <div id={apps.anchor} className="scroll-mt-24" />
           <ul className="space-y-3">
-            {pending.map((s) => (
+            {apps.items.map((s) => (
               <li key={s.id} className="flex flex-col gap-4 rounded-2xl border border-base-300 p-4 sm:flex-row sm:items-center">
                 <SchoolMark monogram={s.monogram} hue={s.hue} />
                 <div className="min-w-0 flex-1 text-sm">
@@ -67,6 +71,7 @@ export default function AdminHome() {
               </li>
             ))}
           </ul>
+          <Pagination paged={apps} noun="applications" />
           <Link href="/admin/tenants/" className="mt-4 inline-block text-sm font-semibold text-accent-text">
             All schools →
           </Link>
@@ -76,11 +81,12 @@ export default function AdminHome() {
         </Card>
       </div>
       <Card title="Demo requests from schools" className="mt-5">
+        <div id={leads.anchor} className="scroll-mt-24" />
         {data.leads.length === 0 ? (
           <p className="text-sm text-muted">None yet — try the form on the For Schools page.</p>
         ) : (
           <ul className="divide-y divide-base-300">
-            {data.leads.map((l) => (
+            {leads.items.map((l) => (
               <li key={l.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5 text-sm">
                 <span className="min-w-0 flex-1">
                   <span className="font-semibold">{l.school}</span> · {l.name}, {l.town}
@@ -96,6 +102,7 @@ export default function AdminHome() {
             ))}
           </ul>
         )}
+        <Pagination paged={leads} noun="requests" />
       </Card>
       <LeadDialog key={lead.n} open={!!lead.lead} onClose={() => setLead((x) => ({ ...x, lead: null }))} lead={lead.lead} />
     </>

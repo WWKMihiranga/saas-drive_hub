@@ -11,6 +11,7 @@ import { useT, type I18nKey, LOCALE_LABEL } from "@/lib/i18n";
 import type { Locale, SchoolSummary, VehicleClass } from "@/lib/types";
 import { TOWNS } from "@/components/home/Hero";
 import { cn } from "@/lib/format";
+import { Pagination, usePaged } from "@/components/ui/Pagination";
 
 type Sort = "rating" | "price" | "pass";
 const PIN = pinAnimation();
@@ -38,6 +39,7 @@ export function SchoolSearch({ schools }: { schools: SchoolSummary[] }) {
       sort === "rating" ? b.rating - a.rating : sort === "pass" ? b.passRate - a.passRate : fromPrice(a, cls || undefined) - fromPrice(b, cls || undefined),
     );
   }, [schools, cls, lang, female, town, sort]);
+  const paged = usePaged(results, 10, `${cls}|${lang}|${female}|${town}|${sort}`);
 
   // Numbered like the cards; a school without a branch simply has no pin.
   const pins: MapPin[] = results.flatMap((s, i) => (s.pin ? [{ id: s.id, n: i + 1, lat: s.pin.lat, lon: s.pin.lon, label: s.name }] : []));
@@ -139,11 +141,14 @@ export function SchoolSearch({ schools }: { schools: SchoolSummary[] }) {
               <SlidersHorizontal className="size-4" aria-hidden /> Filters{activeCount ? ` · ${activeCount}` : ""}
             </button>
           </div>
+          <div id={paged.anchor} className="scroll-mt-24" />
           {results.length ? (
             <div className="space-y-3">
-              {results.map((s, i) => (
-                <SchoolCard key={s.id} school={s} n={i + 1} cls={cls || undefined} active={sel === s.id} onHover={() => setSel(s.id)} />
+              {paged.items.map((s, i) => (
+                <SchoolCard key={s.id} school={s} n={(paged.page - 1) * paged.size + i + 1} cls={cls || undefined} active={sel === s.id} onHover={() => setSel(s.id)} />
               ))}
+              {/* Clear of the floating Map button on phones and tablets */}
+              <Pagination paged={paged} noun="schools" className="mb-20 xl:mb-0" />
             </div>
           ) : (
             <div className="card-surface flex flex-col items-center p-8 text-center">

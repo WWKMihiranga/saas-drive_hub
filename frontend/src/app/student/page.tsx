@@ -89,7 +89,7 @@ export default function StudentHome() {
           <Card className="flex h-full flex-col items-center justify-center text-center">
             <ProgressRing value={score} label={t("student.progress")} />
             <div className="mt-3">
-              <ReadinessBadge skills={primary.skills} />
+              <ReadinessBadge skills={primary.skills} licensed={primary.stage === "licensed"} />
             </div>
             <p className="mt-2 text-sm text-muted">
               {lessonsDone} of {primary.lessonsTotal} lessons done

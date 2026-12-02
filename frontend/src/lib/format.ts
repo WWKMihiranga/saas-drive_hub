@@ -53,10 +53,11 @@ export const METHOD_LABEL: Record<PaymentMethod, string> = {
   bank: "Bank transfer",
 };
 
+/** "Nadia (DriveHub)" → "N", "Kevin De Silva" → "KD": words that start with a letter only. */
 export const initials = (name: string) =>
   name
     .split(" ")
-    .filter(Boolean)
+    .filter((w) => /^\p{L}/u.test(w))
     .slice(0, 2)
     .map((p) => p[0])
     .join("")
@@ -70,3 +71,6 @@ export function greeting(d = new Date()) {
   const h = d.getHours();
   return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
 }
+
+/** "1 expense", "3 expenses": a count with its noun. */
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;

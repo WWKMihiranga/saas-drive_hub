@@ -16,6 +16,7 @@ import { useDemo } from "@/lib/store";
 import { Card, EventRow, PageHeader, ReadinessBadge, SkillBars, StatusBadge } from "@/components/domain/portal";
 import { StageTracker } from "@/components/domain/StageTracker";
 import { PersonAvatar } from "@/components/ui/Brand";
+import { PAGE_SIZE, Pagination, usePaged } from "@/components/ui/Pagination";
 import { Dialog } from "@/components/ui/Dialog";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { AttemptHistory } from "@/components/domain/AttemptHistory";
@@ -44,6 +45,9 @@ export function StudentFile() {
   const [open, setOpen] = useState<{ what: Open; n: number; payment?: Payment }>({ what: null, n: 0 });
   const show = (what: Open, payment?: Payment) => setOpen((o) => ({ what, n: o.n + 1, payment }));
   const close = () => setOpen((o) => ({ ...o, what: null }));
+  // Paged here, before the early return, so the hooks always run in the same order.
+  const evPaged = usePaged(e ? events.filter((x) => x.enrolmentId === e.id || x.studentId === e.studentId).filter((x) => x.status !== "cancelled") : [], PAGE_SIZE.short, id ?? "");
+  const payPaged = usePaged(e ? payments.filter((x) => x.enrolmentId === e.id) : [], PAGE_SIZE.short, id ?? "");
 
   if (!e)
     return (
@@ -58,8 +62,6 @@ export function StudentFile() {
   const p = data.packages.find((x) => x.id === e.packageId)!;
   const heavy = isHeavy(p);
   const d = computeLicenceDates(e, s, heavy);
-  const evs = events.filter((x) => x.enrolmentId === e.id || x.studentId === e.studentId).filter((x) => x.status !== "cancelled");
-  const pays = payments.filter((x) => x.enrolmentId === e.id);
   // What the office records next, and from when (each step is dated the day it really happened).
   const next = nextStep(e, s, events, new Date(), heavy);
   const closed = e.status === "cancelled" || e.status === "completed";
@@ -185,7 +187,7 @@ export function StudentFile() {
       </div>
 
       <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-3">
-        <Card title="Skills" action={e.permitDate ? <ReadinessBadge skills={e.skills} /> : undefined}>
+        <Card title="Skills" action={e.permitDate ? <ReadinessBadge skills={e.skills} licensed={e.stage === "licensed"} /> : undefined}>
           <SkillBars skills={e.skills} />
         </Card>
         <Card
@@ -196,7 +198,8 @@ export function StudentFile() {
             </Link>
           }
         >
-          <div className="max-h-[24rem] space-y-2 overflow-y-auto pr-1">{evs.length ? evs.map((ev) => <EventRow key={ev.id} ev={ev} showDay />) : <p className="text-sm text-muted">Nothing yet.</p>}</div>
+          <div id={evPaged.anchor} className="scroll-mt-24 space-y-2">{evPaged.total ? evPaged.items.map((ev) => <EventRow key={ev.id} ev={ev} showDay />) : <p className="text-sm text-muted">Nothing yet.</p>}</div>
+          <Pagination paged={evPaged} noun="entries" compact />
         </Card>
         <Card
           title="Payments"
@@ -209,7 +212,7 @@ export function StudentFile() {
           <p className="text-sm text-muted">Balance</p>
           <p className="font-heading text-2xl font-extrabold tnum">{rs(balance(e))}</p>
           <ul className="mt-3 divide-y divide-base-300">
-            {pays.map((x) => (
+            {payPaged.items.map((x) => (
               <li key={x.id} className="flex items-center justify-between gap-2 py-2.5 text-sm">
                 <span>
                   <span className="block font-medium">{x.label}</span>
@@ -230,6 +233,7 @@ export function StudentFile() {
               </li>
             ))}
           </ul>
+          <Pagination paged={payPaged} noun="payments" compact />
         </Card>
       </div>
 

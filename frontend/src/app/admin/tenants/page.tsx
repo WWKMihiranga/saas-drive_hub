@@ -5,6 +5,7 @@ import { useDemo } from "@/lib/store";
 import { PageHeader, StatusBadge } from "@/components/domain/portal";
 import { SchoolMark } from "@/components/ui/Brand";
 import { toast } from "@/components/ui/Toast";
+import { PAGE_SIZE, Pagination, usePaged } from "@/components/ui/Pagination";
 import { useCallback, useState } from "react";
 import { Scale } from "lucide-react";
 import { USE_API } from "@/lib/data/config";
@@ -16,11 +17,12 @@ export default function TenantsPage() {
   const setStatus = useDemo((s) => s.setSchoolStatus);
   const [rules, setRules] = useState<{ school: School | null; n: number }>({ school: null, n: 0 });
   const closeRules = useCallback(() => setRules((r) => ({ ...r, school: null })), []);
+  const paged = usePaged(data.schools, PAGE_SIZE.rows);
   return (
     <>
       <PageHeader eyebrow="Tenants" title="Schools" sub="Each school's data is isolated. Support can only open a school's account when the owner grants time-limited access." />
-      <div className="card-surface divide-y divide-base-300 overflow-hidden">
-        {data.schools.map((s) => {
+      <div id={paged.anchor} className="card-surface scroll-mt-24 divide-y divide-base-300 overflow-hidden">
+        {paged.items.map((s) => {
           const students = data.enrolments.filter((e) => e.schoolId === s.id && e.status === "active").length;
           return (
             <div key={s.id} className="flex flex-wrap items-center gap-3 px-4 py-3 sm:flex-nowrap sm:px-5">
@@ -30,7 +32,7 @@ export default function TenantsPage() {
                   {s.name}
                 </Link>
                 <p className="text-xs text-muted">
-                  {s.town} · {s.plan} plan · {students} active students
+                  {s.town} · {s.plan} plan · {students} active {students === 1 ? "student" : "students"}
                 </p>
               </div>
               <StatusBadge status={s.status} />
@@ -52,6 +54,7 @@ export default function TenantsPage() {
           );
         })}
       </div>
+      <Pagination paged={paged} noun="schools" />
       <SchoolRulesDialog key={rules.n} open={!!rules.school} onClose={closeRules} school={rules.school} />
     </>
   );

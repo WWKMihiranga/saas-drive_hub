@@ -6,6 +6,7 @@ import { ChevronRight, Search, UserPlus } from "lucide-react";
 import { useSchoolView } from "@/lib/hooks";
 import { PageHeader, ReadinessBadge } from "@/components/domain/portal";
 import { PersonAvatar } from "@/components/ui/Brand";
+import { PAGE_SIZE, Pagination, usePaged } from "@/components/ui/Pagination";
 import { STAGES, balance } from "@/lib/rules";
 import { useT, type I18nKey } from "@/lib/i18n";
 import { cn, rs } from "@/lib/format";
@@ -24,6 +25,7 @@ export default function StudentsPage() {
         .sort((a, b) => a.s.name.localeCompare(b.s.name)),
     [enrolments, data, q, stage],
   );
+  const paged = usePaged(rows, PAGE_SIZE.rows, `${q}|${stage}`);
 
   return (
     <>
@@ -36,7 +38,7 @@ export default function StudentsPage() {
           </Link>
         }
       />
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row">
+      <div id={paged.anchor} className="mb-4 flex scroll-mt-24 flex-col gap-3 sm:flex-row">
         <label className="relative flex-1">
           <span className="sr-only">Search students</span>
           <Search className="pointer-events-none absolute left-3.5 top-1/2 z-10 size-4 -translate-y-1/2 text-muted" aria-hidden />
@@ -65,7 +67,7 @@ export default function StudentsPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-base-300">
-            {rows.map(({ e, s, p }) => (
+            {paged.items.map(({ e, s, p }) => (
               <tr key={e.id} className="group hover:bg-base-200/60">
                 <td className="px-4 py-3">
                   <Link href={`/school/student/?id=${e.id}`} className="flex items-center gap-3">
@@ -82,7 +84,7 @@ export default function StudentsPage() {
                 <td className="px-4 py-3">
                   <span className="whitespace-nowrap rounded-full bg-base-200 px-2.5 py-1 text-xs font-medium">{t(`stage.${e.stage}` as I18nKey)}</span>
                 </td>
-                <td className="hidden px-4 py-3 lg:table-cell">{e.permitDate ? <ReadinessBadge skills={e.skills} /> : <span className="text-xs text-muted">—</span>}</td>
+                <td className="hidden px-4 py-3 lg:table-cell">{e.permitDate ? <ReadinessBadge skills={e.skills} licensed={e.stage === "licensed"} /> : <span className="text-xs text-muted">—</span>}</td>
                 <td className={cn("px-4 py-3 text-right font-semibold tnum", balance(e) > 0 && data.payments.some((x) => x.enrolmentId === e.id && x.status === "overdue") && "text-error")}>{rs(balance(e))}</td>
                 <td className="pr-3">
                   <Link href={`/school/student/?id=${e.id}`} aria-label={`Open ${s.name}`}>
@@ -97,7 +99,7 @@ export default function StudentsPage() {
 
       {/* Cards on phones */}
       <ul className="space-y-2 md:hidden">
-        {rows.map(({ e, s, p }) => (
+        {paged.items.map(({ e, s, p }) => (
           <li key={e.id}>
             <Link href={`/school/student/?id=${e.id}`} className="card-surface flex items-center gap-3 p-4">
               <PersonAvatar name={s.name} />
@@ -115,6 +117,7 @@ export default function StudentsPage() {
           </li>
         ))}
       </ul>
+      <Pagination paged={paged} noun="students" />
       {rows.length === 0 && <p className="py-10 text-center text-muted">No students match.</p>}
     </>
   );

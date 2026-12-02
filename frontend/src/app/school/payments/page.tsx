@@ -14,8 +14,9 @@ import { PersonAvatar } from "@/components/ui/Brand";
 import { METHOD_ICON } from "@/components/domain/bits";
 import { Menu, MenuAction } from "@/components/ui/Popover";
 import { Select } from "@/components/ui/Select";
+import { PAGE_SIZE, Pagination, usePaged } from "@/components/ui/Pagination";
 import { toast } from "@/components/ui/Toast";
-import { METHOD_LABEL, cn, fmtDate, rs } from "@/lib/format";
+import { METHOD_LABEL, cn, fmtDate, plural, rs } from "@/lib/format";
 import { isoDay } from "@/lib/dates";
 import { PERIOD_LABEL, filterPayments, paymentTotals, paymentsTable, periodRange, sortPayments, type PaySort, type PayStatus, type Period, type SortKey } from "@/lib/payments";
 import type { Payment, PaymentMethod } from "@/lib/types";
@@ -79,7 +80,7 @@ export default function SchoolPayments() {
     () => sortPayments(status === "all" ? inScope : inScope.filter((p) => p.status === status), sort, name, methodLabel),
     [inScope, status, sort], // eslint-disable-line react-hooks/exhaustive-deps
   );
-  const totals = paymentTotals(rows);
+  const paged = usePaged(rows, PAGE_SIZE.rows, JSON.stringify([status, period, from, to, method, query, sort]));
   const all = paymentTotals(payments);
   const overdue = payments.filter((p) => p.status === "overdue");
   const count = (s: PayStatus) => (s === "all" ? inScope.length : inScope.filter((p) => p.status === s).length);
@@ -102,7 +103,7 @@ export default function SchoolPayments() {
       const table = paymentsTable(rows, { school: school.name, scope: scope(), nameOf: name, methodLabel, statusLabel: (p) => STATUS_LABEL[p.status], generated: new Date() });
       const blob = kind === "csv" ? toCsv(table) : kind === "xlsx" ? toXlsx(table) : toPdf(table, rs);
       download(blob, `${school.slug}-payments-${isoDay(new Date())}.${kind}`);
-      toast("Export ready", `${rows.length} payments · ${kind === "xlsx" ? "Excel" : kind.toUpperCase()}`);
+      toast("Export ready", `${plural(rows.length, "payment")} · ${kind === "xlsx" ? "Excel" : kind.toUpperCase()}`);
     } catch {
       toast("Couldn't export", "Downloads may be blocked in this browser.", "warning");
     } finally {
@@ -128,7 +129,7 @@ export default function SchoolPayments() {
             >
               {(done) => (
                 <>
-                  <p className="px-2.5 pb-1 pt-1.5 text-xs text-muted">{rows.length} payments, as filtered</p>
+                  <p className="px-2.5 pb-1 pt-1.5 text-xs text-muted">{plural(rows.length, "payment")}, as filtered</p>
                   <MenuAction icon={<FileSpreadsheet className="size-4" />} onClick={() => (done(), exportAs("xlsx"))}>
                     Excel (.xlsx)
                   </MenuAction>
@@ -179,7 +180,7 @@ export default function SchoolPayments() {
             </button>
           ))}
         </div>
-        <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3">
+        <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
           <label className="relative block">
             <span className="sr-only">Search student, item or reference</span>
             <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" aria-hidden />
@@ -208,7 +209,7 @@ export default function SchoolPayments() {
           />
           <Select
             size="sm"
-            className="h-10 md:hidden"
+            className="h-10 lg:hidden"
             label="Sort by"
             icon={<ArrowDownUp className="size-4" />}
             value={sortId}
@@ -230,19 +231,8 @@ export default function SchoolPayments() {
         )}
       </div>
 
-      {/* Totals of what's shown */}
-      <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 px-1 text-sm" aria-live="polite">
-        <span className="font-semibold">{totals.count} payments</span>
-        <span className="text-muted">
-          Paid <span className="font-semibold text-base-content tnum">{rs(totals.paid)}</span>
-        </span>
-        <span className="text-muted">
-          Due <span className="font-semibold text-base-content tnum">{rs(totals.due)}</span>
-        </span>
-        <span className="text-muted">
-          Overdue <span className="font-semibold text-base-content tnum">{rs(totals.overdue)}</span>
-        </span>
-      </div>
+      {/* Where paging brings the list back to; with the list's own margin, the same gap as above the filters */}
+      <div id={paged.anchor} className="h-2 scroll-mt-24" />
 
       {rows.length === 0 ? (
         <div className="card-surface mt-3 flex flex-col items-center gap-2 px-6 py-12 text-center">
@@ -254,8 +244,8 @@ export default function SchoolPayments() {
         </div>
       ) : (
         <>
-          {/* Tablets and desktop: a sortable table */}
-          <div className="card-surface mt-3 hidden overflow-hidden md:block">
+          {/* Desktop: a sortable table (its fixed columns need the width) */}
+          <div className="card-surface mt-3 hidden overflow-hidden lg:block">
             <table className="w-full table-fixed text-left text-sm">
               <colgroup>
                 <col className="w-[24%]" />
@@ -282,7 +272,7 @@ export default function SchoolPayments() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-base-300">
-                {rows.map((p) => (
+                {paged.items.map((p) => (
                   <tr key={p.id} className="transition-colors hover:bg-base-200/50">
                     <td className="py-3 pl-5 pr-3">
                       <Link href={`/school/student/?id=${p.enrolmentId}`} className="flex min-w-0 items-center gap-3 hover:underline">
@@ -309,9 +299,9 @@ export default function SchoolPayments() {
             </table>
           </div>
 
-          {/* Phones: cards with the method chip */}
-          <ul className="card-surface mt-3 divide-y divide-base-300 overflow-hidden md:hidden">
-            {rows.map((p) => (
+          {/* Phones and tablets: cards with the method chip */}
+          <ul className="card-surface mt-3 divide-y divide-base-300 overflow-hidden lg:hidden">
+            {paged.items.map((p) => (
               <li key={p.id}>
                 <Link href={`/school/student/?id=${p.enrolmentId}`} className="flex gap-3 px-4 py-3.5 active:bg-base-200/60">
                   <PersonAvatar name={name(p.studentId)} size="sm" />
@@ -332,6 +322,7 @@ export default function SchoolPayments() {
               </li>
             ))}
           </ul>
+          <Pagination paged={paged} noun="payments" />
         </>
       )}
     </>

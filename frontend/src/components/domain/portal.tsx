@@ -247,11 +247,12 @@ export function SkillRating({ skill, value, onChange }: { skill: SkillKey; value
   );
 }
 
-export function ReadinessBadge({ skills }: { skills: Skills }) {
-  const ready = isTrialReady(skills);
+/** Trial readiness from the skill scores; once licensed there's nothing left to count. */
+export function ReadinessBadge({ skills, licensed = false }: { skills: Skills; licensed?: boolean }) {
+  const ready = licensed || isTrialReady(skills);
   return (
     <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap rounded-[4px] px-2 py-0.5 text-xs font-extrabold uppercase tracking-wider", ready ? "bg-success text-white dark:text-[#0e111b]" : "bg-primary text-[#161a2b]")}>
-      {ready ? "Trial-ready" : `${SKILL_KEYS.filter((k) => skills[k] < 4).length} skills to go`}
+      {licensed ? "Licensed" : ready ? "Trial-ready" : `${SKILL_KEYS.filter((k) => skills[k] < 4).length} skills to go`}
     </span>
   );
 }
