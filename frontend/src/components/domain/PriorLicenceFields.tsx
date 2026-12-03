@@ -1,6 +1,6 @@
 "use client";
 import { CalendarCheck } from "lucide-react";
-import { Field, describedBy } from "@/components/ui/Field";
+import { Field, Required, describedBy } from "@/components/ui/Field";
 import { CATEGORY } from "@/lib/licence";
 import { LICENCE_RULES, heavyEligibleFrom, type FieldErrors } from "@/lib/rules";
 import { isoDay } from "@/lib/dates";
@@ -33,7 +33,10 @@ export function PriorLicenceFields({
 
   return (
     <fieldset className="min-w-0">
-      <legend className="text-sm font-medium">{you ? "Your current licence" : "Their current licence"}</legend>
+      <legend className="text-sm font-medium">
+        {you ? "Your current licence" : "Their current licence"}
+        <Required />
+      </legend>
       <p className="mt-0.5 text-xs text-muted">
         Heavy vehicle courses need a car or three-wheeler licence held for {LICENCE_RULES.heavyPriorLicenceYears} years.
       </p>
@@ -68,7 +71,7 @@ export function PriorLicenceFields({
       )}
 
       <div className="mt-4 grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
-        <Field label="Date of issue for that class" id={dateId} error={errors.date} hint={you ? "Column 10 on the back of your licence card." : "Column 10 on the back of the licence card."}>
+        <Field required label="Date of issue for that class" id={dateId} error={errors.date} hint={you ? "Column 10 on the back of your licence card." : "Column 10 on the back of the licence card."}>
           <input
             id={dateId}
             type="date"

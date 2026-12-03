@@ -11,7 +11,7 @@ export default function ProgressPage() {
       <PageHeader eyebrow="Rated by your instructor after each lesson" title="Progress" sub="Skills match what DMT examiners score at the practical trial." />
       <div className="space-y-6">
         {enrolments
-          .filter((e) => e.permitDate)
+          .filter((e) => e.permitDate && e.status !== "cancelled")
           .map((e) => {
             const s = data.schools.find((x) => x.id === e.schoolId)!;
             const p = data.packages.find((x) => x.id === e.packageId)!;

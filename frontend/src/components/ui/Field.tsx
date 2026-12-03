@@ -4,11 +4,12 @@ import { cn } from "@/lib/format";
  * Label + control + error (or hint), as on the enrolment form. Give the control `id={id}` and
  * `aria-invalid` / `aria-describedby={describedBy(id, error)}` so screen readers announce the error.
  */
-export function Field({ label, id, error, hint, className, children }: { label: string; id: string; error?: string; hint?: string; className?: string; children: React.ReactNode }) {
+export function Field({ label, id, error, hint, required, className, children }: { label: string; id: string; error?: string; hint?: string; required?: boolean; className?: string; children: React.ReactNode }) {
   return (
     <div className={cn("min-w-0", className)}>
       <label htmlFor={id} className="mb-1.5 block text-sm font-medium">
         {label}
+        {required && <Required />}
       </label>
       {children}
       {error ? (
@@ -19,6 +20,21 @@ export function Field({ label, id, error, hint, className, children }: { label: 
         hint && <p className="mt-1.5 text-xs text-muted">{hint}</p>
       )}
     </div>
+  );
+}
+
+/**
+ * Marks a field the form can't be saved without: a small asterisk in the brand's accent ink (not the
+ * error red, which means something went wrong), read out as "required". Optional fields say "(optional)".
+ */
+export function Required() {
+  return (
+    <>
+      <span className="ms-0.5 text-accent-text" aria-hidden>
+        *
+      </span>
+      <span className="sr-only"> (required)</span>
+    </>
   );
 }
 

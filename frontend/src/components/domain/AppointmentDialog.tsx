@@ -133,7 +133,7 @@ export function AppointmentDialog({ open, onClose, enrolmentId, type = "written"
           ))}
         </div>
         {!theory && (
-          <Field label="Student" id="ap-enrolmentId" error={errors.enrolmentId}>
+          <Field required label="Student" id="ap-enrolmentId" error={errors.enrolmentId}>
             <Select
               id="ap-enrolmentId"
               label="Student"
@@ -147,13 +147,13 @@ export function AppointmentDialog({ open, onClose, enrolmentId, type = "written"
           </Field>
         )}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <Field label="Date" id="ap-start" error={errors.start} className="col-span-2 sm:col-span-1">
+          <Field required label="Date" id="ap-start" error={errors.start} className="col-span-2 sm:col-span-1">
             <input {...aria("start")} type="date" className="input field-border h-12" value={f.date} onChange={(e) => set("date", e.target.value)} />
           </Field>
           <Field label="Start time" id="ap-time">
             <input id="ap-time" type="time" step={900} className="input field-border h-12" value={f.time} onChange={(e) => set("time", e.target.value)} />
           </Field>
-          <Field label="Minutes" id="ap-minutes" error={errors.minutes}>
+          <Field required label="Minutes" id="ap-minutes" error={errors.minutes}>
             <input {...aria("minutes")} type="number" inputMode="numeric" min={15} max={480} step={15} className="input field-border h-12 tnum" value={Number.isNaN(f.minutes) ? "" : f.minutes} onChange={(e) => set("minutes", e.target.valueAsNumber)} />
           </Field>
         </div>
@@ -179,14 +179,14 @@ export function AppointmentDialog({ open, onClose, enrolmentId, type = "written"
             </Field>
           )}
           {theory && (
-            <Field label="Branch" id="ap-branchId" error={errors.branchId}>
+            <Field required label="Branch" id="ap-branchId" error={errors.branchId}>
               <Select id="ap-branchId" label="Branch" invalid={!!errors.branchId} describedBy={describedBy("ap-branchId", errors.branchId)} value={f.branchId} onChange={(v) => set("branchId", v)} options={branches.map((b) => ({ value: b.id, label: b.name, hint: b.town }))} />
             </Field>
           )}
         </div>
         {theory && (
           <>
-            <Field label="Seats" id="ap-capacity" error={errors.capacity}>
+            <Field required label="Seats" id="ap-capacity" error={errors.capacity}>
               <input {...aria("capacity")} type="number" inputMode="numeric" min={1} max={100} className="input field-border h-12 w-32 tnum" value={Number.isNaN(f.capacity) ? "" : f.capacity} onChange={(e) => set("capacity", e.target.valueAsNumber)} />
             </Field>
             <fieldset>

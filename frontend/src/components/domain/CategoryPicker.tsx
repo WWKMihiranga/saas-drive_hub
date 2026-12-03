@@ -5,6 +5,7 @@ import { LICENCE_RULES } from "@/lib/rules";
 import { cn } from "@/lib/format";
 import type { LicenceCategory } from "@/lib/types";
 import { CategoryIcon } from "./CategoryIcon";
+import { Required } from "@/components/ui/Field";
 
 const GROUPS: CategoryInfo["group"][] = ["motorcycle", "light", "heavy", "other"];
 
@@ -19,7 +20,10 @@ export function CategoryPicker({ value, onChange, error, id = "pkg-categories" }
 
   return (
     <fieldset className="min-w-0" aria-describedby={error ? `${id}-err` : undefined}>
-      <legend className="text-sm font-medium">Licence categories</legend>
+      <legend className="text-sm font-medium">
+        Licence categories
+        <Required />
+      </legend>
       <p className="mt-0.5 text-xs text-muted">As on the back of the licence card. Pick a common package or choose categories.</p>
 
       <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Common packages">

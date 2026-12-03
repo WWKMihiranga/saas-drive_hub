@@ -86,7 +86,7 @@ export function PackageDialog({ open, onClose, pkg }: { open: boolean; onClose: 
     >
       <div className="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,15rem)]">
         <div className="space-y-4">
-          <Field label="Package name" id="pkg-name" error={errors.name} hint={"What learners see under the class, e.g. “Car (manual, weekend)”."}>
+          <Field required label="Package name" id="pkg-name" error={errors.name} hint={"What learners see under the class, e.g. “Car (manual, weekend)”."}>
             <input {...input("name", errors.name)} data-autofocus className="input field-border h-12" maxLength={120} value={form.name} onChange={(e) => set("name", e.target.value)} />
           </Field>
           <CategoryPicker value={form.categories ?? []} onChange={setCategories} error={errors.categories} />
@@ -96,12 +96,12 @@ export function PackageDialog({ open, onClose, pkg }: { open: boolean; onClose: 
           {/* Subgrid: the three fields share label / input / hint rows, so the inputs line up even when a label wraps */}
           <div className="grid grid-cols-3 gap-x-3">
             {NUMBERS.map(([k, label, hint]) => (
-              <Field key={k} label={label} id={`pkg-${k}`} error={errors[k]} hint={hint} className="row-span-3 grid grid-rows-subgrid [&>label]:self-end">
+              <Field required key={k} label={label} id={`pkg-${k}`} error={errors[k]} hint={hint} className="row-span-3 grid grid-rows-subgrid [&>label]:self-end">
                 <input {...input(k, errors[k])} type="number" inputMode="numeric" min={k === "theoryHours" ? 0 : 1} className="input field-border h-12 tnum" value={Number.isNaN(form[k]) ? "" : form[k]} onChange={(e) => set(k, e.target.valueAsNumber)} />
               </Field>
             ))}
           </div>
-          <Field label="Full price (LKR)" id="pkg-price" error={errors.price} hint="The deposit follows your booking rules in Settings.">
+          <Field required label="Full price (LKR)" id="pkg-price" error={errors.price} hint="The deposit follows your booking rules in Settings.">
             <input {...input("price", errors.price)} type="number" inputMode="numeric" min={1} step={500} className="input field-border h-12 text-lg tnum" placeholder="38500" value={form.price || ""} onChange={(e) => set("price", e.target.valueAsNumber || 0)} />
           </Field>
           <div className="space-y-4 border-t border-base-300 pt-4">

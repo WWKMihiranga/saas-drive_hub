@@ -138,13 +138,13 @@ function AddAdminDialog({ open, onClose, onAdded }: { open: boolean; onClose: ()
       }
     >
       <div className="space-y-4">
-        <Field label="Name" id="ad-name" error={errors.name}>
+        <Field required label="Name" id="ad-name" error={errors.name}>
           <input id="ad-name" data-autofocus className="input field-border h-12" value={f.name} onChange={(e) => set("name", e.target.value)} />
         </Field>
-        <Field label="Work email" id="ad-email" error={errors.email}>
+        <Field required label="Work email" id="ad-email" error={errors.email}>
           <input id="ad-email" type="email" autoComplete="off" className="input field-border h-12" value={f.email} onChange={(e) => set("email", e.target.value)} />
         </Field>
-        <Field label="First password" id="ad-password" error={errors.password} hint={`At least ${MIN} characters.`}>
+        <Field required label="First password" id="ad-password" error={errors.password} hint={`At least ${MIN} characters.`}>
           <input id="ad-password" type="password" autoComplete="new-password" className="input field-border h-12" value={f.password} onChange={(e) => set("password", e.target.value)} />
         </Field>
       </div>
@@ -190,13 +190,13 @@ function PasswordDialog({ open, onClose }: { open: boolean; onClose: () => void 
       }
     >
       <div className="space-y-4">
-        <Field label="Current password" id="pw-current" error={errors.current}>
+        <Field required label="Current password" id="pw-current" error={errors.current}>
           <input id="pw-current" data-autofocus type="password" autoComplete="current-password" className="input field-border h-12" value={f.current} onChange={(e) => set("current", e.target.value)} />
         </Field>
-        <Field label="New password" id="pw-next" error={errors.next} hint={`At least ${MIN} characters.`}>
+        <Field required label="New password" id="pw-next" error={errors.next} hint={`At least ${MIN} characters.`}>
           <input id="pw-next" type="password" autoComplete="new-password" className="input field-border h-12" value={f.next} onChange={(e) => set("next", e.target.value)} />
         </Field>
-        <Field label="New password again" id="pw-again" error={errors.again}>
+        <Field required label="New password again" id="pw-again" error={errors.again}>
           <input id="pw-again" type="password" autoComplete="new-password" className="input field-border h-12" value={f.again} onChange={(e) => set("again", e.target.value)} />
         </Field>
       </div>

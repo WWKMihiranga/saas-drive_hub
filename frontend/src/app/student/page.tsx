@@ -29,7 +29,7 @@ export default function StudentHome() {
   const now = new Date();
   const upcoming = useMemo(() => events.filter((e) => new Date(e.end) > now && e.status === "scheduled").slice(0, 4), [events]); // eslint-disable-line react-hooks/exhaustive-deps
   const next = upcoming[0];
-  const totalBalance = enrolments.reduce((a, e) => a + balance(e), 0);
+  const totalBalance = courses.reduce((a, e) => a + balance(e), 0);
   const first = student.name.split(" ")[0];
   const nameOf = (id?: string) => data.instructors.find((i) => i.id === id)?.name;
   const veh = (id?: string) => data.vehicles.find((v) => v.id === id);

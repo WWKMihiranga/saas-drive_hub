@@ -2,7 +2,7 @@
 import { Select } from "@/components/ui/Select";
 import { useState } from "react";
 import { Dialog } from "@/components/ui/Dialog";
-import { Field, Segmented, describedBy } from "@/components/ui/Field";
+import { Field, Required, Segmented, describedBy } from "@/components/ui/Field";
 import { toast } from "@/components/ui/Toast";
 import { attemptForm } from "@/lib/data/attempt";
 import { saveInstructor } from "@/lib/data/owner";
@@ -80,7 +80,7 @@ export function InstructorDialog({ open, onClose, instructor }: { open: boolean;
     >
       <div className="space-y-4">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Name" id="ins-name" error={errors.name}>
+          <Field required label="Name" id="ins-name" error={errors.name}>
             <input {...aria("name")} data-autofocus className="input field-border h-12" maxLength={120} value={f.name} onChange={(e) => set("name", e.target.value)} />
           </Field>
           <Segmented<"female" | "male"> label="Gender" value={f.gender} options={[["female", "Female"], ["male", "Male"]]} onChange={(v) => set("gender", v)} />
@@ -88,24 +88,27 @@ export function InstructorDialog({ open, onClose, instructor }: { open: boolean;
             <input {...aria("phone")} type="tel" inputMode="tel" autoComplete="off" className="input field-border h-12" placeholder="077 123 4567" value={f.phone} onChange={(e) => set("phone", e.target.value)} />
           </Field>
           {branches.length > 1 && (
-            <Field label="Branch" id="ins-branchId" error={errors.branchId}>
+            <Field required label="Branch" id="ins-branchId" error={errors.branchId}>
               <Select id="ins-branchId" label="Branch" invalid={!!errors.branchId} describedBy={describedBy("ins-branchId", errors.branchId)} value={f.branchId} onChange={(v) => set("branchId", v)} options={branches.map((b) => ({ value: b.id, label: b.name, hint: b.town }))} />
             </Field>
           )}
         </div>
         <div className="grid grid-cols-1 gap-4 border-t border-base-300 pt-4 sm:grid-cols-3">
-          <Field label="DMT licence number" id="ins-licenceNo" error={errors.licenceNo}>
+          <Field required label="DMT licence number" id="ins-licenceNo" error={errors.licenceNo}>
             <input {...aria("licenceNo")} className="input field-border h-12 font-mono uppercase" placeholder="DI-WP-1182" maxLength={30} value={f.licenceNo} onChange={(e) => set("licenceNo", e.target.value)} />
           </Field>
-          <Field label="Licence expires" id="ins-licenceExpiry" error={errors.licenceExpiry}>
+          <Field required label="Licence expires" id="ins-licenceExpiry" error={errors.licenceExpiry}>
             <input {...aria("licenceExpiry")} type="date" className="input field-border h-12" value={f.licenceExpiry} onChange={(e) => set("licenceExpiry", e.target.value)} />
           </Field>
-          <Field label="Years teaching" id="ins-years" error={errors.years}>
+          <Field required label="Years teaching" id="ins-years" error={errors.years}>
             <input {...aria("years")} type="number" inputMode="numeric" min={0} max={60} className="input field-border h-12 tnum" value={Number.isNaN(f.years) ? "" : f.years} onChange={(e) => set("years", e.target.valueAsNumber)} />
           </Field>
         </div>
         <fieldset>
-          <legend className="mb-1.5 block text-sm font-medium">Teaches</legend>
+          <legend className="mb-1.5 block text-sm font-medium">
+            Teaches
+            <Required />
+          </legend>
           <div className="flex flex-wrap gap-2">
             {CLASSES.map((c) => (
               <button key={c} type="button" aria-pressed={f.classes.includes(c)} onClick={() => set("classes", toggle(f.classes, c))} className={chip(f.classes.includes(c))}>
@@ -116,7 +119,10 @@ export function InstructorDialog({ open, onClose, instructor }: { open: boolean;
           {errors.classes && <p className="mt-1.5 text-sm text-error">{errors.classes}</p>}
         </fieldset>
         <fieldset>
-          <legend className="mb-1.5 block text-sm font-medium">Languages</legend>
+          <legend className="mb-1.5 block text-sm font-medium">
+            Languages
+            <Required />
+          </legend>
           <div className="flex flex-wrap gap-2">
             {LOCALES.map((l) => (
               <button key={l} type="button" aria-pressed={f.languages.includes(l)} onClick={() => set("languages", toggle(f.languages, l))} className={chip(f.languages.includes(l))}>

@@ -77,7 +77,9 @@ export function stageIndex(stage: Stage): number {
   return STAGES.indexOf(stage);
 }
 
-export function balance(e: Enrolment): number {
+export function balance(e: Pick<Enrolment, "total" | "paid" | "status">): number {
+  // Nothing is owed on a cancelled course (its open instalments are cancelled with it).
+  if (e.status === "cancelled") return 0;
   return Math.max(0, e.total - e.paid);
 }
 

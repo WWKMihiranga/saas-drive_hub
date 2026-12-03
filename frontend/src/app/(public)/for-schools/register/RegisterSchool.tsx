@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { CheckCircle2 } from "lucide-react";
-import { Field } from "@/components/ui/Field";
+import { Field, Required } from "@/components/ui/Field";
 import { attemptForm } from "@/lib/data/attempt";
 import { ApiError } from "@/lib/data/api";
 import { bootstrapAuth, refresh, requestCode, useAuth, verifyCode } from "@/lib/data/auth";
@@ -84,11 +84,11 @@ function VerifyPhone() {
           void run(async () => (step === "phone" ? (await requestCode(phone), setStep("code")) : await verifyCode(phone, code)));
         }}
       >
-        <Field label="Your mobile number" id="rg-phone">
+        <Field required label="Your mobile number" id="rg-phone">
           <input id="rg-phone" type="tel" inputMode="tel" autoComplete="tel" className="input field-border h-12" placeholder="077 123 4567" value={phone} disabled={step === "code"} onChange={(e) => setPhone(e.target.value)} />
         </Field>
         {step === "code" && (
-          <Field label="6-digit code from the SMS" id="rg-code">
+          <Field required label="6-digit code from the SMS" id="rg-code">
             <input id="rg-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} className="input field-border h-12 tracking-[0.3em] tnum" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} autoFocus />
           </Field>
         )}
@@ -148,27 +148,30 @@ function ApplicationForm({ onDone }: { onDone: () => void }) {
     <Shell>
       <div className="space-y-4">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="School name" id="rg-name" error={errors.name} className="sm:col-span-2">
+          <Field required label="School name" id="rg-name" error={errors.name} className="sm:col-span-2">
             <input {...aria("name")} className="input field-border h-12" maxLength={160} value={f.name} onChange={(e) => set("name", e.target.value)} />
           </Field>
-          <Field label="DMT registration number" id="rg-dmtReg" error={errors.dmtReg}>
+          <Field required label="DMT registration number" id="rg-dmtReg" error={errors.dmtReg}>
             <input {...aria("dmtReg")} className="input field-border h-12 uppercase" placeholder="DMT/WP/DS/0412" maxLength={40} value={f.dmtReg} onChange={(e) => set("dmtReg", e.target.value)} />
           </Field>
-          <Field label="School phone" id="rg-phone2" error={errors.phone}>
+          <Field required label="School phone" id="rg-phone2" error={errors.phone}>
             <input {...aria("phone2")} type="tel" inputMode="tel" className="input field-border h-12" placeholder="011 281 4412" value={f.phone} onChange={(e) => set("phone", e.target.value)} />
           </Field>
-          <Field label="Town" id="rg-town" error={errors.town}>
+          <Field required label="Town" id="rg-town" error={errors.town}>
             <input {...aria("town")} className="input field-border h-12" maxLength={80} value={f.town} onChange={(e) => set("town", e.target.value)} />
           </Field>
-          <Field label="District" id="rg-district" error={errors.district}>
+          <Field required label="District" id="rg-district" error={errors.district}>
             <input {...aria("district")} className="input field-border h-12" maxLength={80} value={f.district} onChange={(e) => set("district", e.target.value)} />
           </Field>
-          <Field label="Your name (owner)" id="rg-ownerName" error={errors.ownerName} className="sm:col-span-2">
+          <Field required label="Your name (owner)" id="rg-ownerName" error={errors.ownerName} className="sm:col-span-2">
             <input {...aria("ownerName")} className="input field-border h-12" maxLength={120} value={f.ownerName} onChange={(e) => set("ownerName", e.target.value)} />
           </Field>
         </div>
         <fieldset>
-          <legend className="mb-1.5 block text-sm font-medium">Teaching languages</legend>
+          <legend className="mb-1.5 block text-sm font-medium">
+            Teaching languages
+            <Required />
+          </legend>
           <div className="flex flex-wrap gap-2">
             {(Object.keys(LOCALE_LABEL) as Locale[]).map((l) => {
               const on = f.languages.includes(l);
@@ -183,10 +186,10 @@ function ApplicationForm({ onDone }: { onDone: () => void }) {
         </fieldset>
         <div className="grid grid-cols-1 gap-4 border-t border-base-300 pt-4 sm:grid-cols-2">
           <p className="text-sm font-semibold sm:col-span-2">Main branch</p>
-          <Field label="Address" id="rg-address" error={errors.branchAddress} className="sm:col-span-2">
+          <Field required label="Address" id="rg-address" error={errors.branchAddress} className="sm:col-span-2">
             <input {...aria("address")} className="input field-border h-12" maxLength={200} value={f.address} onChange={(e) => set("address", e.target.value)} />
           </Field>
-          <Field label="Map location" id="rg-location" error={errors.location} hint="In Google Maps, right-click your school and click the numbers to copy them.">
+          <Field required label="Map location" id="rg-location" error={errors.location} hint="In Google Maps, right-click your school and click the numbers to copy them.">
             <input {...aria("location")} inputMode="decimal" className="input field-border h-12 tnum" placeholder="6.8720, 79.8890" value={f.location} onChange={(e) => set("location", e.target.value)} />
           </Field>
           <Field label="Opening hours" id="rg-hours">

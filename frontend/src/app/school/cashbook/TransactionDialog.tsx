@@ -6,7 +6,7 @@ import { Field, describedBy } from "@/components/ui/Field";
 import { Select } from "@/components/ui/Select";
 import { toast } from "@/components/ui/Toast";
 import { attemptForm } from "@/lib/data/attempt";
-import { INTERBANK_FEE, TRANSFER_LABEL, accountName, checkTransfer, feeApplies, transferFor } from "@/lib/cashbook";
+import { INTERBANK_FEE, TRANSFER_LABEL, accountName, bankToBank, checkTransfer, feeApplies, transferFor } from "@/lib/cashbook";
 import { useDemo } from "@/lib/store";
 import { isoDay } from "@/lib/dates";
 import { cn, rs } from "@/lib/format";
@@ -41,11 +41,13 @@ export function TransactionDialog({ open, onClose, account, balances }: { open: 
 
   const other = accounts.find((a) => a.id === otherId);
   const route = transferFor(kind, account, kind === "other" ? undefined : other);
-  const fee = kind !== "other" && feeApplies(route, accounts);
+  // Bank to bank shows the fee box; it can only be ticked when the two banks differ.
+  const banks = kind !== "other" && bankToBank(route, accounts);
+  const fee = banks && feeApplies(route, accounts);
   const from = accounts.find((a) => a.id === route.fromAccountId);
   const to = accounts.find((a) => a.id === route.toAccountId);
-  // Ticked for two different banks unless changed.
-  const ticked = fee && (interbank ?? (from?.bank !== to?.bank));
+  // Ticked for two different banks unless changed; never for the same bank.
+  const ticked = fee && (interbank ?? true);
   const after = from ? (balances[from.id] ?? 0) - amount - (ticked ? INTERBANK_FEE : 0) : 0;
   const clear = (k: keyof Errors) => setErrors((e) => ({ ...e, [k]: undefined }));
 
@@ -113,7 +115,7 @@ export function TransactionDialog({ open, onClose, account, balances }: { open: 
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {kind !== "other" && (
-            <Field label={cash ? (kind === "deposit" ? "Into bank account" : "From bank account") : kind === "deposit" ? "From" : "To"} id="trf-other" error={errors.other} className="sm:col-span-2">
+            <Field required label={cash ? (kind === "deposit" ? "Into bank account" : "From bank account") : kind === "deposit" ? "From" : "To"} id="trf-other" error={errors.other} className="sm:col-span-2">
               <Select
                 id="trf-other"
                 label="Account"
@@ -126,7 +128,7 @@ export function TransactionDialog({ open, onClose, account, balances }: { open: 
               />
             </Field>
           )}
-          <Field label="Amount (LKR)" id="trf-amount" error={errors.amount}>
+          <Field required label="Amount (LKR)" id="trf-amount" error={errors.amount}>
             <input
               id="trf-amount"
               type="number"
@@ -142,10 +144,10 @@ export function TransactionDialog({ open, onClose, account, balances }: { open: 
               onChange={(e) => (setAmount(e.target.valueAsNumber || 0), clear("amount"))}
             />
           </Field>
-          <Field label="Date" id="trf-date" error={errors.date}>
+          <Field required label="Date" id="trf-date" error={errors.date}>
             <input id="trf-date" type="date" className="input field-border h-12" max={today} value={date} aria-invalid={!!errors.date || undefined} aria-describedby={describedBy("trf-date", errors.date)} onChange={(e) => (setDate(e.target.value), clear("date"))} />
           </Field>
-          <Field label="Note" id="trf-note" error={errors.note} className="sm:col-span-2" hint={kind === "other" ? "Where the money came from, e.g. owner's capital." : undefined}>
+          <Field required label="Note" id="trf-note" error={errors.note} className="sm:col-span-2" hint={kind === "other" ? "Where the money came from, e.g. owner's capital." : undefined}>
             <textarea
               id="trf-note"
               className="textarea field-border min-h-20 w-full rounded-xl text-sm"
@@ -159,13 +161,13 @@ export function TransactionDialog({ open, onClose, account, balances }: { open: 
           </Field>
         </div>
 
-        {fee && from && (
-          <label className="flex items-start gap-3 rounded-xl bg-base-200 px-4 py-3 text-sm">
-            <input type="checkbox" className="checkbox checkbox-primary mt-0.5 size-5" checked={!!ticked} onChange={(e) => setInterbank(e.target.checked)} />
+        {banks && from && (
+          <label className={cn("flex items-start gap-3 rounded-xl bg-base-200 px-4 py-3 text-sm", !fee && "cursor-not-allowed")}>
+            <input type="checkbox" className="checkbox checkbox-primary mt-0.5 size-5" checked={!!ticked} disabled={!fee} onChange={(e) => setInterbank(e.target.checked)} />
             <span>
-              <span className="block font-medium">Between different banks</span>
+              <span className={cn("block font-medium", !fee && "text-muted")}>Between different banks</span>
               <span className="text-muted">
-                Logs a separate Rs {INTERBANK_FEE} fee from {accountName(from)}. Same bank: no fee.
+                {fee ? `Logs a separate Rs ${INTERBANK_FEE} fee from ${accountName(from)}. Same bank: no fee.` : `Both accounts are with ${from.bank}, so there's no fee.`}
               </span>
             </span>
           </label>

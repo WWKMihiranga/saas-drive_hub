@@ -62,6 +62,11 @@ describe('cash book', () => {
     // Deposit from the cash book: no fee, even if ticked.
     const cash = await move({ kind: 'deposit', fromAccountId: cashBookId(LDA), toAccountId: boc.id, interbank: true });
     expect(cash.body.interbank).toBe(false);
+    // Two accounts with the same bank: no fee, even if ticked.
+    const sampath2 = await addBank(' sampath  bank ', '1003 0002');
+    const same = await move({ kind: 'withdrawal', fromAccountId: sampath.id, toAccountId: sampath2.id, interbank: true });
+    expect(same.body.interbank).toBe(false);
+    expect((await fees()).some((e) => e.transferId === same.body.id)).toBe(false);
     // The fee can't be edited on its own; deleting the transfer removes it.
     expect((await t.http.delete(`${base}/expenses/${(fee as unknown as { id: string }).id}`).set(await as(OWNER))).body.code).toBe('linked-fee');
     expect((await t.http.delete(`${base}/transfers/${tr.body.id}`).set(await as(OWNER))).status).toBe(204);

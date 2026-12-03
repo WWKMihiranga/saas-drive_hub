@@ -154,10 +154,24 @@ export function transferFor(kind: TransferKind, account: MoneyAccount, other: Mo
   return kind === "deposit" ? { fromAccountId: other?.id, toAccountId: account.id } : { fromAccountId: account.id, toAccountId: other?.id ?? "" };
 }
 
-/** The fee box applies when money goes from one bank account to another. */
-export function feeApplies(t: Pick<TransferInput, "fromAccountId" | "toAccountId">, accounts: MoneyAccount[]): boolean {
+/** Bank names are typed freely, so "Sampath Bank" and " sampath  bank" are the same bank. */
+const bankKey = (a?: MoneyAccount) => (a?.bank ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+
+/** Money goes from one bank account to another (the dialog shows the fee box). */
+export function bankToBank(t: Pick<TransferInput, "fromAccountId" | "toAccountId">, accounts: MoneyAccount[]): boolean {
   const kind = (id?: string) => accounts.find((a) => a.id === id)?.kind;
   return kind(t.fromAccountId) === "bank" && kind(t.toAccountId) === "bank";
+}
+
+/** Both sides are accounts with the same bank: a transfer between them has no fee. */
+export function sameBank(t: Pick<TransferInput, "fromAccountId" | "toAccountId">, accounts: MoneyAccount[]): boolean {
+  const get = (id?: string) => accounts.find((a) => a.id === id);
+  return bankToBank(t, accounts) && bankKey(get(t.fromAccountId)) === bankKey(get(t.toAccountId));
+}
+
+/** The Rs 25 fee can apply: from one bank account to an account with a different bank. */
+export function feeApplies(t: Pick<TransferInput, "fromAccountId" | "toAccountId">, accounts: MoneyAccount[]): boolean {
+  return bankToBank(t, accounts) && !sameBank(t, accounts);
 }
 
 /** The same checks as the API. */

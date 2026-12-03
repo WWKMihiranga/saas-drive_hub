@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountName, checkTransfer, feeApplies, ledger, ledgerFor, ledgerTable, transferFor, transferOf } from "./cashbook";
+import { accountName, bankToBank, checkTransfer, feeApplies, ledger, ledgerFor, ledgerTable, sameBank, transferFor, transferOf } from "./cashbook";
 import { buildSeed } from "./seed";
 import { toCsv, toPdf } from "./export";
 import type { Expense, MoneyAccount, MoneyTransfer, Payment } from "./types";
@@ -85,9 +85,17 @@ describe("record transaction", () => {
     expect(checkTransfer({ ...ok, kind: "other", fromAccountId: undefined }, accounts, "2026-12-02")).toBeNull();
   });
 
-  it("the fee box is for bank to bank; ticked, the Rs 25 fee is its own expense from the sending bank", () => {
+  it("the fee box is for bank to bank (different banks only); ticked, the Rs 25 fee is its own expense from the sending bank", () => {
     expect(feeApplies({ fromAccountId: "cash", toAccountId: "boc" }, accounts)).toBe(false);
     expect(feeApplies({ fromAccountId: "boc", toAccountId: "sam" }, accounts)).toBe(true);
+    // Two accounts with the same bank (however the name was typed): the box shows but can't be ticked.
+    const boc3: MoneyAccount = { ...boc2, id: "boc3", bank: "  bank of  ceylon " };
+    expect(bankToBank({ fromAccountId: "boc", toAccountId: "boc3" }, [...accounts, boc3])).toBe(true);
+    expect(sameBank({ fromAccountId: "boc", toAccountId: "boc3" }, [...accounts, boc3])).toBe(true);
+    expect(feeApplies({ fromAccountId: "boc", toAccountId: "boc2" }, accounts)).toBe(false);
+    const same = transferOf({ kind: "withdrawal", fromAccountId: "boc", toAccountId: "boc2", amount: 1, date: "2026-12-01", note: "x", interbank: true }, accounts, "a", "b");
+    expect(same.transfer.interbank).toBe(false);
+    expect(same.fee).toBeUndefined();
     const { transfer, fee } = transferOf({ kind: "withdrawal", fromAccountId: "boc", toAccountId: "sam", amount: 20000, date: "2026-12-01", note: " Kottawa  float ", interbank: true }, accounts, "t9", "f9");
     expect(transfer).toMatchObject({ amount: 20000, interbank: true, note: "Kottawa float" });
     expect(fee).toMatchObject({ id: "f9", category: "bank_charges", amount: 25, accountId: "boc", transferId: "t9" });

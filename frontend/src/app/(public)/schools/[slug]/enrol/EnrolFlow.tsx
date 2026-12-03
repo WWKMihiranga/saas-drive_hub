@@ -433,13 +433,13 @@ export function EnrolFlow({ school, packages }: { school: School; packages: Pack
               }}
             >
               <FormGroup title="About you">
-                <Field label="Full name (as on NIC)" error={errorOf("name")} id="name" className="sm:col-span-2">
+                <Field required label="Full name (as on NIC)" error={errorOf("name")} id="name" className="sm:col-span-2">
                   <input {...input("name")} autoComplete="name" autoCapitalize="words" placeholder="e.g. Nimali Perera" />
                 </Field>
-                <Field label="NIC number" error={errorOf("nic")} id="nic" hint="Old (9 digits + V) or new (12 digits).">
+                <Field required label="NIC number" error={errorOf("nic")} id="nic" hint="Old (9 digits + V) or new (12 digits).">
                   <input {...input("nic")} autoCapitalize="characters" autoComplete="off" spellCheck={false} maxLength={14} placeholder="e.g. 200112345678" />
                 </Field>
-                <Field
+                <Field required
                   label="Date of birth"
                   error={errorOf("dob")}
                   id="dob"
@@ -450,7 +450,7 @@ export function EnrolFlow({ school, packages }: { school: School; packages: Pack
               </FormGroup>
 
               <FormGroup title="Contact">
-                <Field label="Mobile number" error={errorOf("phone")} id="phone" hint="We'll send a code to verify it.">
+                <Field required label="Mobile number" error={errorOf("phone")} id="phone" hint="We'll send a code to verify it.">
                   <input {...input("phone")} type="tel" inputMode="tel" autoComplete="tel-national" placeholder="077 123 4567" />
                 </Field>
                 <Field label="Home town" id="town" hint="Optional. Helps the school plan pick-ups.">
@@ -461,10 +461,10 @@ export function EnrolFlow({ school, packages }: { school: School; packages: Pack
                     <p className="text-sm font-semibold">You're under 18, so add a parent or guardian</p>
                     <p className="text-sm text-muted">They'll get read-only access to your progress and payments.</p>
                     <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                      <Field label="Guardian's name" error={errorOf("guardianName")} id="guardianName">
+                      <Field required label="Guardian's name" error={errorOf("guardianName")} id="guardianName">
                         <input {...input("guardianName")} autoCapitalize="words" />
                       </Field>
-                      <Field label="Guardian's mobile" error={errorOf("guardianPhone")} id="guardianPhone">
+                      <Field required label="Guardian's mobile" error={errorOf("guardianPhone")} id="guardianPhone">
                         <input {...input("guardianPhone")} type="tel" inputMode="tel" placeholder="077 123 4567" />
                       </Field>
                     </div>

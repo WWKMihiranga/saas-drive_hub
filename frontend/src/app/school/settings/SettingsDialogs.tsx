@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Check } from "lucide-react";
 import { Dialog } from "@/components/ui/Dialog";
-import { Field, describedBy } from "@/components/ui/Field";
+import { Field, Required, describedBy } from "@/components/ui/Field";
 import { Photo } from "@/components/ui/Photo";
 import { toast } from "@/components/ui/Toast";
 import { attemptForm } from "@/lib/data/attempt";
@@ -73,15 +73,18 @@ export function ProfileDialog({ open, onClose, school }: { open: boolean; onClos
           <textarea {...aria("p-about", errors.about)} className="textarea field-border min-h-28 w-full" maxLength={2000} value={f.about} onChange={(e) => set("about", e.target.value)} />
         </Field>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Phone" id="p-phone" error={errors.phone}>
+          <Field required label="Phone" id="p-phone" error={errors.phone}>
             <input {...aria("p-phone", errors.phone)} type="tel" inputMode="tel" className="input field-border h-12" value={f.phone} onChange={(e) => set("phone", e.target.value)} />
           </Field>
-          <Field label="Years in business" id="p-yearsActive" error={errors.yearsActive}>
+          <Field required label="Years in business" id="p-yearsActive" error={errors.yearsActive}>
             <input {...aria("p-yearsActive", errors.yearsActive)} type="number" inputMode="numeric" min={0} max={100} className="input field-border h-12 tnum" value={Number.isNaN(f.yearsActive) ? "" : f.yearsActive} onChange={(e) => set("yearsActive", e.target.valueAsNumber)} />
           </Field>
         </div>
         <fieldset>
-          <legend className="mb-1.5 block text-sm font-medium">Teaching languages</legend>
+          <legend className="mb-1.5 block text-sm font-medium">
+            Teaching languages
+            <Required />
+          </legend>
           <div className="flex flex-wrap gap-2">
             {LOCALES.map((l) => {
               const on = f.languages.includes(l);
@@ -152,20 +155,20 @@ export function BranchDialog({ open, onClose, branch }: { open: boolean; onClose
     <Dialog open={open} onClose={onClose} title={branch ? `Edit ${branch.name}` : "Add a branch"} footer={<Footer onClose={onClose} onSave={submit} busy={busy} label={branch ? "Save changes" : "Add branch"} />}>
       <div className="space-y-4">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Branch name" id="b-name" error={errors.name}>
+          <Field required label="Branch name" id="b-name" error={errors.name}>
             <input {...aria("b-name", errors.name)} data-autofocus className="input field-border h-12" placeholder="Maharagama" maxLength={120} value={f.name} onChange={(e) => set("name", e.target.value)} />
           </Field>
-          <Field label="Town" id="b-town" error={errors.town}>
+          <Field required label="Town" id="b-town" error={errors.town}>
             <input {...aria("b-town", errors.town)} className="input field-border h-12" maxLength={80} value={f.town} onChange={(e) => set("town", e.target.value)} />
           </Field>
         </div>
-        <Field label="Address" id="b-address" error={errors.address}>
+        <Field required label="Address" id="b-address" error={errors.address}>
           <input {...aria("b-address", errors.address)} className="input field-border h-12" maxLength={200} value={f.address} onChange={(e) => set("address", e.target.value)} />
         </Field>
         <Field label="Opening hours" id="b-hours">
           <input id="b-hours" className="input field-border h-12" maxLength={120} value={f.hours} onChange={(e) => set("hours", e.target.value)} />
         </Field>
-        <Field label="Map location" id="b-location" error={errors.location} hint="In Google Maps, right-click the branch and click the numbers at the top to copy them.">
+        <Field required label="Map location" id="b-location" error={errors.location} hint="In Google Maps, right-click the branch and click the numbers at the top to copy them.">
           <input {...aria("b-location", errors.location)} inputMode="decimal" className="input field-border h-12 tnum" placeholder="6.8720, 79.8890" value={f.location} onChange={(e) => set("location", e.target.value)} />
         </Field>
       </div>
@@ -209,10 +212,10 @@ export function StaffDialog({ open, onClose, member }: { open: boolean; onClose:
   return (
     <Dialog open={open} onClose={onClose} title={member ? `Edit ${member.name}` : "Add a staff member"} description={member ? undefined : "They sign in to the school office with their mobile number."} footer={<Footer onClose={onClose} onSave={submit} busy={busy} label={member ? "Save changes" : "Add"} />}>
       <div className="space-y-4">
-        <Field label="Name" id="s-name" error={errors.name}>
+        <Field required label="Name" id="s-name" error={errors.name}>
           <input {...aria("s-name", errors.name)} data-autofocus className="input field-border h-12" maxLength={120} value={f.name} onChange={(e) => (setF((x) => ({ ...x, name: e.target.value })), setErrors((x) => ({ ...x, name: undefined })))} />
         </Field>
-        <Field label="Mobile number" id="s-phone" error={errors.phone} hint={member ? "To change the number, remove them and add them again." : undefined}>
+        <Field required={!member} label="Mobile number" id="s-phone" error={errors.phone} hint={member ? "To change the number, remove them and add them again." : undefined}>
           <input {...aria("s-phone", errors.phone)} type="tel" inputMode="tel" autoComplete="off" className="input field-border h-12" placeholder="077 123 4567" disabled={!!member} value={f.phone} onChange={(e) => (setF((x) => ({ ...x, phone: e.target.value })), setErrors((x) => ({ ...x, phone: undefined })))} />
         </Field>
         <fieldset>

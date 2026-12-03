@@ -46,7 +46,7 @@ export function MaintenanceDialog({ open, onClose, vehicle }: { open: boolean; o
         </div>
       }
     >
-      <Field label="Reason" id="maint-reason" error={error} hint="Kept in the vehicle's maintenance history.">
+      <Field required label="Reason" id="maint-reason" error={error} hint="Kept in the vehicle's maintenance history.">
         <input
           id="maint-reason"
           data-autofocus

@@ -52,8 +52,9 @@ export interface ExamHistory {
   reapplied: { test: 'written' | 'trial'; on: LocalDate }[];
 }
 
-/** EnrolmentView#balance: what is still to pay, never below zero. */
+/** EnrolmentView#balance: what is still to pay, never below zero. Nothing is owed on a cancelled course. */
 export function balance(e: EnrolmentView): Decimal {
+  if (e.status === 'cancelled') return new Decimal(0);
   return Decimal.max(new Decimal(e.total).minus(e.paid), 0);
 }
 

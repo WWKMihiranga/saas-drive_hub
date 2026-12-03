@@ -411,8 +411,9 @@ export class ExpensesService extends Expenses {
       if (from && from.id === to.id) throw new InvalidParameterException('toAccountId', 'Choose two different accounts.');
       if (d.kind === 'deposit' && to.kind !== 'bank') throw new InvalidParameterException('toAccountId', 'A deposit goes into a bank account.');
       if (d.kind === 'withdrawal' && from!.kind !== 'bank') throw new InvalidParameterException('fromAccountId', 'A withdrawal comes out of a bank account.');
-      // The fee applies to a transfer from one bank to another.
-      const interbank = d.interbank === true && from?.kind === 'bank' && to.kind === 'bank';
+      // The fee applies to a transfer from one bank to a different bank (none between two accounts with the same bank).
+      const bankKey = (a: MoneyAccountView) => (a.bank ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+      const interbank = d.interbank === true && from?.kind === 'bank' && to.kind === 'bank' && bankKey(from) !== bankKey(to);
       const id = uuidv7();
       await this.db.update(
         `INSERT INTO money_transfer (id, school_id, kind, from_account_id, to_account_id, amount, on_date, note, interbank, created_by, created_at)

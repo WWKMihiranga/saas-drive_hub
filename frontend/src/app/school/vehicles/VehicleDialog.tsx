@@ -76,7 +76,7 @@ export function VehicleDialog({ open, onClose, vehicle }: { open: boolean; onClo
     >
       <div className="space-y-4">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Registration number" id="veh-reg" error={errors.reg}>
+          <Field required label="Registration number" id="veh-reg" error={errors.reg}>
             <input
               {...input("reg", errors.reg)}
               data-autofocus
@@ -89,7 +89,7 @@ export function VehicleDialog({ open, onClose, vehicle }: { open: boolean; onClo
               onChange={(e) => set("reg", e.target.value)}
             />
           </Field>
-          <Field label="Make and model" id="veh-model" error={errors.model}>
+          <Field required label="Make and model" id="veh-model" error={errors.model}>
             <input {...input("model", errors.model)} className="input field-border h-12" placeholder="Suzuki Alto 800" maxLength={80} value={form.model} onChange={(e) => set("model", e.target.value)} />
           </Field>
           <Field label="Class" id="veh-cls">
@@ -97,7 +97,7 @@ export function VehicleDialog({ open, onClose, vehicle }: { open: boolean; onClo
           </Field>
           <Segmented<Transmission> label="Gearbox" value={form.transmission} options={[["manual", "Manual"], ["auto", "Automatic"]]} onChange={(v) => set("transmission", v)} />
           {branches.length > 1 && (
-            <Field label="Branch" id="veh-branchId" error={errors.branchId} className="sm:col-span-2">
+            <Field required label="Branch" id="veh-branchId" error={errors.branchId} className="sm:col-span-2">
               <Select id="veh-branchId" label="Branch" invalid={!!errors.branchId} describedBy={describedBy("veh-branchId", errors.branchId)} value={form.branchId} onChange={(v) => set("branchId", v)} options={branches.map((b) => ({ value: b.id, label: b.name, hint: b.town }))} />
             </Field>
           )}
@@ -105,7 +105,7 @@ export function VehicleDialog({ open, onClose, vehicle }: { open: boolean; onClo
         <fieldset className="grid grid-cols-1 gap-4 border-t border-base-300 pt-4 sm:grid-cols-3">
           <legend className="sr-only">Document expiry dates</legend>
           {DOCS.map(([k, label]) => (
-            <Field key={k} label={label} id={`veh-${k}`} error={errors[k]}>
+            <Field required key={k} label={label} id={`veh-${k}`} error={errors[k]}>
               <input {...input(k, errors[k])} type="date" className="input field-border h-12" value={form[k]} onChange={(e) => set(k, e.target.value)} />
             </Field>
           ))}

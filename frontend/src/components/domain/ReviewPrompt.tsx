@@ -103,7 +103,7 @@ export function ReviewPrompt({ enrolments, events, reviews, schools }: { enrolme
       </div>
       {rating > 0 && (
         <div className="mt-3 border-t border-base-300 pt-3">
-          <Field label="What was it like?" id="rv-text" error={error} hint="Shown with your first name and initial.">
+          <Field required label="What was it like?" id="rv-text" error={error} hint="Shown with your first name and initial.">
             <textarea id="rv-text" autoFocus className="textarea field-border min-h-20 w-full" maxLength={1000} value={text} onChange={(e) => (setText(e.target.value), setError(undefined))} />
           </Field>
           <div className="mt-3 flex justify-end gap-2">

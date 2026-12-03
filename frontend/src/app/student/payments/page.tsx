@@ -21,17 +21,21 @@ export default function PaymentsPage() {
   const [paying, setPaying] = useState<{ enrolmentId: string; amount: number } | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const success = useMemo(() => successAnimation(), []);
+  // Courses on the go or finished. A cancelled one (e.g. a checkout left at the payment step and done
+  // again) only shows when money actually changed hands on it, as history: no balance, nothing to pay.
+  const shown = enrolments.filter((e) => e.status !== "cancelled" || payments.some((x) => x.enrolmentId === e.id && (x.status === "paid" || x.status === "refunded")));
 
   return (
     <>
       <PageHeader eyebrow="Card, LankaQR or eZ Cash" title="Payments" />
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        {enrolments.map((e) => {
+        {shown.map((e) => {
           const s = data.schools.find((x) => x.id === e.schoolId)!;
           const p = data.packages.find((x) => x.id === e.packageId)!;
           const bal = balance(e);
           const next = payments.find((x) => x.enrolmentId === e.id && (x.status === "due" || x.status === "overdue"));
           const pct = Math.round((e.paid / e.total) * 100);
+          const cancelled = e.status === "cancelled";
           return (
             <Card key={e.id}>
               <div className="flex items-center gap-3">
@@ -40,12 +44,13 @@ export default function PaymentsPage() {
                   <p className="truncate font-semibold">{s.name}</p>
                   <p className="text-sm text-muted">{p.name}</p>
                 </div>
-                {next && <StatusBadge status={next.status} />}
+                {cancelled ? <StatusBadge status="cancelled" /> : next && <StatusBadge status={next.status} />}
               </div>
               <div className="mt-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
                 <div>
                   <p className="text-sm text-muted">Balance</p>
                   <p className="font-heading text-3xl font-extrabold tnum">{rs(bal)}</p>
+                  {cancelled && <p className="text-sm text-muted">Course cancelled. Nothing more to pay.</p>}
                   {next && <p className={cn("text-sm", next.status === "overdue" ? "text-error" : "text-muted")}>{next.status === "overdue" ? "Overdue since" : "Due"} {fmtDate(next.date)}</p>}
                 </div>
                 {bal > 0 && !guardian && (

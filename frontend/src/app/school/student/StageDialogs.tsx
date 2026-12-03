@@ -64,7 +64,7 @@ export function RecordMedicalDialog({ open, onClose, enrolment, exam, onBook }: 
         <EventRow ev={exam} showDay />
       ) : (
         <div className="space-y-4">
-          <Field label="Date of the medical" id="rec-medical-on" error={error} hint={`Within the last ${LICENCE_RULES.medicalValidMonths} months.`}>
+          <Field required label="Date of the medical" id="rec-medical-on" error={error} hint={`Within the last ${LICENCE_RULES.medicalValidMonths} months.`}>
             <input
               id="rec-medical-on"
               type="date"
@@ -182,7 +182,7 @@ export function RecordResultDialog({
         <EventRow ev={exam} showDay />
       ) : (
         <div className="space-y-4">
-          <Field label={`Date of the ${name}`} id="rec-result-on" error={error}>
+          <Field required label={`Date of the ${name}`} id="rec-result-on" error={error}>
             <input
               id="rec-result-on"
               type="date"

@@ -135,11 +135,12 @@ export function StartingPoint({
         <div>
           <div className="grid grid-cols-1 gap-x-4 gap-y-5 pt-6 sm:grid-cols-2">
             {needs.permit && (
-              <Field label="Date on the learner's permit" id={`${idPrefix}-permitDate`} error={errors.permitDate} hint={you ? "The issue date printed on your permit." : "The issue date printed on the permit."}>
+              <Field required label="Date on the learner's permit" id={`${idPrefix}-permitDate`} error={errors.permitDate} hint={you ? "The issue date printed on your permit." : "The issue date printed on the permit."}>
                 <input {...dateInput("permitDate")} />
               </Field>
             )}
             <Field
+              required={!needs.permit}
               label={needs.permit ? "Date of the medical (optional)" : "Date of the medical"}
               id={`${idPrefix}-medicalDate`}
               error={errors.medicalDate}

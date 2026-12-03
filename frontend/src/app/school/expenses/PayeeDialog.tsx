@@ -112,7 +112,7 @@ export function PayeeDialog({ open, onClose, payee }: { open: boolean; onClose: 
 
         {instructor ? (
           !payee && (
-            <Field label="Instructor" id="payee-instructor" error={errors.instructorId} hint={free.length ? "Their lessons are counted from the calendar." : "Every instructor already has pay terms."}>
+            <Field required label="Instructor" id="payee-instructor" error={errors.instructorId} hint={free.length ? "Their lessons are counted from the calendar." : "Every instructor already has pay terms."}>
               <Select
                 id="payee-instructor"
                 label="Instructor"
@@ -129,10 +129,10 @@ export function PayeeDialog({ open, onClose, payee }: { open: boolean; onClose: 
           )
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="Name" id="payee-name" error={errors.name}>
+            <Field required label="Name" id="payee-name" error={errors.name}>
               <input id="payee-name" className="input field-border h-12" maxLength={80} value={form.name} aria-invalid={!!errors.name || undefined} aria-describedby={describedBy("payee-name", errors.name)} onChange={(e) => set("name", e.target.value)} />
             </Field>
-            <Field label="Job" id="payee-role" error={errors.role}>
+            <Field required label="Job" id="payee-role" error={errors.role}>
               <input id="payee-role" className="input field-border h-12" maxLength={40} placeholder="e.g. Front desk, Cleaner" value={form.role} aria-invalid={!!errors.role || undefined} aria-describedby={describedBy("payee-role", errors.role)} onChange={(e) => set("role", e.target.value)} />
             </Field>
           </div>
@@ -168,7 +168,7 @@ export function PayeeDialog({ open, onClose, payee }: { open: boolean; onClose: 
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {type !== "lessons" && (
-            <Field label={type === "monthly" ? "Monthly salary (LKR)" : "Basic salary (LKR)"} id="payee-basic" error={errors.basic}>
+            <Field required label={type === "monthly" ? "Monthly salary (LKR)" : "Basic salary (LKR)"} id="payee-basic" error={errors.basic}>
               <input
                 id="payee-basic"
                 type="number"
@@ -184,7 +184,7 @@ export function PayeeDialog({ open, onClose, payee }: { open: boolean; onClose: 
             </Field>
           )}
           {type !== "monthly" && (
-            <Field label="Pay per lesson (LKR)" id="payee-rate" error={errors.lessonRate} hint="No-shows are paid too: the instructor turned up.">
+            <Field required label="Pay per lesson (LKR)" id="payee-rate" error={errors.lessonRate} hint="No-shows are paid too: the instructor turned up.">
               <input
                 id="payee-rate"
                 type="number"

@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { BookOpenText, Car, Check, Landmark } from "lucide-react";
 import { Dialog } from "@/components/ui/Dialog";
-import { Field, describedBy } from "@/components/ui/Field";
+import { Field, Required, describedBy } from "@/components/ui/Field";
 import { Select } from "@/components/ui/Select";
 import { toast } from "@/components/ui/Toast";
 import { CATEGORY_ICON, EXPENSE_METHOD_ICON } from "@/components/domain/ExpenseBits";
@@ -96,7 +96,10 @@ export function ExpenseDialog({
       <div className="space-y-5">
         {!focused && (
           <fieldset className="min-w-0" aria-describedby={errors.category ? "exp-category-err" : undefined}>
-            <legend className="text-sm font-medium">Category</legend>
+            <legend className="text-sm font-medium">
+              Category
+              <Required />
+            </legend>
             <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
               {CATEGORIES.map((k) => {
                 const Icon = CATEGORY_ICON[k];
@@ -130,7 +133,7 @@ export function ExpenseDialog({
         {c && (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {vehicle && (
-              <Field label="Vehicle" id="exp-vehicle" error={errors.vehicleId} className="sm:col-span-2">
+              <Field required label="Vehicle" id="exp-vehicle" error={errors.vehicleId} className="sm:col-span-2">
                 <Select
                   id="exp-vehicle"
                   label="Vehicle"
@@ -145,7 +148,7 @@ export function ExpenseDialog({
               </Field>
             )}
             {c === "maintenance" && (
-              <Field label="What was done, and why" id="exp-reason" error={errors.reason} hint="Kept in the vehicle's maintenance history." className="sm:col-span-2">
+              <Field required label="What was done, and why" id="exp-reason" error={errors.reason} hint="Kept in the vehicle's maintenance history." className="sm:col-span-2">
                 <input
                   id="exp-reason"
                   className="input field-border h-12"
@@ -158,7 +161,7 @@ export function ExpenseDialog({
                 />
               </Field>
             )}
-            <Field label="Amount (LKR)" id="exp-amount" error={errors.amount}>
+            <Field required label="Amount (LKR)" id="exp-amount" error={errors.amount}>
               <input
                 id="exp-amount"
                 type="number"
@@ -174,7 +177,7 @@ export function ExpenseDialog({
                 onChange={(e) => set("amount", e.target.valueAsNumber || 0)}
               />
             </Field>
-            <Field label="Date paid" id="exp-date" error={errors.date}>
+            <Field required label="Date paid" id="exp-date" error={errors.date}>
               <input
                 id="exp-date"
                 type="date"
@@ -244,7 +247,7 @@ export function ExpenseDialog({
                 onChange={(e) => set("vendor", e.target.value)}
               />
             </Field>
-            <Field label={c === "other" ? "What was it for?" : "Note (optional)"} id="exp-note" error={errors.note} className="sm:col-span-2">
+            <Field required={c === "other"} label={c === "other" ? "What was it for?" : "Note (optional)"} id="exp-note" error={errors.note} className="sm:col-span-2">
               <textarea
                 id="exp-note"
                 className="textarea field-border min-h-20 w-full rounded-xl text-sm"

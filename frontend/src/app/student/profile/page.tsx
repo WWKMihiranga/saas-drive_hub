@@ -33,6 +33,7 @@ function ProfilePageInner() {
   const locale = useDemo((s) => s.locale);
   // api mode: the saved choices; mock mode: everything shared, SMS on.
   const [consents, setConsents] = useState<Record<string, boolean>>(() => Object.fromEntries(enrolments.map((e) => [e.schoolId, data.privacy?.sharing[e.schoolId] ?? true])));
+  const firstAtSchool = [...enrolments].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).filter((e, i, all) => all.findIndex((x) => x.schoolId === e.schoolId) === i);
   const [sms, setSms] = useState(data.privacy?.smsReminders ?? true);
   const [wa, setWa] = useState(false);
   const [editing, setEditing] = useState<{ name: string; town: string } | null>(null);
@@ -133,7 +134,8 @@ function ProfilePageInner() {
         <Card title="What each school can see" className="lg:col-span-2">
           <p className="text-sm text-muted">Schools only see your details while you share them. They never see your enrolments at other schools.</p>
           <ul className="mt-4 divide-y divide-base-300">
-            {enrolments.map((e) => {
+            {/* One row per school (sharing is per school), dated from the first enrolment there. */}
+            {firstAtSchool.map((e) => {
               const s = data.schools.find((x) => x.id === e.schoolId)!;
               return (
                 <li key={e.id} className="flex items-center justify-between gap-4 py-3">
@@ -203,7 +205,7 @@ function ProfilePageInner() {
       >
         {editing && (
           <div className="space-y-4">
-            <Field label="Full name" id="me-name" error={editErr.name}>
+            <Field required label="Full name" id="me-name" error={editErr.name}>
               <input id="me-name" data-autofocus className="input field-border h-12" maxLength={120} value={editing.name} onChange={(e) => (setEditing({ ...editing, name: e.target.value }), setEditErr({}))} />
             </Field>
             <Field label="Home town" id="me-town" error={editErr.town} hint="Used as your usual pickup point.">

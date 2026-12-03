@@ -79,7 +79,7 @@ export function EditStudentDialog({ open, onClose, student }: { open: boolean; o
   return (
     <Dialog open={open} onClose={onClose} size="lg" title="Edit student details" description="Shared by the student with your school." footer={<Footer onClose={onClose} onSave={submit} busy={busy} label="Save details" />}>
       <div className="space-y-4">
-        <Field label="Full name" id="st-name" error={errors.name}>
+        <Field required label="Full name" id="st-name" error={errors.name}>
           <input {...aria("st-name", errors.name)} data-autofocus className="input field-border h-12" maxLength={120} value={f.name} onChange={(e) => set("name", e.target.value)} />
         </Field>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -89,7 +89,7 @@ export function EditStudentDialog({ open, onClose, student }: { open: boolean; o
           <Field label="Date of birth" id="st-dob">
             <input id="st-dob" type="date" className="input field-border h-12" value={f.dob} onChange={(e) => set("dob", e.target.value)} />
           </Field>
-          <Field label="Mobile number" id="st-phone" error={errors.phone} hint="Once the student signs in with it, only they can change it.">
+          <Field required label="Mobile number" id="st-phone" error={errors.phone} hint="Once the student signs in with it, only they can change it.">
             <input {...aria("st-phone", errors.phone)} type="tel" inputMode="tel" className="input field-border h-12" value={f.phone} onChange={(e) => set("phone", e.target.value)} />
           </Field>
           <Field label="SMS language" id="st-language">
@@ -196,7 +196,7 @@ export function CancelEnrolmentDialog({ open, onClose, enrolment, studentName }:
         return ok;
       }}
     >
-      <Field label="Reason" id="ce-reason" error={error}>
+      <Field required label="Reason" id="ce-reason" error={error}>
         <input {...aria("ce-reason", error)} className="input field-border h-12" maxLength={200} value={reason} onChange={(e) => (setReason(e.target.value), setError(""))} />
       </Field>
     </ConfirmDialog>
@@ -227,7 +227,7 @@ export function RefundDialog({ open, onClose, payment, enrolmentCancelled }: { o
       }}
     >
       <div className="space-y-4">
-        <Field label="Reason" id="rf-reason" error={error}>
+        <Field required label="Reason" id="rf-reason" error={error}>
           <input {...aria("rf-reason", error)} className="input field-border h-12" maxLength={200} value={reason} onChange={(e) => (setReason(e.target.value), setError(""))} />
         </Field>
         <label className="flex items-center justify-between gap-4 text-sm">

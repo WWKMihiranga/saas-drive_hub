@@ -6,9 +6,22 @@ import { addDays, isoDay, sameDay, startOfWeek } from "@/lib/dates";
 import { EVENT_LABEL, cn, fmtTime } from "@/lib/format";
 import { EVENT_ICON, EventIcon, EventRow, eventStyle } from "./portal";
 
+/** The usual day: 6 am to 8 pm. */
 const START_H = 6;
 const END_H = 20;
 const HOUR_PX = 56;
+
+/** Hours the week grid shows: the usual day, widened so no event sits above or below the grid. */
+function hoursFor(events: CalEvent[]): { from: number; to: number } {
+  let from = START_H, to = END_H;
+  for (const ev of events) {
+    const s = new Date(ev.start), e = new Date(ev.end);
+    from = Math.min(from, s.getHours());
+    // An event running past midnight is drawn to the end of its day.
+    to = Math.max(to, sameDay(s, e) ? Math.ceil(e.getHours() + e.getMinutes() / 60) : 24);
+  }
+  return { from, to };
+}
 
 /**
  * Own week + agenda calendar (lighter than a calendar library and matched to
@@ -44,6 +57,7 @@ export function CalendarView({
 
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(week, i)), [week]);
   const inWeek = useMemo(() => events.filter((e) => new Date(e.start) >= week && new Date(e.start) < addDays(week, 7)), [events, week]);
+  const hours = useMemo(() => hoursFor(inWeek), [inWeek]);
   const label = `${days[0].toLocaleDateString("en-GB", { day: "numeric", month: "short" })} – ${days[6].toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`;
   const year = days[6].getFullYear();
 
@@ -101,15 +115,15 @@ export function CalendarView({
               </div>
             ))}
             {/* hours column */}
-            <div className="relative" style={{ height: (END_H - START_H) * HOUR_PX }}>
-              {Array.from({ length: END_H - START_H }, (_, i) => (
+            <div className="relative" style={{ height: (hours.to - hours.from) * HOUR_PX }}>
+              {Array.from({ length: hours.to - hours.from }, (_, i) => (
                 <span key={i} className="absolute right-2 -translate-y-1/2 text-[0.68rem] text-muted tnum" style={{ top: i * HOUR_PX }}>
-                  {i === 0 ? "" : new Date(2026, 0, 1, START_H + i).toLocaleTimeString("en-US", { hour: "numeric" }).toLowerCase()}
+                  {i === 0 ? "" : new Date(2026, 0, 1, hours.from + i).toLocaleTimeString("en-US", { hour: "numeric" }).toLowerCase()}
                 </span>
               ))}
             </div>
             {days.map((d) => (
-              <DayColumn key={d.toISOString()} day={d} events={inWeek.filter((e) => sameDay(e.start, d))} onSelect={onSelect} />
+              <DayColumn key={d.toISOString()} day={d} events={inWeek.filter((e) => sameDay(e.start, d))} hours={hours} onSelect={onSelect} />
             ))}
           </div>
         </div>
@@ -142,7 +156,7 @@ export function CalendarView({
   );
 }
 
-function DayColumn({ day, events, onSelect }: { day: Date; events: CalEvent[]; onSelect?: (ev: CalEvent) => void }) {
+function DayColumn({ day, events, hours, onSelect }: { day: Date; events: CalEvent[]; hours: { from: number; to: number }; onSelect?: (ev: CalEvent) => void }) {
   // lane layout per cluster of overlapping events, so lone events keep full width
   const sorted = [...events].sort((a, b) => a.start.localeCompare(b.start));
   const laneOf = new Map<string, number>();
@@ -169,21 +183,23 @@ function DayColumn({ day, events, onSelect }: { day: Date; events: CalEvent[]; o
   }
   flush();
   const now = new Date();
-  const nowTop = (now.getHours() + now.getMinutes() / 60 - START_H) * HOUR_PX;
+  const nowTop = (now.getHours() + now.getMinutes() / 60 - hours.from) * HOUR_PX;
+  const height = (hours.to - hours.from) * HOUR_PX;
   return (
-    <div className={cn("relative border-l border-base-300", sameDay(day, now) && "bg-primary/[0.04]")} style={{ height: (END_H - START_H) * HOUR_PX }}>
-      {Array.from({ length: END_H - START_H }, (_, i) => (
+    <div className={cn("relative border-l border-base-300", sameDay(day, now) && "bg-primary/[0.04]")} style={{ height }}>
+      {Array.from({ length: hours.to - hours.from }, (_, i) => (
         <span key={i} className="absolute inset-x-0 border-t border-base-300/70" style={{ top: i * HOUR_PX }} aria-hidden />
       ))}
-      {sameDay(day, now) && nowTop > 0 && nowTop < (END_H - START_H) * HOUR_PX && (
+      {sameDay(day, now) && nowTop > 0 && nowTop < height && (
         <span className="absolute inset-x-0 z-10 h-0.5 bg-accent" style={{ top: nowTop }} aria-hidden>
           <span className="absolute -left-1 -top-1 size-2.5 rounded-full bg-accent" />
         </span>
       )}
       {sorted.map((ev) => {
         const s = new Date(ev.start), e = new Date(ev.end);
-        const top = (s.getHours() + s.getMinutes() / 60 - START_H) * HOUR_PX;
-        const h = Math.max(26, ((e.getTime() - s.getTime()) / 3_600_000) * HOUR_PX - 3);
+        const top = (s.getHours() + s.getMinutes() / 60 - hours.from) * HOUR_PX;
+        // Never past the bottom of the grid (an event running past midnight stops at the end of the day).
+        const h = Math.max(26, Math.min(((e.getTime() - s.getTime()) / 3_600_000) * HOUR_PX - 3, height - top - 2));
         const lane = laneOf.get(ev.id)!;
         const n = widthOf.get(ev.id) ?? 1;
         return (

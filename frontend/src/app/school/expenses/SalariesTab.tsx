@@ -385,7 +385,7 @@ function RecordDialog({ open, onClose, sheet }: { open: boolean; onClose: () => 
           </div>
         </dl>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Paid on" id="sal-paid-on" error={error}>
+          <Field required label="Paid on" id="sal-paid-on" error={error}>
             <input
               id="sal-paid-on"
               type="date"

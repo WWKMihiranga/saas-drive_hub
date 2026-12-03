@@ -63,7 +63,7 @@ export function AccountDialog({ open, onClose, account }: { open: boolean; onClo
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {!cash && (
           <>
-            <Field label="Bank" id="acc-bank" error={errors.bank} className="sm:col-span-2">
+            <Field required label="Bank" id="acc-bank" error={errors.bank} className="sm:col-span-2">
               <Select
                 id="acc-bank"
                 label="Bank"
@@ -81,7 +81,7 @@ export function AccountDialog({ open, onClose, account }: { open: boolean; onClo
             <Field label="Branch (optional)" id="acc-branch">
               <input id="acc-branch" className="input field-border h-12" maxLength={60} value={form.branch ?? ""} onChange={(e) => set("branch", e.target.value)} />
             </Field>
-            <Field label="Account number" id="acc-no" error={errors.accountNo}>
+            <Field required label="Account number" id="acc-no" error={errors.accountNo}>
               <input id="acc-no" inputMode="numeric" className="input field-border h-12 tnum" maxLength={30} value={form.accountNo ?? ""} aria-invalid={!!errors.accountNo || undefined} aria-describedby={describedBy("acc-no", errors.accountNo)} onChange={(e) => set("accountNo", e.target.value)} />
             </Field>
           </>
