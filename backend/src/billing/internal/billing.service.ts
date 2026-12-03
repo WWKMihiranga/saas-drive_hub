@@ -61,7 +61,7 @@ export class PayHereGateway extends PaymentGateway {
     f.set('cancel_url', this.props.cancelUrl);
     f.set('notify_url', this.props.notifyUrl);
     f.set('order_id', payment.id);
-    f.set('items', `${payment.label} · ${merchantName}`);
+    f.set('items', `${payment.label}, ${merchantName}`);
     f.set('currency', 'LKR');
     f.set('amount', amount);
     const names = splitLimit(payer.name, 2);

@@ -81,7 +81,7 @@ export function StudentFile() {
       </Link>
       <PageHeader
         title={s.name}
-        sub={`${packageTitle(p)} · ${p.transmission} · enrolled ${fmtDate(e.createdAt)}${e.startStage && e.startStage !== "medical" ? ` · joined at ${STAGE_NAME[e.startStage]}` : ""}${e.status === "cancelled" ? " · enrolment cancelled" : ""}`}
+        sub={`${packageTitle(p)} (${p.transmission}), enrolled ${fmtDate(e.createdAt)}${e.startStage && e.startStage !== "medical" ? `, joined at ${STAGE_NAME[e.startStage]}` : ""}${e.status === "cancelled" ? ", enrolment cancelled" : ""}`}
         actions={
           <>
             <button className="btn h-11 rounded-xl border-base-300 bg-base-100" onClick={async () => {
@@ -148,9 +148,9 @@ export function StudentFile() {
           )}
           <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
             {[
-              ["Medical valid to", medicalDateKnown(e) ? fmtDate(d.medicalExpiry) : "—"],
-              ["Permit expires", d.permitExpiry ? fmtDate(d.permitExpiry) : "—"],
-              ["Earliest trial", d.earliestTrial ? fmtDate(d.earliestTrial) : "—"],
+              ["Medical valid to", medicalDateKnown(e) ? fmtDate(d.medicalExpiry) : "Not yet known"],
+              ["Permit expires", d.permitExpiry ? fmtDate(d.permitExpiry) : "Not yet known"],
+              ["Earliest trial", d.earliestTrial ? fmtDate(d.earliestTrial) : "Not yet known"],
               e.stage === "trial" || e.stage === "licensed" ? ["Trial attempts", String(e.trialAttempts)] : ["Written attempts", String(e.writtenAttempts)],
             ].map(([k, v]) => (
               <div key={k} className="rounded-xl bg-base-200 p-3">
@@ -179,7 +179,7 @@ export function StudentFile() {
           </div>
           {s.guardian && (
             <p className="mt-4 rounded-xl bg-base-200 p-3 text-sm">
-              Guardian: <span className="font-semibold">{s.guardian.name}</span> ({s.guardian.relation}) · {s.guardian.phone}
+              Guardian: <span className="font-semibold">{s.guardian.name}</span> ({s.guardian.relation}), {s.guardian.phone}
             </p>
           )}
           <p className="mt-4 text-xs text-muted">Details shared by the student with consent. Their enrolments at other schools are not visible to you.</p>
@@ -218,7 +218,7 @@ export function StudentFile() {
                   <span className="block font-medium">{x.label}</span>
                   <span className="text-xs text-muted">
                     {fmtDate(x.date)}
-                    {x.status === "paid" && ` · ${METHOD_LABEL[x.method]}`}
+                    {x.status === "paid" && `, ${METHOD_LABEL[x.method]}`}
                   </span>
                 </span>
                 <span className="flex items-center gap-2">
@@ -268,7 +268,7 @@ export function StudentFile() {
         open={payOpen}
         onClose={() => setPayOpen(false)}
         title="Record a payment"
-        description={`${s.name} · balance ${rs(balance(e))}`}
+        description={`${s.name}, balance ${rs(balance(e))}`}
         footer={
           <div className="flex justify-end gap-2">
             <button className="btn btn-text h-11 rounded-xl" onClick={() => setPayOpen(false)}>
@@ -282,7 +282,7 @@ export function StudentFile() {
                   ref = await pay({ enrolmentId: e.id, amount, method, label: "Payment at desk" });
                 }, "Couldn't record the payment");
                 setPayOpen(false);
-                if (ok) toast("Payment recorded", `${rs(amount)} by ${METHOD_LABEL[method]} · receipt ${ref} sent by SMS.`);
+                if (ok) toast("Payment recorded", `${rs(amount)} by ${METHOD_LABEL[method]}. Receipt ${ref} sent by SMS.`);
               }}
             >
               Save payment

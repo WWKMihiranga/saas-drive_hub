@@ -54,7 +54,7 @@ export function HeroVisual() {
         </span>
         <div className="leading-tight">
           <p className="text-[0.65rem] font-medium uppercase tracking-wide text-muted sm:text-[0.7rem]">Next lesson</p>
-          <p className="whitespace-nowrap text-xs font-semibold sm:text-sm">Tomorrow · 7.30 am</p>
+          <p className="whitespace-nowrap text-xs font-semibold sm:text-sm">Tomorrow, 7.30 am</p>
         </div>
       </div>
       <div className="card-surface pointer-events-none absolute bottom-[6%] right-0 flex items-center gap-2.5 px-3 py-2 sm:gap-3 sm:px-4 sm:py-3">

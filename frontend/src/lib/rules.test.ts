@@ -82,7 +82,7 @@ describe("vehicle and package forms", () => {
     branchId: "br-01", reg: "  wp   cad-9001 ", model: "Toyota Vitz", cls: "B" as const, transmission: "auto" as const,
     revenueExpiry: "2027-06-30", insuranceExpiry: "2027-05-31", emissionExpiry: "2027-06-15",
   };
-  const pkg = { cls: "B" as const, categories: ["B" as const], name: "Car — automatic", transmission: "auto" as const, lessons: 12, theoryHours: 8, durationWeeks: 10, price: 42000, instalments: true, trialVehicle: true, popular: false };
+  const pkg = { cls: "B" as const, categories: ["B" as const], name: "Car (automatic)", transmission: "auto" as const, lessons: 12, theoryHours: 8, durationWeeks: 10, price: 42000, instalments: true, trialVehicle: true, popular: false };
 
   it("normalises plates the way the API stores them", () => {
     expect(normalizeReg(vehicle.reg)).toBe("WP CAD-9001");

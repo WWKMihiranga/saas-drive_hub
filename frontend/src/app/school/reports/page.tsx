@@ -42,7 +42,7 @@ const change = (now: number, before: number) => {
   return c != null && Math.abs(c) <= 999 ? c : undefined;
 };
 /** A margin as text; past ±999% (almost nothing collected) it says nothing useful. */
-const marginText = (m: number | null | undefined) => (m == null || Math.abs(m) > 999 ? "—" : `${m}%`);
+const marginText = (m: number | null | undefined) => (m == null || Math.abs(m) > 999 ? "N/A" : `${m}%`);
 
 export default function Page() {
   // useSearchParams (?tab=) needs a Suspense boundary in a static export.
@@ -97,7 +97,7 @@ function ReportsPage() {
   const nameOf = (id: string) => data.students.find((s) => s.id === id)?.name ?? "";
   const packageOf = (id: string) => {
     const p = data.packages.find((x) => x.id === id);
-    return p ? `${packageTitle(p)} · ${p.transmission === "auto" ? "auto" : "manual"}` : "";
+    return p ? `${packageTitle(p)}, ${p.transmission === "auto" ? "auto" : "manual"}` : "";
   };
 
   const exportAs = async (kind: "csv" | "xlsx" | "pdf") => {
@@ -111,7 +111,7 @@ function ReportsPage() {
       const blob = kind === "csv" ? toCsv(table) : kind === "xlsx" ? toXlsx(table) : toPdf(table, signed);
       const name = tab === "money" ? "income-and-expenses" : tab;
       download(blob, `${school.slug}-${name}-${isoDay(generated)}.${kind}`);
-      toast("Export ready", `${TAB_LABEL[tab]} report · ${kind === "xlsx" ? "Excel" : kind.toUpperCase()}`);
+      toast("Export ready", `${TAB_LABEL[tab]} report as ${kind === "xlsx" ? "Excel" : kind.toUpperCase()}`);
     } catch {
       toast("Couldn't export", "Downloads may be blocked in this browser.", "warning");
     } finally {
@@ -153,7 +153,7 @@ function ReportsPage() {
           >
             {(done) => (
               <>
-                <p className="px-2.5 pb-1 pt-1.5 text-xs text-muted">{tab === "money" ? `Income and expenses · ${periodText.toLowerCase()}` : `${TAB_LABEL[tab]} report`}</p>
+                <p className="px-2.5 pb-1 pt-1.5 text-xs text-muted">{tab === "money" ? `Income and expenses, ${periodText.toLowerCase()}` : `${TAB_LABEL[tab]} report`}</p>
                 <MenuAction icon={<FileSpreadsheet className="size-4" />} onClick={() => (done(), exportAs("xlsx"))}>
                   Excel (.xlsx)
                 </MenuAction>
@@ -206,7 +206,7 @@ function ReportsPage() {
               <KpiTile label="Collected" value={rs(b.income)} icon={CircleDollarSign} delta={change(b.income, p.income)} hint={change(b.income, p.income) != null ? vsText : "student payments"} spark={b.rows.map((r) => r.income)} />
               <KpiTile label="Spent" value={rs(b.expenses)} icon={ReceiptText} delta={change(b.expenses, p.expenses)} goodWhen="down" hint={change(b.expenses, p.expenses) != null ? vsText : "all expenses"} spark={b.rows.map((r) => r.expenses)} sparkColor="var(--viz-out)" />
               <KpiTile label="Profit" value={signed(b.net)} icon={PiggyBank} tone={b.net >= 0 ? "success" : "warning"} delta={b.net >= 0 ? change(b.net, p.net) : undefined} hint={b.net >= 0 && change(b.net, p.net) != null ? vsText : "collected less spent"} spark={b.rows.map((r) => r.net)} sparkColor="var(--color-base-content)" />
-              <KpiTile label="Profit margin" value={marginText(b.margin)} icon={Percent} hint={p.margin != null && marginText(p.margin) !== "—" ? `${p.margin}% in the period before` : "of what was collected"} spark={b.rows.map((r) => (r.income > 0 ? Math.round((r.net / r.income) * 100) : 0))} sparkColor="var(--color-base-content)" />
+              <KpiTile label="Profit margin" value={marginText(b.margin)} icon={Percent} hint={p.margin != null && marginText(p.margin) !== "N/A" ? `${p.margin}% in the period before` : "of what was collected"} spark={b.rows.map((r) => (r.income > 0 ? Math.round((r.net / r.income) * 100) : 0))} sparkColor="var(--color-base-content)" />
             </div>
             <SectionHeading className="mt-10 sm:mt-14" title="Income and spending" sub="Each month of the period, and the whole period as an income statement." />
             <div className="grid grid-cols-1 gap-5 lg:gap-6 xl:grid-cols-3">
@@ -225,7 +225,7 @@ function ReportsPage() {
                 />
                 <dl className="mt-auto grid grid-cols-1 gap-2.5 pt-6 sm:grid-cols-3 sm:gap-3">
                   {[
-                    ["Best month", best ? `${monthLabel(best.month)}` : "—", best ? signed(best.net) : ""],
+                    ["Best month", best ? `${monthLabel(best.month)}` : "None", best ? signed(best.net) : ""],
                     ["Collected per month", rs(b.income / Math.max(1, b.rows.length)), "on average"],
                     ["Spent per month", rs(b.expenses / Math.max(1, b.rows.length)), "on average"],
                   ].map(([k, v, h]) => (
@@ -282,7 +282,7 @@ function ReportsPage() {
                   <div className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-base-200 px-4 py-3.5">
                     <dt className="font-semibold">Profit</dt>
                     <dd className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
-                      {marginText(b.margin) !== "—" && <span className={cn("inline-flex h-6 items-center rounded-full px-2 text-xs font-semibold tnum", b.net >= 0 ? "bg-success text-success-content" : "bg-error text-error-content")}>{marginText(b.margin)}</span>}
+                      {marginText(b.margin) !== "N/A" && <span className={cn("inline-flex h-6 items-center rounded-full px-2 text-xs font-semibold tnum", b.net >= 0 ? "bg-success text-success-content" : "bg-error text-error-content")}>{marginText(b.margin)}</span>}
                       <span className={cn("whitespace-nowrap font-heading text-lg font-bold tnum", b.net < 0 && "text-error")}>{signed(b.net)}</span>
                     </dd>
                   </div>
@@ -372,7 +372,7 @@ function ReportsPage() {
                     <p className="font-medium">{monthLabel(r.month)}</p>
                     <p className={cn("text-right font-semibold tnum", r.net < 0 && "text-error")}>{signed(r.net)}</p>
                     <p className="text-xs text-muted tnum">
-                      In {rs(r.income)} · Out {rs(r.expenses)}
+                      In {rs(r.income)}, out {rs(r.expenses)}
                     </p>
                     <p className="text-right text-xs text-muted tnum">{marginText(r.income > 0 ? Math.round((r.net / r.income) * 100) : null)}</p>
                   </li>
@@ -512,7 +512,7 @@ function ReportsPage() {
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium">{r.name}</span>
                         <span className="block text-xs text-muted tnum">
-                          {r.students} students · {r.lessons} lessons · {r.noShow} no-shows
+                          {r.students} students, {r.lessons} lessons, {r.noShow} no-shows
                         </span>
                       </span>
                       <span className={cn("inline-flex h-6 shrink-0 items-center rounded-full px-2 text-xs font-semibold tnum", r.rate > 8 ? "bg-warning text-warning-content" : "bg-base-200 text-base-content")}>{r.rate}%</span>

@@ -53,13 +53,13 @@ export function VehicleCostsTab() {
 
               <dl className="mt-4 grid grid-cols-2 gap-2 text-sm">
                 <div className="rounded-xl bg-base-200 px-3 py-2.5">
-                  <dt className="text-xs text-muted">Fuel · {monthLabel(month).split(" ")[0]}</dt>
+                  <dt className="text-xs text-muted">Fuel in {monthLabel(month).split(" ")[0]}</dt>
                   <dd className="font-semibold tnum">{rs(c.fuelMonth)}</dd>
-                  <dd className="text-xs text-muted tnum">{c.litresMonth ? `${c.litresMonth} L` : "—"}</dd>
+                  <dd className="text-xs text-muted tnum">{c.litresMonth ? `${c.litresMonth} L` : "No fills"}</dd>
                 </div>
                 <div className="rounded-xl bg-base-200 px-3 py-2.5">
                   <dt className="text-xs text-muted">Last fill-up</dt>
-                  <dd className="font-semibold tnum">{c.lastFill ? day(c.lastFill.date) : "—"}</dd>
+                  <dd className="font-semibold tnum">{c.lastFill ? day(c.lastFill.date) : "None yet"}</dd>
                   <dd className="flex items-center gap-1 text-xs text-muted tnum">
                     {c.lastFill?.odometer != null && <Gauge className="size-3" aria-hidden />}
                     {c.lastFill?.odometer != null ? `${c.lastFill.odometer.toLocaleString("en-GB")} km` : "no reading"}
@@ -87,7 +87,7 @@ export function VehicleCostsTab() {
                           <span className="block font-medium leading-snug">{r.reason}</span>
                           <span className="block text-xs text-muted">
                             {day(r.date)}
-                            {r.vendor ? ` · ${r.vendor}` : ""}
+                            {r.vendor ? `, ${r.vendor}` : ""}
                           </span>
                         </span>
                         <span className="shrink-0 font-semibold tnum">{rs(r.amount)}</span>

@@ -15,7 +15,7 @@ const payments = [pay("p1", {}), pay("p2", { amount: 5000, status: "refunded", d
 const expenses: Expense[] = [
   { id: "x1", category: "fuel", amount: 3000, date: "2026-11-06", method: "cash", vehicleId: "v1", litres: 10 },
   { id: "x2", category: "rent", amount: 50000, date: "2026-11-02", method: "bank", accountId: "boc", vendor: "Perera Holdings" },
-  { id: "x3", category: "bank_charges", amount: 25, date: "2026-11-10", method: "bank", accountId: "boc", transferId: "t2", note: "Inter-bank transfer fee · Kottawa" },
+  { id: "x3", category: "bank_charges", amount: 25, date: "2026-11-10", method: "bank", accountId: "boc", transferId: "t2", note: "Inter-bank transfer fee: Kottawa" },
 ];
 const transfers: MoneyTransfer[] = [
   { id: "t1", kind: "deposit", fromAccountId: "cash", toAccountId: "boc", amount: 15000, date: "2026-11-09", note: "Banked", interbank: false },
@@ -35,8 +35,8 @@ describe("ledger", () => {
       ["refund", 0, 5000, 27000],
       ["transfer", 0, 15000, 12000],
     ]);
-    expect(l[1].title).toBe("Dilini Fernando · Deposit");
-    expect(l[5].title).toBe("Deposit to Bank of Ceylon ··6781");
+    expect(l[1].title).toBe("Dilini Fernando, Deposit");
+    expect(l[5].title).toBe("Deposit to Bank of Ceylon ending 6781");
   });
 
   it("a bank: its own expenses, transfers in and out, and the Rs 25 fee as a separate entry", () => {
@@ -50,7 +50,7 @@ describe("ledger", () => {
       ["other", 100000, 0],
     ]);
     expect(l.at(-1)!.balance).toBe(144975);
-    expect(ledger(sampath, sources).map((r) => r.title)).toEqual(["Withdrawal from Bank of Ceylon ··6781"]);
+    expect(ledger(sampath, sources).map((r) => r.title)).toEqual(["Withdrawal from Bank of Ceylon ending 6781"]);
   });
 
   it("a period: brought forward, money in and out, closing balance", () => {
@@ -98,7 +98,7 @@ describe("record transaction", () => {
 
   it("names accounts by bank and the last digits", () => {
     expect(accountName(cash)).toBe("Main cash book");
-    expect(accountName(boc)).toBe("Bank of Ceylon ··6781");
+    expect(accountName(boc)).toBe("Bank of Ceylon ending 6781");
   });
 });
 

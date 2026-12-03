@@ -63,7 +63,7 @@ export function TransactionDialog({ open, onClose, account, balances }: { open: 
     if (!ok) return;
     onClose();
     const where = kind === "other" ? `into ${accountName(account)}` : `${from ? accountName(from) : ""} → ${to ? accountName(to) : ""}`;
-    toast(`${TRANSFER_LABEL[kind]} recorded`, `${rs(amount)} ${where}${ticked ? ` · Rs ${INTERBANK_FEE} fee logged separately` : ""}`);
+    toast(`${TRANSFER_LABEL[kind]} recorded`, `${rs(amount)} ${where}${ticked ? `. Rs ${INTERBANK_FEE} fee logged separately` : ""}`);
   };
 
   return (

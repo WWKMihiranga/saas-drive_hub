@@ -32,7 +32,7 @@ export default function TenantsPage() {
                   {s.name}
                 </Link>
                 <p className="text-xs text-muted">
-                  {s.town} · {s.plan} plan · {students} active {students === 1 ? "student" : "students"}
+                  {s.town}, {s.plan} plan, {students} active {students === 1 ? "student" : "students"}
                 </p>
               </div>
               <StatusBadge status={s.status} />

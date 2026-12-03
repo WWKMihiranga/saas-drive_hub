@@ -183,7 +183,7 @@ export function ColumnChart({
           <Tooltip x={left + band * active + band / 2} width={width}>
             <p className="mb-1 font-semibold text-base-content">
               {labels[active]}
-              {note?.(active) && <span className="font-normal text-muted"> · {note(active)}</span>}
+              {note?.(active) && <span className="font-normal text-muted"> ({note(active)})</span>}
             </p>
             {series.map((s) => (
               <TipRow key={s.key} color={s.color} label={s.label} value={format(s.values[active] ?? 0)} />
@@ -337,7 +337,7 @@ export function MeterList({ rows, color, format, empty = "Nothing yet." }: { row
               <span className="flex items-baseline justify-between gap-3 text-sm">
                 <span className="truncate">
                   {r.label}
-                  {r.hint && <span className="text-muted"> · {r.hint}</span>}
+                  {r.hint && <span className="text-muted"> {r.hint}</span>}
                 </span>
                 <span className="shrink-0 font-semibold tnum">{format(r.value)}</span>
               </span>
@@ -492,7 +492,7 @@ export function LineChart({ labels, series, format, height = 200, title, tip, ma
               <tr key={l + i}>
                 <th scope="row">{l}</th>
                 {series.map((s) => (
-                  <td key={s.key}>{s.values[i] != null ? format(s.values[i]) : "—"}</td>
+                  <td key={s.key}>{s.values[i] != null ? format(s.values[i]) : "No data"}</td>
                 ))}
               </tr>
             ))}

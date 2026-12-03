@@ -161,9 +161,9 @@ export function EventRow({ ev, sub, right, onClick, showDay }: { ev: CalEvent; s
           {ev.status === "no_show" && <span className="ml-2 text-xs font-medium text-error">No-show</span>}
         </p>
         <p className="truncate text-xs text-muted">
-          {showDay && `${fmtDay(ev.start)} · `}
+          {showDay && `${fmtDay(ev.start)}, `}
           {fmtRange(ev.start, ev.end)}
-          {sub && ` · ${sub}`}
+          {sub && `, ${sub}`}
         </p>
       </div>
       <span className="sr-only">{EVENT_LABEL[ev.type]}</span>

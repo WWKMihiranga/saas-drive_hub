@@ -72,7 +72,7 @@ describe('public marketplace', () => {
     expect(r.instructors[1].name).toBe('Chandani Perera');
     expect(r.instructors[0]).not.toHaveProperty('licenceNo');
     expect(r.instructors[0]).not.toHaveProperty('licenceExpiry');
-    expect(r.packages.map((p: { name: string }) => p.name)).toEqual(['Car — manual', 'Car — automatic', 'Motorcycle', 'Three-wheeler']);
+    expect(r.packages.map((p: { name: string }) => p.name)).toEqual(['Car (manual)', 'Car (automatic)', 'Motorcycle', 'Three-wheeler']);
     expect(r.packages[1].popular).toBe(true);
     expect(r.packages[1].price).toBe(44000);
   });
@@ -119,7 +119,7 @@ describe('public marketplace', () => {
 });
 
 describe('package editing', () => {
-  const NAME = 'Car — automatic, weekend';
+  const NAME = 'Car (automatic, weekend)';
   const body = (name: string, lessons: number, price: string) =>
     `{"cls":"B","name":"${name}","transmission":"auto","lessons":${lessons},"theoryHours":6,"durationWeeks":10,"price":${price},"instalments":true,"trialVehicle":true,"popular":false}`;
 

@@ -41,8 +41,8 @@ const STEPS = ["Package", "Your stage", "Your details", "Verify phone", "Deposit
 
 /** What happens next, by where the learner joined (success screen). */
 const NEXT_STEPS: Record<StartStage, string[]> = {
-  medical: ["Book your NTMI medical — bring your NIC", "Register with the DMT for the written test", "Start practical lessons once you have your learner's permit"],
-  written: ["Register with the DMT for the written test — bring your medical", "Practise road signs and rules in the app", "Start practical lessons once you have your learner's permit"],
+  medical: ["Book your NTMI medical and bring your NIC", "Register with the DMT for the written test", "Start practical lessons once you have your learner's permit"],
+  written: ["Register with the DMT for the written test and bring your medical", "Practise road signs and rules in the app", "Start practical lessons once you have your learner's permit"],
   training: ["Bring your learner's permit to your first lesson", "Book your first practical lesson from your dashboard", "We'll tell you the day you can sit the trial"],
   trial: ["Bring your learner's permit and NIC to the school", "Book a practice run in the trial vehicle", "The school books your DMT trial date with you"],
 };
@@ -675,7 +675,7 @@ export function EnrolFlow({ school, packages }: { school: School; packages: Pack
             )}
             <div className="min-w-0 flex-1 text-right sm:text-left">
               <p className="truncate text-xs text-white/60">
-                {step === 4 ? `Deposit · ${PAY_METHODS.find((m) => m.id === payMethod)?.label}` : `${packageTitle(pkg)} · ${pkg.transmission === "auto" ? "Auto" : "Manual"}`}
+                {step === 4 ? `Deposit by ${PAY_METHODS.find((m) => m.id === payMethod)?.label}` : `${packageTitle(pkg)} (${pkg.transmission === "auto" ? "auto" : "manual"})`}
               </p>
               <p className="font-heading font-extrabold tnum">{rs(step === 4 ? payAmount : pkg.price)}</p>
             </div>
@@ -699,7 +699,7 @@ const demoReceipt = () => `PH-${Math.floor(100000 + Math.random() * 899999)}`;
 /** Deposit to start, as on the school profile (the API's figure is shown once the enrolment exists). */
 const depositFor = (price: number) => Math.round((price * 0.3) / 500) * 500;
 
-const optionTitle = (p: Package) => `${packageTitle(p)} · ${p.transmission === "auto" ? "Automatic" : "Manual"}`;
+const optionTitle = (p: Package) => `${packageTitle(p)} (${p.transmission === "auto" ? "automatic" : "manual"})`;
 const letters = (x: string) => x.toLowerCase().replace(/[^a-z]/g, "");
 /** Most package names just repeat the title ("Car — manual"): only a name that adds something. */
 const extraName = (p: Package) => (letters(optionTitle(p)).startsWith(letters(p.name)) ? null : p.name);

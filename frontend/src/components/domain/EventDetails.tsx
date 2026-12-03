@@ -64,7 +64,7 @@ export function EventDetails({ ev, onClose, audience }: { ev: CalEvent | null; o
       "Vehicle",
       veh ? (
         <>
-          {veh.model} · <span className="whitespace-nowrap">{veh.reg}</span>
+          {veh.model}, <span className="whitespace-nowrap">{veh.reg}</span>
         </>
       ) : undefined,
     ],
@@ -207,7 +207,7 @@ export function EventDetails({ ev, onClose, audience }: { ev: CalEvent | null; o
                 toast("Couldn't save", (e as Error).message, "warning");
                 return close();
               }
-              toast("Marked as no-show", `${student?.name ?? "Student"} — the lesson counts against their package.`, "warning");
+              toast("Marked as no-show", `${student?.name ?? "Student"}. The lesson counts against their package.`, "warning");
               close();
             }}
           >
@@ -247,7 +247,7 @@ export function EventDetails({ ev, onClose, audience }: { ev: CalEvent | null; o
             <span className={cn("shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold", status.cls)}>{status.label}</span>
           </div>
           <p className="text-sm text-muted tnum">
-            <span className="whitespace-nowrap">{fmtRange(ev.start, ev.end)}</span> <span className="whitespace-nowrap">· {minutes} min</span>
+            <span className="whitespace-nowrap">{fmtRange(ev.start, ev.end)}</span> <span className="whitespace-nowrap">({minutes} min)</span>
           </p>
         </div>
       </div>
@@ -271,7 +271,7 @@ export function EventDetails({ ev, onClose, audience }: { ev: CalEvent | null; o
         </dl>
       )}
       {audience === "student" && ev.type === "lesson" && ev.status === "scheduled" && hoursAway <= CUTOFF_H && hoursAway > 0 && (
-        <p className="mt-3 rounded-xl bg-warning/10 p-3 text-sm text-base-content">Less than {CUTOFF_H} hours to go — call the school to change this lesson.</p>
+        <p className="mt-3 rounded-xl bg-warning/10 p-3 text-sm text-base-content">Less than {CUTOFF_H} hours to go. Call the school to change this lesson.</p>
       )}
     </Dialog>
   );

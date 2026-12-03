@@ -50,7 +50,7 @@ export function LessonRun() {
           <div className="min-w-0 flex-1">
             <p className="font-heading text-lg font-bold">{st.name}</p>
             <p className="text-sm text-muted">
-              {fmtDay(ev.start)} · {fmtRange(ev.start, ev.end)}
+              {fmtDay(ev.start)}, {fmtRange(ev.start, ev.end)}
             </p>
           </div>
           <ReadinessBadge skills={skills} />

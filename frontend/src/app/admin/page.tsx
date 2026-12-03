@@ -54,10 +54,10 @@ export default function AdminHome() {
                 <div className="min-w-0 flex-1 text-sm">
                   <p className="font-semibold">{s.name}</p>
                   <p className="text-muted">
-                    {s.town} · {s.classes.map((c) => CLASS_LABEL[c]).join(", ")} · applied {s.appliedAt ? fmtDate(s.appliedAt) : "recently"}
+                    {s.town}. Teaches {s.classes.map((c) => CLASS_LABEL[c]).join(", ")}. Applied {s.appliedAt ? fmtDate(s.appliedAt) : "recently"}
                   </p>
                   <p className="mt-1 text-xs">
-                    DMT registration <span className="font-mono">{s.dmtReg}</span> · documents: business registration, owner NIC
+                    DMT registration <span className="font-mono">{s.dmtReg}</span>. Documents: business registration, owner NIC
                   </p>
                 </div>
                 <div className="flex gap-2">
@@ -83,13 +83,13 @@ export default function AdminHome() {
       <Card title="Demo requests from schools" className="mt-5">
         <div id={leads.anchor} className="scroll-mt-24" />
         {data.leads.length === 0 ? (
-          <p className="text-sm text-muted">None yet — try the form on the For Schools page.</p>
+          <p className="text-sm text-muted">None yet. Try the form on the For Schools page.</p>
         ) : (
           <ul className="divide-y divide-base-300">
             {leads.items.map((l) => (
               <li key={l.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5 text-sm">
                 <span className="min-w-0 flex-1">
-                  <span className="font-semibold">{l.school}</span> · {l.name}, {l.town}
+                  <span className="font-semibold">{l.school}</span>: {l.name}, {l.town}
                   {l.note && <span className="block truncate text-xs text-muted">{l.note}</span>}
                 </span>
                 <span className="text-muted tnum">{l.phone}</span>

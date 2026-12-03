@@ -37,7 +37,7 @@ const SORTS: [string, PaySort, string][] = [
 
 /** Neutral chip with the method's icon; unpaid rows have no method yet. */
 function MethodChip({ p }: { p: Payment }) {
-  if (p.status !== "paid" && p.status !== "refunded") return <span className="text-muted">—</span>;
+  if (p.status !== "paid" && p.status !== "refunded") return <span className="text-muted">Not paid</span>;
   const Icon = METHOD_ICON[p.method];
   return (
     <span className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full bg-base-200 dark:bg-base-300 px-2.5 text-xs font-medium text-base-content">
@@ -72,7 +72,7 @@ export default function SchoolPayments() {
   const [sort, setSort] = useState<PaySort>({ key: "date", dir: "desc" });
   const [busy, setBusy] = useState(false);
 
-  const name = (id: string) => data.students.find((s) => s.id === id)?.name ?? "—";
+  const name = (id: string) => data.students.find((s) => s.id === id)?.name ?? "Unknown student";
   const methodLabel = (p: Payment) => (p.status === "paid" || p.status === "refunded" ? METHOD_LABEL[p.method] : "");
   const base = { period, from, to, method, query };
   const inScope = useMemo(() => filterPayments(payments, { ...base, status: "all" }, name), [payments, period, from, to, method, query]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -92,7 +92,7 @@ export default function SchoolPayments() {
   const scope = () => {
     const [lo, hi] = periodRange(period, new Date(), from, to);
     const when = period === "custom" ? `${lo ? fmtDate(lo) : "Start"} to ${hi ? fmtDate(hi) : "today"}` : PERIOD_LABEL[period];
-    return [when, status === "all" ? "All statuses" : STATUS_LABEL[status], method ? METHOD_LABEL[method] : "", query ? `“${query}”` : ""].filter(Boolean).join(" · ");
+    return [when, status === "all" ? "All statuses" : STATUS_LABEL[status], method ? METHOD_LABEL[method] : "", query ? `“${query}”` : ""].filter(Boolean).join(", ");
   };
 
   const exportAs = async (kind: "csv" | "xlsx" | "pdf") => {
@@ -103,7 +103,7 @@ export default function SchoolPayments() {
       const table = paymentsTable(rows, { school: school.name, scope: scope(), nameOf: name, methodLabel, statusLabel: (p) => STATUS_LABEL[p.status], generated: new Date() });
       const blob = kind === "csv" ? toCsv(table) : kind === "xlsx" ? toXlsx(table) : toPdf(table, rs);
       download(blob, `${school.slug}-payments-${isoDay(new Date())}.${kind}`);
-      toast("Export ready", `${plural(rows.length, "payment")} · ${kind === "xlsx" ? "Excel" : kind.toUpperCase()}`);
+      toast("Export ready", `${plural(rows.length, "payment")} as ${kind === "xlsx" ? "Excel" : kind.toUpperCase()}`);
     } catch {
       toast("Couldn't export", "Downloads may be blocked in this browser.", "warning");
     } finally {
@@ -114,7 +114,7 @@ export default function SchoolPayments() {
   return (
     <>
       <PageHeader
-        eyebrow="PayHere · cash · bank"
+        eyebrow="PayHere, cash and bank"
         title="Payments"
         actions={
           <>
@@ -288,7 +288,7 @@ export default function SchoolPayments() {
                     <td className="px-3 py-3">
                       <MethodChip p={p} />
                     </td>
-                    <td className="truncate px-3 py-3 text-muted">{p.status === "paid" || p.status === "refunded" ? <span className="font-mono text-xs">{p.ref}</span> : "—"}</td>
+                    <td className="truncate px-3 py-3 text-muted">{p.status === "paid" || p.status === "refunded" ? <span className="font-mono text-xs">{p.ref}</span> : "None"}</td>
                     <td className="whitespace-nowrap px-3 py-3 text-right font-semibold tnum">{rs(p.amount)}</td>
                     <td className="py-3 pl-3 pr-5">
                       <StatusBadge status={p.status} />
@@ -311,7 +311,7 @@ export default function SchoolPayments() {
                       <p className="shrink-0 text-sm font-semibold tnum">{rs(p.amount)}</p>
                     </div>
                     <p className="truncate text-xs text-muted">
-                      {p.label} · {p.status === "paid" || p.status === "refunded" ? fmtDate(p.date) : `due ${fmtDate(p.date)}`}
+                      {p.label}, {p.status === "paid" || p.status === "refunded" ? fmtDate(p.date) : `due ${fmtDate(p.date)}`}
                     </p>
                     <div className="mt-2 flex flex-wrap items-center gap-2">
                       <MethodChip p={p} />

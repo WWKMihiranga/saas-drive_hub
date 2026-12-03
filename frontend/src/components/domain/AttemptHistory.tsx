@@ -21,7 +21,7 @@ export function AttemptHistory({ enrolment, className }: { enrolment: Pick<Enrol
               </span>
               <span className="min-w-0 flex-1">
                 <span className="font-medium">New DMT application</span>
-                <span className="text-muted"> · {it.r.test === "written" ? "written test" : "trial"} · {fmtDate(`${it.on}T00:00:00`)}</span>
+                <span className="text-muted">, {it.r.test === "written" ? "written test" : "trial"} on {fmtDate(`${it.on}T00:00:00`)}</span>
               </span>
             </li>
           );
@@ -36,7 +36,7 @@ export function AttemptHistory({ enrolment, className }: { enrolment: Pick<Enrol
               </span>
               <span className="min-w-0 flex-1">
                 <span className="font-medium">
-                  {a.test === "written" ? "Written test" : "Trial"} <span className="whitespace-nowrap">· attempt {nth[a.test]}</span>
+                  {a.test === "written" ? "Written test" : "Trial"} <span className="whitespace-nowrap">(attempt {nth[a.test]})</span>
                 </span>
                 <span className="block text-xs text-muted tnum">{fmtDate(`${a.on}T00:00:00`)}</span>
               </span>

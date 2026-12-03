@@ -86,7 +86,7 @@ export function PackageDialog({ open, onClose, pkg }: { open: boolean; onClose: 
     >
       <div className="grid grid-cols-1 gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,15rem)]">
         <div className="space-y-4">
-          <Field label="Package name" id="pkg-name" error={errors.name} hint={"What learners see under the class, e.g. “Car — manual, weekend”."}>
+          <Field label="Package name" id="pkg-name" error={errors.name} hint={"What learners see under the class, e.g. “Car (manual, weekend)”."}>
             <input {...input("name", errors.name)} data-autofocus className="input field-border h-12" maxLength={120} value={form.name} onChange={(e) => set("name", e.target.value)} />
           </Field>
           <CategoryPicker value={form.categories ?? []} onChange={setCategories} error={errors.categories} />

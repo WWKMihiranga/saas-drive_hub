@@ -38,7 +38,7 @@ export const TRANSFER_LABEL: Record<TransferKind, string> = { deposit: "Deposit"
 export function accountName(a: Pick<MoneyAccount, "kind" | "bank" | "accountNo">): string {
   if (a.kind === "cash") return "Main cash book";
   const digits = (a.accountNo ?? "").replace(/\D/g, "");
-  return digits ? `${a.bank} ··${digits.slice(-4)}` : (a.bank ?? "Bank account");
+  return digits ? `${a.bank} ending ${digits.slice(-4)}` : (a.bank ?? "Bank account");
 }
 
 export const cashBook = (accounts: MoneyAccount[]) => accounts.find((a) => a.kind === "cash");
@@ -91,8 +91,8 @@ export function ledger(account: MoneyAccount, s: LedgerSources): LedgerRow[] {
       if (p.status !== "paid" && p.status !== "refunded") continue;
       const day = isoDay(p.date);
       const who = s.nameOf(p.studentId);
-      rows.push({ id: `pay-${p.id}`, date: day, kind: "payment", title: `${who} · ${p.label}`, detail: p.ref, in: p.amount, out: 0, paymentId: p.id, enrolmentId: p.enrolmentId });
-      if (p.status === "refunded") rows.push({ id: `ref-${p.id}`, date: day, kind: "refund", title: `Refund · ${who}`, detail: p.ref, in: 0, out: p.amount, paymentId: p.id, enrolmentId: p.enrolmentId });
+      rows.push({ id: `pay-${p.id}`, date: day, kind: "payment", title: `${who}, ${p.label}`, detail: p.ref, in: p.amount, out: 0, paymentId: p.id, enrolmentId: p.enrolmentId });
+      if (p.status === "refunded") rows.push({ id: `ref-${p.id}`, date: day, kind: "refund", title: `Refund to ${who}`, detail: p.ref, in: 0, out: p.amount, paymentId: p.id, enrolmentId: p.enrolmentId });
     }
 
   for (const e of s.expenses) {
@@ -103,8 +103,8 @@ export function ledger(account: MoneyAccount, s: LedgerSources): LedgerRow[] {
       id: `exp-${e.id}`,
       date: e.date,
       kind: fee ? "fee" : "expense",
-      title: fee ? "Inter-bank transfer fee" : [CATEGORY_LABEL[e.category], e.vendor].filter(Boolean).join(" · "),
-      detail: fee ? e.note?.replace(/^Inter-bank transfer fee · /, "") : what || e.note,
+      title: fee ? "Inter-bank transfer fee" : [CATEGORY_LABEL[e.category], e.vendor].filter(Boolean).join(", "),
+      detail: fee ? e.note?.replace(/^Inter-bank transfer fee(: | · )/, "") : what || e.note,
       in: 0,
       out: e.amount,
       expenseId: e.id,
@@ -183,15 +183,15 @@ export function transferOf(input: TransferInput, accounts: MoneyAccount[], id: s
   const interbank = input.interbank && feeApplies(input, accounts);
   const transfer: MoneyTransfer = { ...input, id, note: input.note.replace(/\s+/g, " ").trim(), fromAccountId: input.kind === "other" ? undefined : input.fromAccountId, interbank };
   if (!interbank) return { transfer };
-  return { transfer, fee: { id: feeId, category: "bank_charges", amount: INTERBANK_FEE, date: input.date, method: "bank", accountId: input.fromAccountId, transferId: id, note: `Inter-bank transfer fee · ${transfer.note}` } };
+  return { transfer, fee: { id: feeId, category: "bank_charges", amount: INTERBANK_FEE, date: input.date, method: "bank", accountId: input.fromAccountId, transferId: id, note: `Inter-bank transfer fee: ${transfer.note}` } };
 }
 
 /* ------------------------------ Export ------------------------------ */
 
 export function ledgerTable(account: MoneyAccount, period: ReturnType<typeof ledgerFor>, o: { school: string; scope: string; generated: Date }): ExportTable {
   return {
-    title: `${accountName(account)} · ledger`,
-    meta: [o.school, [account.branch, account.accountNo && `A/C ${account.accountNo}`, o.scope].filter(Boolean).join(" · "), `Generated ${o.generated.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}`],
+    title: `${accountName(account)} ledger`,
+    meta: [o.school, [account.branch, account.accountNo && `A/C ${account.accountNo}`, o.scope].filter(Boolean).join(", "), `Generated ${o.generated.toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}`],
     columns: [
       { label: "Date", kind: "date", width: 12 },
       { label: "Details", width: 34 },

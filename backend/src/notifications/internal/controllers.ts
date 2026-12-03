@@ -108,12 +108,12 @@ export class DevInboxController {
       const p = (n: number) => String(n).padStart(2, '0');
       const when = `${WEEKDAYS[z.dayOfWeek().value() - 1]} ${z.dayOfMonth()} ${MONTHS[z.monthValue() - 1]}, ${p(z.hour())}:${p(z.minute())}:${p(z.second())}`;
       rows.push(
-        `<li class="${m.status}"><div class="meta"><a href="?phone=${esc(m.phone.replace('+', '%2B'))}">${esc(m.phone)}</a> · ${when} · ${m.template} · ${m.kind} · <b>${m.status}${
+        `<li class="${m.status}"><div class="meta"><a href="?phone=${esc(m.phone.replace('+', '%2B'))}">${esc(m.phone)}</a>, ${when}, ${m.template}, ${m.kind}, <b>${m.status}${
           m.note == null ? '' : ' (' + esc(m.note) + ')'
         }</b></div><p lang="${m.locale}">${esc(m.text ?? '')}</p></li>`,
       );
     }
-    const filter = phone == null || isBlank(phone) ? 'all phones' : esc(phone) + ' · <a href="?">show all</a>';
+    const filter = phone == null || isBlank(phone) ? 'all phones' : esc(phone) + ' (<a href="?">show all</a>)';
     const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="refresh" content="5"><title>SMS inbox (local)</title><style>
 :root{color-scheme:light dark;--bg:#f6f7fb;--card:#fff;--muted:#667;--line:#dde}

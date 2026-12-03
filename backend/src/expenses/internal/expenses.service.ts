@@ -198,7 +198,7 @@ export class ExpensesService extends Expenses {
          VALUES (?::uuid, ?::uuid, ?, ?, ?, ?, ?::uuid, ?, ?, ?, ?, ?, ?, ?::uuid, ?, ?::uuid, ?, ?)`,
         [id, schoolId, e.category, e.amount, e.date, e.method, e.vehicleId, e.reason, e.litres, e.odometer, e.vendor, e.reference, e.note, e.accountId, e.interbank === true, user.userId, now, now],
       );
-      if (e.interbank) await this.fee(schoolId, e.accountId!, e.date!, `Inter-bank transfer fee · ${e.vendor ?? e.category}`, { parentExpenseId: id }, user.userId);
+      if (e.interbank) await this.fee(schoolId, e.accountId!, e.date!, `Inter-bank transfer fee: ${e.vendor ?? e.category}`, { parentExpenseId: id }, user.userId);
       await this.audit.record('expense.create', 'expense', id, schoolId, { category: e.category, amount: e.amount!.toFixed() });
       return this.expense(schoolId, id);
     });
@@ -216,7 +216,7 @@ export class ExpensesService extends Expenses {
       );
       // The fee follows the expense: removed, and added again if it still applies.
       await this.db.update('DELETE FROM expense WHERE parent_expense_id = ?::uuid', [expenseId]);
-      if (e.interbank) await this.fee(schoolId, e.accountId!, e.date!, `Inter-bank transfer fee · ${e.vendor ?? e.category}`, { parentExpenseId: expenseId }, user.userId);
+      if (e.interbank) await this.fee(schoolId, e.accountId!, e.date!, `Inter-bank transfer fee: ${e.vendor ?? e.category}`, { parentExpenseId: expenseId }, user.userId);
       await this.audit.record('expense.update', 'expense', expenseId, schoolId, { category: e.category, amount: e.amount!.toFixed() });
       return this.expense(schoolId, expenseId);
     });
@@ -419,7 +419,7 @@ export class ExpensesService extends Expenses {
          VALUES (?::uuid, ?::uuid, ?, ?::uuid, ?::uuid, ?, ?, ?, ?, ?::uuid, ?)`,
         [id, schoolId, d.kind, from?.id ?? null, to.id, d.amount, d.date, note, interbank, user.userId, this.clock.instant()],
       );
-      if (interbank) await this.fee(schoolId, from!.id, d.date, `Inter-bank transfer fee · ${note}`, { transferId: id }, user.userId);
+      if (interbank) await this.fee(schoolId, from!.id, d.date, `Inter-bank transfer fee: ${note}`, { transferId: id }, user.userId);
       await this.audit.record('transfer.create', 'money_transfer', id, schoolId, { kind: d.kind, amount: d.amount.toFixed() });
       const [r] = await this.db.query<Row>(`SELECT ${TRANSFER_COLUMNS} FROM money_transfer WHERE id = ?::uuid`, [id]);
       return transferJson(r);

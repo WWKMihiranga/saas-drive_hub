@@ -77,7 +77,7 @@ export function ExpensesTab() {
   const scope = () => {
     const [lo, hi] = periodRange(period === "next30" ? "all" : period, new Date(), from, to);
     const when = period === "custom" ? `${lo ? fmtDate(lo) : "Start"} to ${hi ? fmtDate(hi) : "today"}` : PERIOD_TEXT[period];
-    return [when, category ? CATEGORY_LABEL[category] : "All categories", vehicleId ? reg(vehicleId) : "", query ? `“${query}”` : ""].filter(Boolean).join(" · ");
+    return [when, category ? CATEGORY_LABEL[category] : "All categories", vehicleId ? reg(vehicleId) : "", query ? `“${query}”` : ""].filter(Boolean).join(", ");
   };
 
   const exportAs = async (kind: "csv" | "xlsx" | "pdf") => {
@@ -88,7 +88,7 @@ export function ExpensesTab() {
       const table = expensesTable(rows, { school: school.name, scope: scope(), vehicles, generated: new Date() });
       const blob = kind === "csv" ? toCsv(table) : kind === "xlsx" ? toXlsx(table) : toPdf(table, rs);
       download(blob, `${school.slug}-expenses-${isoDay(new Date())}.${kind}`);
-      toast("Export ready", `${plural(rows.length, "expense")} · ${kind === "xlsx" ? "Excel" : kind.toUpperCase()}`);
+      toast("Export ready", `${plural(rows.length, "expense")} as ${kind === "xlsx" ? "Excel" : kind.toUpperCase()}`);
     } catch {
       toast("Couldn't export", "Downloads may be blocked in this browser.", "warning");
     } finally {
@@ -240,8 +240,8 @@ export function ExpensesTab() {
                         <CategoryChip category={e.category} />
                       </td>
                       <td className="min-w-0 px-3 py-3">
-                        <span className={cn("block truncate", details ? "font-medium" : "text-muted")}>{details || e.vendor || "—"}</span>
-                        {details && (e.vendor || e.reference) && <span className="block truncate text-xs text-muted">{[e.vendor, e.reference && `#${e.reference}`].filter(Boolean).join(" · ")}</span>}
+                        <span className={cn("block truncate", details ? "font-medium" : "text-muted")}>{details || e.vendor || "No details"}</span>
+                        {details && (e.vendor || e.reference) && <span className="block truncate text-xs text-muted">{[e.vendor, e.reference && `#${e.reference}`].filter(Boolean).join(", ")}</span>}
                       </td>
                       <td className="px-3 py-3">
                         <ExpenseMethodChip method={e.method} />
@@ -267,7 +267,7 @@ export function ExpensesTab() {
                       <p className="truncate text-sm font-semibold">{CATEGORY_LABEL[e.category]}</p>
                       <p className="shrink-0 text-sm font-semibold tnum">{rs(e.amount)}</p>
                     </div>
-                    <p className="truncate text-xs text-muted">{[fmtDate(`${e.date}T00:00:00`), details || e.vendor].filter(Boolean).join(" · ")}</p>
+                    <p className="truncate text-xs text-muted">{[fmtDate(`${e.date}T00:00:00`), details || e.vendor].filter(Boolean).join(", ")}</p>
                     <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                       <ExpenseMethodChip method={e.method} />
                       {actions(e)}
@@ -286,11 +286,11 @@ export function ExpensesTab() {
         open={!!deleting}
         onClose={() => setDeleting(null)}
         title="Delete this expense?"
-        description={deleting ? `${CATEGORY_LABEL[deleting.category]} · ${rs(deleting.amount)} on ${fmtDate(`${deleting.date}T00:00:00`)}. Only for one entered by mistake.` : undefined}
+        description={deleting ? `${CATEGORY_LABEL[deleting.category]}, ${rs(deleting.amount)} on ${fmtDate(`${deleting.date}T00:00:00`)}. Only for one entered by mistake.` : undefined}
         confirmLabel="Delete"
         onConfirm={async () => {
           const e = deleting!;
-          if (await attempt(() => remove(e.id), "Couldn't delete the expense")) toast("Expense deleted", `${CATEGORY_LABEL[e.category]} · ${rs(e.amount)}`, "info");
+          if (await attempt(() => remove(e.id), "Couldn't delete the expense")) toast("Expense deleted", `${CATEGORY_LABEL[e.category]}, ${rs(e.amount)}`, "info");
         }}
       />
     </>

@@ -39,7 +39,7 @@ export function LeadDialog({ open, onClose, lead }: { open: boolean; onClose: ()
     toast("Lead updated");
   };
   return (
-    <Dialog open={open} onClose={onClose} size="sm" title={lead ? `${lead.school}` : ""} description={lead ? `${lead.name}, ${lead.town} · ${lead.phone}` : undefined} footer={<Footer onClose={onClose} onSave={save} busy={busy} label="Save" />}>
+    <Dialog open={open} onClose={onClose} size="sm" title={lead ? `${lead.school}` : ""} description={lead ? `${lead.name}, ${lead.town}, ${lead.phone}` : undefined} footer={<Footer onClose={onClose} onSave={save} busy={busy} label="Save" />}>
       <div className="space-y-4">
         <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Status">
           {(Object.keys(LEAD_STATUS_LABEL) as LeadStatus[]).map((s) => (

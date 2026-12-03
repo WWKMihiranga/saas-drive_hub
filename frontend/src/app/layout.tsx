@@ -11,7 +11,7 @@ const inter = localFont({ src: "../fonts/inter-latin-wght-normal.woff2", variabl
 const montserrat = localFont({ src: "../fonts/montserrat-latin-wght-normal.woff2", variable: "--font-montserrat", weight: "100 900", display: "swap" });
 
 export const metadata: Metadata = {
-  title: { default: "DriveHub LK - Find your driving school", template: "%s · DriveHub LK" },
+  title: { default: "DriveHub LK - Find your driving school", template: "%s | DriveHub LK" },
   description:
     "Compare DMT-registered driving schools in Sri Lanka, book lessons and track your licence journey in Sinhala, Tamil or English.",
   robots: { index: false, follow: false },

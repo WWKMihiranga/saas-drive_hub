@@ -17,7 +17,7 @@ const FEATURES = [
   { icon: CalendarDays, t: "One calendar, no double bookings", d: "Instructors, vehicles and students checked together before any lesson is confirmed." },
   { icon: Smartphone, t: "Students book themselves", d: "Free slots only, with your cancellation rules. Fewer phone calls, fewer no-shows." },
   { icon: CreditCard, t: "Deposits and instalments", d: "Card, LankaQR and eZ Cash through PayHere, straight into your own account." },
-  { icon: BellRing, t: "Automatic reminders", d: "Lessons, exams and expiring medicals or permits — by SMS and push, in the student's language." },
+  { icon: BellRing, t: "Automatic reminders", d: "Lessons, exams and expiring medicals or permits, by SMS and push, in the student's language." },
   { icon: Gauge, t: "Progress students can see", d: "Instructors rate DMT-scored skills after each lesson; students see a trial-ready score." },
   { icon: ShieldCheck, t: "Compliance at a glance", d: "The 40-a-month intake count, instructor licences and vehicle documents with expiry alerts." },
 ];
@@ -43,7 +43,7 @@ export function ForSchools() {
           <h1 className="t-display mt-3 !text-[clamp(2.25rem,5vw,4.25rem)]">
             Run your school <span className="highlight">from your phone</span>
           </h1>
-          <p className="mt-5 max-w-xl text-lg text-muted">Bookings, payments, instructors and vehicles in one place — and a listing where learners near you can find and enrol with you.</p>
+          <p className="mt-5 max-w-xl text-lg text-muted">Bookings, payments, instructors and vehicles in one place, plus a listing where learners near you can find and enrol with you.</p>
           {/* Phones: equal-width, centred stack. sm and up: side by side. */}
           <div className="mt-8 grid grid-cols-1 gap-3 sm:flex sm:flex-wrap">
             <a href="#demo" className="btn btn-primary h-12 w-full rounded-xl px-6 sm:w-auto">
@@ -62,12 +62,12 @@ export function ForSchools() {
           <p className="mt-4 text-center text-sm text-muted sm:text-left">First 3 months free for the first 20 schools. No setup fee.</p>
         </div>
         {/* Dashboard preview built in HTML, in the site palette: brand yellow, navy, orange accent, greys */}
-        <Reveal className="relative min-w-0 pb-7">
+        <Reveal className="relative min-w-0 pb-7 lg:mt-10">
           <div className="card-surface overflow-hidden shadow-float">
             <div className="flex items-center justify-between gap-3 border-b border-base-300 px-4 py-3.5 sm:px-5">
               <div className="min-w-0 leading-tight">
                 <p className="text-xs text-muted">Monday 16 Nov</p>
-                <p className="truncate font-heading font-bold">Today · Nugegoda</p>
+                <p className="truncate font-heading font-bold">Today in Nugegoda</p>
               </div>
               <span className="shrink-0 rounded-full bg-primary px-2.5 py-1 text-xs font-semibold text-primary-content">12 lessons</span>
             </div>
@@ -131,7 +131,7 @@ export function ForSchools() {
       {/* Feature grid (R2) */}
       <section className="bg-base-200 py-20 lg:py-28">
         <div className="mx-auto max-w-[75rem] px-4 sm:px-6 lg:px-8">
-          <SectionHeading eyebrow="What you get" title="Everything your front desk does — faster" />
+          <SectionHeading eyebrow="What you get" title="Everything your front desk does, only faster" />
           <div className="mt-10 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:mt-12 lg:grid-cols-3">
             {FEATURES.map((f, i) => (
               <Reveal key={f.t} delay={(i % 3) * 80} className="card-surface lift group flex flex-col p-5 sm:p-6">
@@ -188,7 +188,7 @@ export function ForSchools() {
           <div>
             <p className="t-eyebrow text-primary">Book a demo</p>
             <h2 className="t-h2 mt-2 text-white">See it with your own students and cars</h2>
-            <p className="mt-3 max-w-md text-white/70">We'll set up your packages, instructors and vehicles with you in under 30 minutes — at your school or on a call.</p>
+            <p className="mt-3 max-w-md text-white/70">We'll set up your packages, instructors and vehicles with you in under 30 minutes, at your school or on a call.</p>
             <Photo name="carKey" duotone className="mt-8 hidden aspect-[16/9] max-w-md lg:block" sizes="440px" />
           </div>
           <div className="rounded-3xl bg-base-100 p-6 text-base-content sm:p-8">
@@ -253,10 +253,10 @@ const TONE = {
 } as const;
 
 const PREVIEW_ROWS: { time: string; tone: keyof typeof TONE; icon: typeof Car; title: string; sub: string; status?: "done" | "now" }[] = [
-  { time: "6.30 am", tone: "lesson", icon: Car, title: "Kasun J.", sub: "Car lesson · Alto, manual", status: "done" },
-  { time: "8.00 am", tone: "lesson", icon: Car, title: "Dilini F.", sub: "Car lesson · Vitz, auto", status: "now" },
-  { time: "9.00 am", tone: "exam", icon: FileCheck2, title: "Written exam", sub: "3 students · Werahera" },
-  { time: "5.00 pm", tone: "theory", icon: BookOpen, title: "Theory class", sub: "Road signs · 14 booked" },
+  { time: "6.30 am", tone: "lesson", icon: Car, title: "Kasun J.", sub: "Car lesson, Alto manual", status: "done" },
+  { time: "8.00 am", tone: "lesson", icon: Car, title: "Dilini F.", sub: "Car lesson, Vitz auto", status: "now" },
+  { time: "9.00 am", tone: "exam", icon: FileCheck2, title: "Written exam", sub: "3 students at Werahera" },
+  { time: "5.00 pm", tone: "theory", icon: BookOpen, title: "Theory class", sub: "Road signs, 14 booked" },
 ];
 
 function PreviewStat({ label, value, children }: { label: string; value: string; children?: React.ReactNode }) {

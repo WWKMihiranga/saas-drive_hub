@@ -162,7 +162,7 @@ export function ChangePackageDialog({ open, onClose, enrolment }: { open: boolea
     <Dialog open={open} onClose={onClose} size="sm" title="Change package" footer={<Footer onClose={onClose} onSave={submit} busy={busy || id === enrolment.packageId} label="Change" />}>
       <div className="space-y-3">
         <Field label="Package" id="cp-package">
-          <Select id="cp-package" label="Package" value={id} onChange={setId} options={packages.map((p) => ({ value: p.id, label: p.name, hint: `${p.lessons} lessons · ${rs(p.price)}`, icon: <ClassIcon cls={p.cls} className="size-4" /> }))} />
+          <Select id="cp-package" label="Package" value={id} onChange={setId} options={packages.map((p) => ({ value: p.id, label: p.name, hint: `${p.lessons} lessons, ${rs(p.price)}`, icon: <ClassIcon cls={p.cls} className="size-4" /> }))} />
         </Field>
         {next && id !== enrolment.packageId && (
           <p className={owed < 0 ? "rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm text-base-content" : "rounded-xl bg-base-200 p-3 text-sm"}>

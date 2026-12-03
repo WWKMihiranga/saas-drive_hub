@@ -71,7 +71,7 @@ function SchoolExpenses() {
   return (
     <>
       <PageHeader
-        eyebrow="Rent · utilities · fuel · salaries"
+        eyebrow="Rent, utilities, fuel and salaries"
         title="Expenses"
         actions={
           <button className="btn btn-primary h-11 rounded-xl" onClick={() => setAdding((a) => ({ open: true, n: a.n + 1 }))}>
@@ -83,7 +83,7 @@ function SchoolExpenses() {
         <KpiTile label="Spent this month" value={rs(k.now.expenses)} icon={ReceiptText} hint={monthLabel(k.thisMonth)} />
         <KpiTile label="Income less expenses" value={k.now.net < 0 ? `− ${rs(-k.now.net)}` : rs(k.now.net)} icon={Scale} tone={k.now.net >= 0 ? "success" : "warning"} hint={`Collected ${rs(k.now.income)} this month`} />
         <KpiTile label="Fuel this month" value={rs(k.fuel)} icon={Fuel} hint={`${k.fills} fill-ups`} />
-        <KpiTile label={`Salaries · ${monthLabel(k.lastMonth).split(" ")[0]}`} value={k.lastRun ? rs(k.lastRun.cost) : "Not recorded"} icon={Users} tone={k.lastRun ? "default" : "warning"} hint={k.lastRun ? "Paid, with EPF and ETF" : "Record it on the Salaries tab"} />
+        <KpiTile label={`Salaries for ${monthLabel(k.lastMonth).split(" ")[0]}`} value={k.lastRun ? rs(k.lastRun.cost) : "Not recorded"} icon={Users} tone={k.lastRun ? "default" : "warning"} hint={k.lastRun ? "Paid, with EPF and ETF" : "Record it on the Salaries tab"} />
       </div>
 
       <div className="mt-6 border-b border-base-300">

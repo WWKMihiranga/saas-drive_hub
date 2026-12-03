@@ -269,7 +269,7 @@ export const useDemo = create<State & Actions>()(
         const e: Expense = { ...cleanExpense(input), id: old?.id ?? uid("exp") };
         // The Rs 25 fee follows the expense: removed, and added again if it still applies.
         const rest = (old ? list.map((x) => (x.id === old.id ? e : x)) : [e, ...list]).filter((x) => x.parentExpenseId !== e.id);
-        if (e.interbank) rest.push({ id: uid("exp"), category: "bank_charges", amount: INTERBANK_FEE, date: e.date, method: "bank", accountId: e.accountId, parentExpenseId: e.id, note: `Inter-bank transfer fee · ${e.vendor ?? e.category}` });
+        if (e.interbank) rest.push({ id: uid("exp"), category: "bank_charges", amount: INTERBANK_FEE, date: e.date, method: "bank", accountId: e.accountId, parentExpenseId: e.id, note: `Inter-bank transfer fee: ${e.vendor ?? e.category}` });
         const expenses = rest.sort((a, b) => b.date.localeCompare(a.date));
         set({ data: { ...data, expenses } });
         return e;

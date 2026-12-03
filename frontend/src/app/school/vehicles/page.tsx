@@ -73,7 +73,7 @@ export default function VehiclesPage() {
                   <p className="font-semibold">{v.model}</p>
                   <p className="whitespace-nowrap font-mono text-sm tracking-wide">{v.reg}</p>
                   <p className="text-xs text-muted">
-                    {CLASS_LABEL[v.cls]} · {v.transmission}
+                    {CLASS_LABEL[v.cls]}, {v.transmission}
                   </p>
                 </div>
                 <StatusBadge status={v.status} />

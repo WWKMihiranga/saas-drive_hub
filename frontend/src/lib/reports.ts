@@ -221,9 +221,9 @@ export function profitLossTable(m: ReturnType<typeof moneyByMonth>, categories: 
       { label: "Collected", value: m.income, tone: "paid" },
       { label: "Spent", value: m.expenses, tone: "overdue" },
       { label: "Profit", value: m.net, tone: m.net < 0 ? "overdue" : "due" },
-      { label: "Margin", value: m.margin == null ? "—" : `${m.margin}%`, tone: "neutral" },
+      { label: "Margin", value: m.margin == null ? "N/A" : `${m.margin}%`, tone: "neutral" },
     ],
-    rows: m.rows.map((r) => [monthLabel(r.month), r.income, r.expenses, r.net, r.income > 0 ? `${Math.round((r.net / r.income) * 100)}%` : "—"]),
+    rows: m.rows.map((r) => [monthLabel(r.month), r.income, r.expenses, r.net, r.income > 0 ? `${Math.round((r.net / r.income) * 100)}%` : "N/A"]),
     totals: [["Collected", m.income], ["Spent", m.expenses], ...categories.map((c): [string, number] => [`  ${CATEGORY_LABEL[c.category]}`, c.total]), ["Profit", m.net]],
   };
 }

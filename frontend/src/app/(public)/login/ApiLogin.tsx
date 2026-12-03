@@ -146,7 +146,7 @@ export function ApiLogin() {
                         <span className="block font-heading font-bold">{r.label}</span>
                         <span className="block text-sm text-muted">{BLURB[a.role]}</span>
                         <span className="mt-1 block text-xs font-medium text-muted">
-                          as {a.name} · {a.phone ?? a.email}
+                          as {a.name} ({a.phone ?? a.email})
                         </span>
                       </span>
                       <ArrowRight className="size-5 shrink-0 text-accent transition-transform group-hover:translate-x-1" aria-hidden />

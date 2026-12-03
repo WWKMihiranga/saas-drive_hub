@@ -138,7 +138,7 @@ export function SchoolSearch({ schools }: { schools: SchoolSummary[] }) {
               {town && ` near ${town}`}
             </p>
             <button className="btn btn-sm h-10 rounded-full border-base-300 bg-base-100 xl:hidden" onClick={() => setFiltersOpen(true)}>
-              <SlidersHorizontal className="size-4" aria-hidden /> Filters{activeCount ? ` · ${activeCount}` : ""}
+              <SlidersHorizontal className="size-4" aria-hidden /> Filters{activeCount ? ` (${activeCount})` : ""}
             </button>
           </div>
           <div id={paged.anchor} className="scroll-mt-24" />

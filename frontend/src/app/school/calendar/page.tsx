@@ -208,7 +208,7 @@ function SchoolCalendar() {
                 {pickedEnrolment && <span className="ml-2 rounded-full bg-base-200 dark:bg-base-300 px-2 py-0.5 text-xs font-medium">{t(`stage.${pickedEnrolment.stage}` as I18nKey)}</span>}
               </p>
               <p className="text-xs text-muted sm:truncate">
-                {nextUp ? `Next: ${nextUp.type === "lesson" ? nextUp.title : EVENT_LABEL[nextUp.type]} · ${fmtDay(nextUp.start)}, ${fmtTime(nextUp.start)}` : "Nothing booked from today."} · {shown.length} {shown.length === 1 ? "booking" : "bookings"}
+                {nextUp ? `Next: ${nextUp.type === "lesson" ? nextUp.title : EVENT_LABEL[nextUp.type]} on ${fmtDay(nextUp.start)} at ${fmtTime(nextUp.start)}.` : "Nothing booked from today."} {shown.length} {shown.length === 1 ? "booking" : "bookings"}
               </p>
             </div>
           </div>
@@ -224,7 +224,7 @@ function SchoolCalendar() {
           </div>
         </div>
       )}
-      <CalendarView key={stu || "all"} initialDate={nextUp?.start} events={shown} onSelect={setSel} extra={Filters} subtitle={(ev) => (ev.type === "lesson" ? `${name(ev.studentId)} · ${data.vehicles.find((x) => x.id === ev.vehicleId)?.reg ?? ""}` : ev.note)} />
+      <CalendarView key={stu || "all"} initialDate={nextUp?.start} events={shown} onSelect={setSel} extra={Filters} subtitle={(ev) => (ev.type === "lesson" ? [name(ev.studentId), data.vehicles.find((x) => x.id === ev.vehicleId)?.reg].filter(Boolean).join(", ") : ev.note)} />
       <EventDetails ev={sel} onClose={() => setSel(null)} audience="owner" />
       <AppointmentDialog key={appt.n} open={appt.open} onClose={() => setAppt((a) => ({ ...a, open: false }))} />
 
@@ -255,7 +255,7 @@ function SchoolCalendar() {
               options={training.map((e) => {
                 const p = data.packages.find((x) => x.id === e.packageId)!;
                 const n = name(e.studentId) ?? "Student";
-                return { value: e.id, label: n, hint: `${packageTitle(p)} · ${p.transmission}`, icon: <PersonAvatar name={n} size="xs" /> };
+                return { value: e.id, label: n, hint: `${packageTitle(p)}, ${p.transmission}`, icon: <PersonAvatar name={n} size="xs" /> };
               })}
             />
           </Field>
@@ -285,7 +285,7 @@ function SchoolCalendar() {
                 label="Vehicle"
                 value={vehId}
                 onChange={(v) => (setForm((f) => ({ ...f, vehicleId: v })), setProblems([]))}
-                options={vehOptions.map((x) => ({ value: x.id, label: x.reg, hint: `${x.model}${x.status === "maintenance" ? " · in maintenance" : ""}`, icon: <ClassIcon cls={x.cls} className="size-4" /> }))}
+                options={vehOptions.map((x) => ({ value: x.id, label: x.reg, hint: `${x.model}${x.status === "maintenance" ? ", in maintenance" : ""}`, icon: <ClassIcon cls={x.cls} className="size-4" /> }))}
               />
             </Field>
           </div>

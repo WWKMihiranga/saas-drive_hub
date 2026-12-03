@@ -75,7 +75,7 @@ export function SalariesTab() {
       const table = salaryTable(sheet, { school: school.name, generated: new Date() });
       const blob = kind === "csv" ? toCsv(table) : kind === "xlsx" ? toXlsx(table) : toPdf(table, rs);
       download(blob, `${school.slug}-salaries-${month}.${kind}`);
-      toast("Export ready", `${monthLabel(month)} · ${kind === "xlsx" ? "Excel" : kind.toUpperCase()}`);
+      toast("Export ready", `${monthLabel(month)} as ${kind === "xlsx" ? "Excel" : kind.toUpperCase()}`);
     } catch {
       toast("Couldn't export", "Downloads may be blocked in this browser.", "warning");
     } finally {
@@ -92,7 +92,7 @@ export function SalariesTab() {
           {sheet &&
             (run ? (
               <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-success px-3 text-xs font-semibold text-success-content">
-                <Check className="size-3.5" aria-hidden /> Paid {day(run.paidOn)} · {EXPENSE_METHOD_LABEL[run.method]}
+                <Check className="size-3.5" aria-hidden /> Paid {day(run.paidOn)} ({EXPENSE_METHOD_LABEL[run.method]})
               </span>
             ) : (
               <span className="inline-flex h-8 items-center rounded-full bg-base-200 dark:bg-base-300 px-3 text-xs font-semibold text-base-content">{current ? "Month in progress" : "Not recorded yet"}</span>
@@ -198,14 +198,14 @@ export function SalariesTab() {
                             <span className="min-w-0">
                               <span className="block truncate font-semibold">{l.name}</span>
                               <span className="block truncate text-xs text-muted">
-                                {l.role} · {PAY_TYPE_LABEL[l.payType]}
+                                {l.role}, {PAY_TYPE_LABEL[l.payType]}
                               </span>
                             </span>
                           </span>
                         </td>
                         <td className="whitespace-nowrap px-3 py-3 text-right tnum">
                           {l.payType === "monthly" ? (
-                            <span className="text-muted">—</span>
+                            <span className="text-muted">None</span>
                           ) : (
                             <>
                               {l.lessons + l.noShows}
@@ -217,9 +217,9 @@ export function SalariesTab() {
                           <span className="font-semibold">{rs(l.gross)}</span>
                           {l.payType === "basic_lessons" && <span className="block text-xs text-muted">{rs(l.basic)} + {rs(l.lessonPay)}</span>}
                         </td>
-                        <td className="whitespace-nowrap px-3 py-3 text-right tnum text-muted">{l.employeeEpf ? `− ${rs(l.employeeEpf)}` : "—"}</td>
+                        <td className="whitespace-nowrap px-3 py-3 text-right tnum text-muted">{l.employeeEpf ? `− ${rs(l.employeeEpf)}` : "None"}</td>
                         <td className="whitespace-nowrap px-3 py-3 text-right font-semibold tnum">{rs(l.net)}</td>
-                        <td className="whitespace-nowrap px-3 py-3 text-right tnum">{l.employerEpf + l.etf ? rs(l.employerEpf + l.etf) : "—"}</td>
+                        <td className="whitespace-nowrap px-3 py-3 text-right tnum">{l.employerEpf + l.etf ? rs(l.employerEpf + l.etf) : "None"}</td>
                         <td className="py-3 pl-3 pr-5 text-right">
                           {!run && payees.some((p) => p.id === l.payeeId) && (
                             <button className="btn btn-sm btn-square h-8 w-8 rounded-lg border-base-300 bg-base-100" onClick={() => editPay(l)} aria-label={`Pay terms for ${l.name}`} title="Pay terms">
@@ -235,7 +235,7 @@ export function SalariesTab() {
                       <td className="py-3 pl-5 pr-3">Total</td>
                       <td className="px-3 py-3 text-right tnum">{sheet.lines.reduce((s, l) => s + l.lessons + l.noShows, 0)}</td>
                       <td className="whitespace-nowrap px-3 py-3 text-right tnum">{rs(t.gross)}</td>
-                      <td className="whitespace-nowrap px-3 py-3 text-right tnum">{t.employeeEpf ? `− ${rs(t.employeeEpf)}` : "—"}</td>
+                      <td className="whitespace-nowrap px-3 py-3 text-right tnum">{t.employeeEpf ? `− ${rs(t.employeeEpf)}` : "None"}</td>
                       <td className="whitespace-nowrap px-3 py-3 text-right tnum">{rs(t.net)}</td>
                       <td className="whitespace-nowrap px-3 py-3 text-right tnum">{rs(t.employerEpf + t.etf)}</td>
                       <td />
@@ -253,7 +253,7 @@ export function SalariesTab() {
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold">{l.name}</p>
                         <p className="truncate text-xs text-muted">
-                          {l.role} · {PAY_TYPE_LABEL[l.payType]}
+                          {l.role}, {PAY_TYPE_LABEL[l.payType]}
                         </p>
                       </div>
                       {!run && payees.some((p) => p.id === l.payeeId) && (
@@ -266,7 +266,7 @@ export function SalariesTab() {
                       {[
                         ["Gross", rs(l.gross)],
                         ["Take-home", rs(l.net)],
-                        [l.payType === "monthly" ? "EPF 8%" : "Lessons", l.payType === "monthly" ? (l.employeeEpf ? rs(l.employeeEpf) : "—") : String(l.lessons + l.noShows)],
+                        [l.payType === "monthly" ? "EPF 8%" : "Lessons", l.payType === "monthly" ? (l.employeeEpf ? rs(l.employeeEpf) : "None") : String(l.lessons + l.noShows)],
                       ].map(([k, v]) => (
                         <div key={k} className="rounded-lg bg-base-200 px-2.5 py-2">
                           <dt className="text-muted">{k}</dt>
@@ -345,7 +345,7 @@ function RecordDialog({ open, onClose, sheet }: { open: boolean; onClose: () => 
     setBusy(false);
     if (!ok) return;
     onClose();
-    toast("Salaries recorded", `${monthLabel(sheet.month)} · ${rs(t.cost)} added to expenses.`);
+    toast("Salaries recorded", `${monthLabel(sheet.month)}: ${rs(t.cost)} added to expenses.`);
   };
 
   return (

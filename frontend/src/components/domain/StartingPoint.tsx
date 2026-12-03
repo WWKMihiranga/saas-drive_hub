@@ -158,10 +158,10 @@ export function StartingPoint({
                     Permit valid until <span className="whitespace-nowrap font-semibold tnum">{fmtDate(outlook.permitValidUntil)}</span>
                     {outlook.earliestTrial && outlook.earliestTrial > new Date() ? (
                       <>
-                        {" "}· trial possible from <span className="whitespace-nowrap font-semibold tnum">{fmtDate(outlook.earliestTrial)}</span>
+                        {", "}trial possible from <span className="whitespace-nowrap font-semibold tnum">{fmtDate(outlook.earliestTrial)}</span>
                       </>
                     ) : (
-                      <> · the trial can be booked now</>
+                      <>, and the trial can be booked now</>
                     )}
                     .
                   </>

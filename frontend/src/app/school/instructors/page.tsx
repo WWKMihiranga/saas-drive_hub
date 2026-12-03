@@ -50,8 +50,8 @@ export default function InstructorsPage() {
                     <p className="truncate font-semibold">{ins?.name}</p>
                     <p className="text-sm text-muted">
                       {fmtDate(l.date, { weekday: "short", day: "numeric", month: "short" })}
-                      {l.reason && ` · ${l.reason}`}
-                      {booked > 0 && <span className="text-warning"> · {booked} lesson{booked === 1 ? "" : "s"} booked</span>}
+                      {l.reason && `, ${l.reason}`}
+                      {booked > 0 && <span className="text-warning">, {booked} lesson{booked === 1 ? "" : "s"} booked</span>}
                     </p>
                   </div>
                   <div className="flex gap-2">

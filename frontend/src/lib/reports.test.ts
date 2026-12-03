@@ -110,8 +110,8 @@ describe("students and instructors", () => {
     const pl = profitLossTable(moneyByMonth(["2026-12", "2026-11"], payments, expenses), [{ category: "rent", total: 30000 }], { school: "LDA", scope: "Last 2 months", generated: now });
     expect(pl.rows[0]).toEqual(["November 2026", 40000, 30000, 10000, "25%"]);
     expect(toXlsx(pl).size).toBeGreaterThan(1000);
-    const st = studentsTable(ens.slice(0, 1), { school: "LDA", nameOf: () => "Dilini", packageOf: () => "Car · manual", generated: now });
-    expect(st.rows[0]).toEqual(["Dilini", "Car · manual", "Training", { date: "2026-12-01" }, 40000, 10000, 30000]);
+    const st = studentsTable(ens.slice(0, 1), { school: "LDA", nameOf: () => "Dilini", packageOf: () => "Car, manual", generated: now });
+    expect(st.rows[0]).toEqual(["Dilini", "Car, manual", "Training", { date: "2026-12-01" }, 40000, 10000, 30000]);
     expect(toCsv(st).size).toBeGreaterThan(50);
   });
 });

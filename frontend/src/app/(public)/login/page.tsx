@@ -36,7 +36,7 @@ function DemoLogin() {
       <div className="min-w-0">
         <p className="t-eyebrow text-accent-text">Demo login</p>
         <h1 className="t-h1 mt-2 uppercase">Choose who you are</h1>
-        <p className="mt-3 max-w-md text-muted">No password needed — this demo uses sample data. Real accounts sign in with a mobile number and a one-time code.</p>
+        <p className="mt-3 max-w-md text-muted">No password needed. This demo uses sample data. Real accounts sign in with a mobile number and a one-time code.</p>
         <div className="mt-8 space-y-3">
           {roles.map(([key, r], i) => (
             <Reveal key={key} delay={i * 60}>

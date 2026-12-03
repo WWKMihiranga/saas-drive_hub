@@ -377,7 +377,7 @@ export function nextStep(e: Enrolment, student: Student, events: CalEvent[], now
     case "medical":
       return { action: "medical", ...exam("medical", "Record medical", "to move on to the written test") };
     case "written":
-      return { action: "written", minDate: e.medicalDate, ...exam("written", "Record written test result", "— a pass issues the learner's permit on that day") };
+      return { action: "written", minDate: e.medicalDate, ...exam("written", "Record written test result", "(a pass issues the learner's permit on that day)") };
     case "permit":
       return { action: "training", label: "Start training", ready: true, note: `Learner's permit from ${e.permitDate ? fmtShort(e.permitDate) : "the written test"}. Practical lessons can start.` };
     case "training": {
@@ -392,7 +392,7 @@ export function nextStep(e: Enrolment, student: Student, events: CalEvent[], now
       };
     }
     case "trial":
-      return { action: "trial", minDate: d.earliestTrial ? isoDay(d.earliestTrial) : e.permitDate, ...exam("trial", "Record trial result", "— a pass records the licence on that day") };
+      return { action: "trial", minDate: d.earliestTrial ? isoDay(d.earliestTrial) : e.permitDate, ...exam("trial", "Record trial result", "(a pass records the licence on that day)") };
   }
 }
 

@@ -73,7 +73,7 @@ export default function PaymentsPage() {
                         <p className="font-medium">{x.label}</p>
                         <p className="text-xs text-muted">
                           {fmtDate(x.date)}
-                          {x.status === "paid" && ` · ${METHOD_LABEL[x.method]} · ${x.ref}`}
+                          {x.status === "paid" && `, ${METHOD_LABEL[x.method]}, receipt ${x.ref}`}
                         </p>
                       </div>
                       <span className="font-semibold tnum">{rs(x.amount)}</span>

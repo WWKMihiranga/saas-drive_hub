@@ -22,9 +22,9 @@ export default function InstructorToday() {
 
   return (
     <>
-      <PageHeader eyebrow={now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })} title={`${greeting()}, ${me.name.split(" ")[0]}`} sub={`${today.length} on your run sheet · ${done} done`} />
+      <PageHeader eyebrow={now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })} title={`${greeting()}, ${me.name.split(" ")[0]}`} sub={`${today.length} on your run sheet, ${done} done`} />
       <p className="mb-4 flex items-center gap-2 rounded-2xl bg-base-100 px-4 py-3 text-sm text-muted shadow-card">
-        <WifiOff className="size-4 shrink-0" aria-hidden /> Works without signal in the car — ratings sync when you're back online.
+        <WifiOff className="size-4 shrink-0" aria-hidden /> Works without signal in the car. Ratings sync when you're back online.
       </p>
       {today.length === 0 && <p className="py-12 text-center text-muted">No lessons today. Enjoy the day off.</p>}
       <ol className="relative space-y-3">
@@ -60,7 +60,7 @@ export default function InstructorToday() {
                   )}
                   {veh && (
                     <p className="mt-1 text-sm text-muted">
-                      {veh.model} · <span className="font-mono">{veh.reg}</span>
+                      {veh.model}, <span className="font-mono">{veh.reg}</span>
                     </p>
                   )}
                   {ev.focus && ev.focus.length > 0 && (

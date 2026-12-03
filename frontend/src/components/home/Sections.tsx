@@ -57,7 +57,7 @@ export function CategoryShowcase({ stats }: { stats: PublicStats }) {
     <section className="cv-auto py-20 lg:py-28">
       <div className="mx-auto max-w-[75rem] px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
-          <SectionHeading eyebrow="Car · Motorcycle · Three-wheeler · Heavy" title={t("cat.title")} />
+          <SectionHeading eyebrow="Car, motorcycle, three-wheeler and heavy" title={t("cat.title")} />
           <ArrowLink href="/schools/">{t("common.seeAll")}</ArrowLink>
         </div>
         <div className="no-scrollbar -mx-4 mt-10 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-3 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 lg:mt-12 lg:grid-cols-4">
@@ -85,7 +85,7 @@ export function CategoryShowcase({ stats }: { stats: PublicStats }) {
                     <div className="absolute inset-x-4 bottom-3 text-white">
                       <h3 className="font-heading text-2xl font-extrabold uppercase leading-tight">{label}</h3>
                       <p className="text-sm text-white/80">
-                        ~{weeks} {t("cat.weeks")} · ~{lessons} {t("cat.lessons")}
+                        ~{weeks} {t("cat.weeks")}, ~{lessons} {t("cat.lessons")}
                       </p>
                     </div>
                   </div>
@@ -229,8 +229,8 @@ export function JourneyPreview() {
             <p className="font-heading text-xl font-extrabold">Dilini</p>
             <div className="mt-4 rounded-2xl bg-band p-4 text-white">
               <p className="t-eyebrow text-primary">{t("student.next")}</p>
-              <p className="mt-1 font-semibold">Car lesson · Tomorrow 7.30 am</p>
-              <p className="text-sm text-white/70">Chandani P. · Toyota Vitz (auto)</p>
+              <p className="mt-1 font-semibold">Car lesson, tomorrow 7.30 am</p>
+              <p className="text-sm text-white/70">Chandani P. in a Toyota Vitz (auto)</p>
             </div>
             <div className="mt-4">
               <StageTracker stage={e.stage} compact />
@@ -269,7 +269,7 @@ export function Reviews({ items }: { items: FeaturedReview[] }) {
                   <PersonAvatar name={r.author} size="sm" />
                   <div className="min-w-[6rem] flex-1 leading-tight">
                     <p className="text-sm font-semibold">
-                      {r.author} <span className="font-normal text-muted">· {r.town}</span>
+                      {r.author} <span className="font-normal text-muted">from {r.town}</span>
                     </p>
                     <p className="truncate text-xs text-muted">{r.schoolName}</p>
                   </div>

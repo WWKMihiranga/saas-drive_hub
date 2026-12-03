@@ -81,9 +81,9 @@ function ProfilePageInner() {
           <dl className="mt-5 divide-y divide-base-300 text-sm">
             {[
               ["NIC", student.nic],
-              ["Date of birth", student.dob ? fmtDate(student.dob) : "—"],
+              ["Date of birth", student.dob ? fmtDate(student.dob) : "Not given"],
               ["Mobile", student.phone],
-              ["Email", student.email ?? "—"],
+              ["Email", student.email ?? "Not given"],
               ["Guardian", student.guardian ? `${student.guardian.name} (${student.guardian.relation})` : "Not needed (18+)"],
             ].map(([k, v]) => (
               <div key={k} className="flex justify-between gap-4 py-2.5">
@@ -139,7 +139,7 @@ function ProfilePageInner() {
                 <li key={e.id} className="flex items-center justify-between gap-4 py-3">
                   <span className="text-sm">
                     <span className="block font-medium">{s.name}</span>
-                    <span className="text-muted">Name, NIC, date of birth, phone · shared since {fmtDate(e.createdAt)}</span>
+                    <span className="text-muted">Name, NIC, date of birth, phone, shared since {fmtDate(e.createdAt)}</span>
                   </span>
                   <input
                     type="checkbox"

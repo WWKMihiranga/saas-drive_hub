@@ -65,7 +65,7 @@ export function ExpenseDialog({
     if (!ok) return;
     onClose();
     const reg = vehicles.find((v) => v.id === form.vehicleId)?.reg;
-    toast(expense ? "Expense updated" : `${CATEGORY_LABEL[form.category]} recorded`, `${rs(form.amount)}${reg ? ` · ${reg}` : ""}`);
+    toast(expense ? "Expense updated" : `${CATEGORY_LABEL[form.category]} recorded`, `${rs(form.amount)}${reg ? `, ${reg}` : ""}`);
   };
 
   const c = form.category;
@@ -140,7 +140,7 @@ export function ExpenseDialog({
                   onChange={(v) => set("vehicleId", v || undefined)}
                   invalid={!!errors.vehicleId}
                   describedBy={describedBy("exp-vehicle", errors.vehicleId)}
-                  options={fleet.map((v) => ({ value: v.id, label: v.reg, hint: `${v.model}${v.status === "maintenance" ? " · in maintenance" : ""}` }))}
+                  options={fleet.map((v) => ({ value: v.id, label: v.reg, hint: `${v.model}${v.status === "maintenance" ? ", in maintenance" : ""}` }))}
                 />
               </Field>
             )}

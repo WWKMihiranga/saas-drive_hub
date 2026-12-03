@@ -101,7 +101,7 @@ export function PackageCard({
         {isHeavy(pkg) && (
           <p className="-mt-1 mb-4 flex items-start gap-2 rounded-xl bg-base-200 px-3 py-2.5 text-xs leading-relaxed text-base-content">
             <IdCard className="mt-px size-3.5 shrink-0 text-muted" aria-hidden />
-            Needs a car or three-wheeler licence held {LICENCE_RULES.heavyPriorLicenceYears}+ years · licence from age {LICENCE_RULES.minAgeHeavy}
+            Needs a car or three-wheeler licence held {LICENCE_RULES.heavyPriorLicenceYears}+ years, licence from age {LICENCE_RULES.minAgeHeavy}
           </p>
         )}
         <div className="flex gap-2" role="tablist" aria-label="Package information">

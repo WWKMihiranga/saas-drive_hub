@@ -130,7 +130,7 @@ export function SchoolProfile({ data, reviews }: { data: SchoolProfileData; revi
             <p className="mt-4 max-w-2xl text-[1.05rem] leading-relaxed">{school.about}</p>
           </div>
           <dl className="self-start divide-y divide-base-300 border-y border-base-300 text-sm lg:mt-2">
-            <Fact icon={Languages} label="Lessons in" value={school.languages.map((l) => LOCALE_LABEL[l]).join(" · ")} />
+            <Fact icon={Languages} label="Lessons in" value={school.languages.map((l) => LOCALE_LABEL[l]).join(", ")} />
             <Fact icon={Users} label="Instructors" value={`${instructors.length}${school.femaleInstructors ? ", incl. female" : ""}`} />
             {school.verified && <Fact icon={BadgeCheck} label="DMT registration" value={<span className="tnum">{school.dmtReg}</span>} />}
             <Fact
@@ -186,7 +186,7 @@ export function SchoolProfile({ data, reviews }: { data: SchoolProfileData; revi
                 <PersonAvatar name={ins.name} size="lg" />
                 <p className="mt-3 font-semibold">{ins.name}</p>
                 <p className="text-sm text-muted">
-                  {ins.years} years · {ins.languages.map((l) => LOCALE_LABEL[l]).join(", ")}
+                  {ins.years} years, teaches in {ins.languages.map((l) => LOCALE_LABEL[l]).join(", ")}
                 </p>
                 <div className="mt-3 flex items-center gap-2">
                   <Stars value={ins.rating} />

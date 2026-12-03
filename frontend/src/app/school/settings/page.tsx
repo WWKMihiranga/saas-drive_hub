@@ -63,7 +63,7 @@ export default function SettingsPage() {
           </div>
           <dl className="mt-5 space-y-3 text-sm">
             {[
-              ["Tagline", school.tagline || "—"],
+              ["Tagline", school.tagline || "Not set"],
               ["Phone", school.phone],
               ["Languages", school.languages.map((l) => LOCALE_LABEL[l]).join(", ")],
               ["Photos", `${school.photos.length} chosen`],
@@ -120,7 +120,7 @@ export default function SettingsPage() {
                   <p className="font-semibold">{b.name}</p>
                   <p className="text-muted">
                     {b.address}
-                    {b.hours && ` · ${b.hours}`}
+                    {b.hours && `, ${b.hours}`}
                   </p>
                 </div>
                 <button className="btn btn-text btn-sm rounded-lg" onClick={() => show({ kind: "branch", branch: b })} aria-label={`Edit ${b.name}`}>

@@ -192,7 +192,7 @@ function DayColumn({ day, events, onSelect }: { day: Date; events: CalEvent[]; o
             onClick={() => onSelect?.(ev)}
             style={{ ...eventStyle(ev.type), top, height: h, left: `calc(${(lane / n) * 100}% + 2px)`, width: `calc(${100 / n}% - 4px)` }}
             className={cn("ev-tint absolute overflow-hidden rounded-lg border-l-[3px] px-1.5 py-1 text-left transition-[filter] hover:brightness-95", ev.status === "completed" && "opacity-60", ev.status === "no_show" && "opacity-50 line-through")}
-            title={`${EVENT_LABEL[ev.type]} — ${ev.title}`}
+            title={`${EVENT_LABEL[ev.type]}: ${ev.title}`}
           >
             <span className="flex items-center gap-1 text-[0.7rem] font-semibold leading-tight">
               <EventIcon ev={ev} className="ev-icon size-3 shrink-0" />

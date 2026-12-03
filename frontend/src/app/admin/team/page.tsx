@@ -66,7 +66,7 @@ export default function TeamPage() {
                   </span>
                   <span className="block truncate text-xs text-muted">
                     {a.email}
-                    {a.lastLoginAt ? ` · last signed in ${fmtDate(a.lastLoginAt)}` : " · not signed in yet"}
+                    {a.lastLoginAt ? `, last signed in ${fmtDate(a.lastLoginAt)}` : ", not signed in yet"}
                   </span>
                 </span>
                 {!a.you && (

@@ -119,7 +119,7 @@ export default function SchoolDashboard() {
   return (
     <>
       <PageHeader
-        eyebrow={`${school.name} · ${now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}`}
+        eyebrow={`${school.name}, ${now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}`}
         title={`${greeting()}, ${(USE_API && meName?.split(" ")[0]) || "Pradeep"}`}
         sub={money ? "How the money and the school are doing." : "Here's how the school is doing today."}
         actions={
@@ -209,7 +209,7 @@ export default function SchoolDashboard() {
               <KpiTile label="Spent this month" value={rs(t.expenses)} icon={ReceiptText} hint={`${rs(m.lastMonth.expenses)} in ${monthName(lastMonthDate, "short")}`} spark={months.map((r) => r.expenses)} sparkColor="var(--viz-out)" />
               <KpiTile label="Profit this month" value={signed(t.net)} icon={PiggyBank} tone={t.net >= 0 ? "success" : "warning"} hint={t.net < 0 ? "spent more than collected" : t.income > 0 ? `${Math.round((t.net / t.income) * 100)}% of collected` : "nothing collected yet"} spark={months.map((r) => r.net)} sparkColor="var(--color-base-content)" />
               <KpiTile label="Cash and bank" value={signed(m.funds)} icon={Landmark} hint={`${activeAccounts.length} account${activeAccounts.length === 1 ? "" : "s"}`} spark={m.cash.map((p) => p.value)} />
-              <KpiTile label="Still to collect" value={compactRs(m.outstanding)} icon={Clock} tone={m.collect.overdueCount ? "warning" : "default"} hint={m.collect.overdueCount ? `${m.collect.overdueCount} overdue · ${rs(m.collect.overdue)}` : "nothing overdue"} />
+              <KpiTile label="Still to collect" value={compactRs(m.outstanding)} icon={Clock} tone={m.collect.overdueCount ? "warning" : "default"} hint={m.collect.overdueCount ? `${m.collect.overdueCount} overdue, ${rs(m.collect.overdue)}` : "nothing overdue"} />
             </>
           ) : (
             <>
@@ -244,7 +244,7 @@ export default function SchoolDashboard() {
                 {[
                   ["Collected", rs(m.byMonth.income), false],
                   ["Spent", rs(m.byMonth.expenses), false],
-                  [m.byMonth.margin != null ? `Profit · ${m.byMonth.margin}%` : "Profit", signed(m.byMonth.net), m.byMonth.net < 0],
+                  [m.byMonth.margin != null ? `Profit (${m.byMonth.margin}%)` : "Profit", signed(m.byMonth.net), m.byMonth.net < 0],
                 ].map(([k, v, bad]) => (
                   <div key={String(k)} className="flex min-w-0 items-baseline justify-between gap-3 sm:block">
                     <dt className="truncate text-xs text-muted">{k}</dt>
@@ -332,7 +332,7 @@ export default function SchoolDashboard() {
               height={180}
               extra={(i) => [{ label: "Instalments", value: String(m.expected[i].count) }]}
             />
-            <CardTotal label={`Already overdue · ${m.collect.overdueCount}`} value={rs(m.collect.overdue)} tone={m.collect.overdueCount ? "error" : undefined} />
+            <CardTotal label={`Already overdue (${m.collect.overdueCount})`} value={rs(m.collect.overdue)} tone={m.collect.overdueCount ? "error" : undefined} />
           </Card>
           <Card roomy title="How students pay" sub="Last 3 months, by method" className="flex flex-col">
             <MeterList
@@ -385,7 +385,7 @@ export default function SchoolDashboard() {
           <Card roomy title="Today" sub={`${today.length} ${today.length === 1 ? "entry" : "entries"} in the calendar`} className="flex flex-col xl:col-span-2">
             {/* Desktop: the list fills the card to the height of the column beside it, then scrolls. */}
             <div className="max-h-[32rem] space-y-2.5 overflow-y-auto pr-1 xl:max-h-none xl:min-h-0 xl:flex-1 xl:basis-0">
-              {today.length ? today.map((ev) => <EventRow key={ev.id} ev={ev} onClick={() => setSel(ev)} sub={ev.type === "lesson" ? `${studentName(ev.studentId)} · ${data.instructors.find((i) => i.id === ev.instructorId)?.name.split(" ")[0]}` : ev.note} />) : <p className="text-sm text-muted">No lessons today.</p>}
+              {today.length ? today.map((ev) => <EventRow key={ev.id} ev={ev} onClick={() => setSel(ev)} sub={ev.type === "lesson" ? `${studentName(ev.studentId)} with ${data.instructors.find((i) => i.id === ev.instructorId)?.name.split(" ")[0]}` : ev.note} />) : <p className="text-sm text-muted">No lessons today.</p>}
             </div>
           </Card>
           <div className="flex min-w-0 flex-col gap-5 lg:gap-6">
@@ -429,7 +429,7 @@ export default function SchoolDashboard() {
                         <AlertTriangle className="size-3.5" aria-hidden />
                       </span>
                       <span>
-                        <span className="font-semibold">{overdue.length} overdue {overdue.length === 1 ? "instalment" : "instalments"}</span> · {rs(overdue.reduce((a, p) => a + p.amount, 0))}
+                        <span className="font-semibold">{overdue.length} overdue {overdue.length === 1 ? "instalment" : "instalments"}</span>, {rs(overdue.reduce((a, p) => a + p.amount, 0))}
                       </span>
                     </Link>
                   </li>

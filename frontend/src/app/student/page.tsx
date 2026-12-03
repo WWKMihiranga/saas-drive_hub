@@ -54,13 +54,13 @@ export default function StudentHome() {
               <>
                 <p className="mt-2 font-heading text-2xl font-extrabold">{next.title}</p>
                 <p className="mt-1 text-white/80">
-                  {fmtDay(next.start)} · {fmtRange(next.start, next.end)}
+                  {fmtDay(next.start)}, {fmtRange(next.start, next.end)}
                 </p>
                 <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-sm text-white/70">
                   {next.instructorId && <span>With {nameOf(next.instructorId)}</span>}
                   {next.vehicleId && (
                     <span>
-                      {veh(next.vehicleId)?.model} · {veh(next.vehicleId)?.transmission}
+                      {veh(next.vehicleId)?.model} ({veh(next.vehicleId)?.transmission})
                     </span>
                   )}
                   {next.pickup && (
@@ -130,7 +130,7 @@ export default function StudentHome() {
                       <div className="min-w-0 text-sm">
                         <p className="font-semibold">{d.kind === "earliestTrial" ? "Earliest trial date" : d.kind === "permit" ? "Learner's permit expires" : "Medical expires"}</p>
                         <p className="text-muted">
-                          {fmtDate(d.date)} ·{" "}
+                          {fmtDate(d.date)},{" "}
                           {d.schools.size > 1 ? "All your courses" : data.schools.find((s) => s.id === d.schoolId)?.name.split(" ").slice(0, 2).join(" ")}
                         </p>
                       </div>
@@ -181,7 +181,7 @@ export default function StudentHome() {
                     <SchoolMark monogram={s.monogram} hue={s.hue} size="sm" />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold">
-                        {packageTitle(p)} <span className="font-normal text-muted">· {s.name}</span>
+                        {packageTitle(p)} <span className="font-normal text-muted">at {s.name}</span>
                       </p>
                       <p className="text-xs text-muted">
                         {unpaid ? <span className="font-semibold text-accent-text">Deposit not paid</span> : e.status === "completed" ? "Completed" : t(`stage.${e.stage}` as never)}

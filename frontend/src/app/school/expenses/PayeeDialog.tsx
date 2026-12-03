@@ -60,7 +60,7 @@ export function PayeeDialog({ open, onClose, payee }: { open: boolean; onClose: 
     setBusy(false);
     if (!ok) return;
     onClose();
-    toast(payee ? "Pay terms updated" : "Added to the payroll", `${name} · ${PAY_TYPE_LABEL[type]}. Applies to months not yet recorded.`);
+    toast(payee ? "Pay terms updated" : "Added to the payroll", `${name}, ${PAY_TYPE_LABEL[type]}. Applies to months not yet recorded.`);
   };
 
   return (
@@ -68,7 +68,7 @@ export function PayeeDialog({ open, onClose, payee }: { open: boolean; onClose: 
       open={open}
       onClose={onClose}
       size="md"
-      title={payee ? `Pay terms · ${payee.name}` : "Add to the payroll"}
+      title={payee ? `Pay terms for ${payee.name}` : "Add to the payroll"}
       description="Used for each month's salary sheet. Months already recorded as paid don't change."
       footer={
         <div className="flex justify-end gap-2">

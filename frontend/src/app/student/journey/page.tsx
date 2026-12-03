@@ -14,7 +14,7 @@ const CHECKLIST: Record<Stage, string[]> = {
   written: ["Register at the DMT with your NIC, birth certificate and medical", "Practise road signs and rules", "Sit the touch-screen written test"],
   permit: ["Collect your learner's permit", "Book your first practical lessons", "Join the Tuesday or Thursday theory class"],
   training: ["Practise reverse parking and the L-manoeuvre", "Reach 4/5 on every skill", "Book your trial once you're eligible"],
-  trial: ["Arrive by 7.30 am with your permit and NIC", "Your school brings the trial vehicle", "Stay calm — you've practised every manoeuvre"],
+  trial: ["Arrive by 7.30 am with your permit and NIC", "Your school brings the trial vehicle", "Stay calm. You've practised every manoeuvre"],
   licensed: ["Collect your temporary licence", "Your smart card arrives by post", "Leave a review for your school"],
 };
 
@@ -46,7 +46,7 @@ export default function JourneyPage() {
           return (
             // Anchored so "Your courses" on the home page opens this course.
             <div key={e.id} id={`course-${e.id}`} className="scroll-mt-24">
-              <Card title={`${packageTitle(p)} · ${s.name}`}>
+              <Card title={`${packageTitle(p)} at ${s.name}`}>
                 <StageTracker
                   stage={e.stage}
                   startStage={e.startStage}
@@ -59,7 +59,7 @@ export default function JourneyPage() {
                     const name = e.stage === "written" ? "written test" : "trial";
                     return (
                       <div className="mt-6 rounded-2xl border border-warning/40 bg-warning/10 p-4 text-sm text-base-content">
-                        <p className="font-semibold">Not passed on {fmtDate(`${r.lastFail.on}T00:00:00`)} — that&apos;s part of learning to drive.</p>
+                        <p className="font-semibold">Not passed on {fmtDate(`${r.lastFail.on}T00:00:00`)}. That&apos;s part of learning to drive.</p>
                         <p className="mt-1">
                           {r.limit
                             ? `That was the last attempt on this application. ${s.name} will help you re-apply to the DMT.`

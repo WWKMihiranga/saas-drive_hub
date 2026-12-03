@@ -105,7 +105,7 @@ export interface ExpenseFilter {
 export function describe(e: Expense, vehicles: Pick<Vehicle, "id" | "reg">[]): string {
   const reg = e.vehicleId ? vehicles.find((v) => v.id === e.vehicleId)?.reg : undefined;
   const what = e.category === "maintenance" ? e.reason : e.category === "fuel" && e.litres ? `${e.litres} L` : e.note;
-  return [reg, what].filter(Boolean).join(" · ");
+  return [reg, what].filter(Boolean).join(", ");
 }
 
 export function filterExpenses(rows: Expense[], f: ExpenseFilter, vehicles: Pick<Vehicle, "id" | "reg">[], now = new Date()): Expense[] {
@@ -272,8 +272,8 @@ export function expensesTable(rows: Expense[], o: { school: string; scope: strin
 export function salaryTable(sheet: SalarySheet, o: { school: string; generated: Date }): ExportTable {
   const t = sheet.totals;
   return {
-    title: `Salaries · ${monthLabel(sheet.month)}`,
-    meta: [o.school, sheet.run ? `Paid on ${new Date(`${sheet.run.paidOn}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })} · ${EXPENSE_METHOD_LABEL[sheet.run.method]}` : "Not yet recorded as paid", generatedAt(o.generated)],
+    title: `Salaries for ${monthLabel(sheet.month)}`,
+    meta: [o.school, sheet.run ? `Paid on ${new Date(`${sheet.run.paidOn}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })} (${EXPENSE_METHOD_LABEL[sheet.run.method]})` : "Not yet recorded as paid", generatedAt(o.generated)],
     columns: [
       { label: "Name", width: 22 },
       { label: "Pay type", width: 17 },

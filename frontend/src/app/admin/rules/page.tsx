@@ -14,7 +14,7 @@ export default function RulesPage() {
   const [rules, setRules] = useState({ ...LICENCE_RULES });
   return (
     <>
-      <PageHeader eyebrow="Rules as data, not code" title="Licence rule library" sub="When the DMT changes a rule by gazette, update it here — every school and student date recalculates without a new release." />
+      <PageHeader eyebrow="Rules as data, not code" title="Licence rule library" sub="When the DMT changes a rule by gazette, update it here and every school and student date recalculates without a new release." />
       <Card>
         <ul className="divide-y divide-base-300">
           {(Object.keys(LABELS) as (keyof typeof LICENCE_RULES)[]).map((k) => (

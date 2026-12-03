@@ -18,7 +18,7 @@ const STEPS = [
 const FAQ = [
   ["Can I take the written test at 17?", "Yes. You can register and sit the written test from 17, but the practical trial is only allowed from 18."],
   ["What happens if I fail the written test?", "You can re-sit it. Retakes have a small fee and a limited number of attempts; your school will help you book the next one."],
-  ["Does my medical expire?", "Yes — it is valid for about six months. DriveHub reminds you 30, 14 and 3 days before it lapses."],
+  ["Does my medical expire?", "Yes. It is valid for about six months. DriveHub reminds you 30, 14 and 3 days before it lapses."],
   ["How much does it cost?", "Government fees change from time to time, so check the current DMT fee schedule. School packages on DriveHub show the full price, including the trial vehicle."],
   ["Can I learn in Tamil or Sinhala?", "Yes. Use the language filter when you search, and every DriveHub screen is available in Sinhala, Tamil and English."],
 ];
@@ -48,7 +48,7 @@ export function GuideContent() {
               <span className="flex size-12 items-center justify-center rounded-2xl bg-primary text-[#161a2b]">
                 <s.icon className="size-6" aria-hidden />
               </span>
-              <p className="t-eyebrow mt-5 text-muted">Step {i + 1} · {s.when}</p>
+              <p className="t-eyebrow mt-5 text-muted">Step {i + 1}: {s.when}</p>
               <h2 className="mt-1 font-heading text-xl font-bold">{s.title}</h2>
               <p className="mt-2 text-muted">{s.body}</p>
               {s.bring.length > 0 && (

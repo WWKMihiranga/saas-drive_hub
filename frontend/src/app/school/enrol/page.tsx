@@ -117,10 +117,10 @@ export default function WalkInEnrol() {
                       <input type="radio" name="pkg" className="radio radio-sm" checked={f.pkg === p.id} onChange={() => setF((x) => ({ ...x, pkg: p.id }))} />
                       <span className="flex-1 text-sm">
                         <span className="block font-semibold">
-                          {packageTitle(p)} — {p.transmission}
+                          {packageTitle(p)}, {p.transmission}
                         </span>
                         <span className="text-muted">
-                          {categoriesOf(p).join(" · ")} · {p.lessons} lessons
+                          {p.lessons} lessons for licence {categoriesOf(p).join(", ")}
                         </span>
                       </span>
                       <span className="text-sm font-semibold tnum">{rs(p.price)}</span>

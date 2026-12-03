@@ -274,7 +274,7 @@ export class DemoGenerator {
         const br = find(c.branches, (b) => b.schoolId === s.id);
         const instructorId = c.instructors.find((x) => x.schoolId === s.id)?.id ?? null;
         const attendees = enrolments.filter((e) => e.schoolId === s.id && e.stage !== 'licensed').map((e) => e.studentId);
-        events.push({ id: `evt-${pad(++evN, 4)}`, schoolId: s.id, type: 'theory', title: 'Theory class — road signs and rules', start: this.at(day, 17, 0), end: this.at(day, 18, 30), status: dd < 0 ? 'completed' : 'scheduled', studentId: null, enrolmentId: null, instructorId, vehicleId: null, branchId: br.id, pickup: null, capacity: 24, attendees, focus: null, note: null });
+        events.push({ id: `evt-${pad(++evN, 4)}`, schoolId: s.id, type: 'theory', title: 'Theory class: road signs and rules', start: this.at(day, 17, 0), end: this.at(day, 18, 30), status: dd < 0 ? 'completed' : 'scheduled', studentId: null, enrolmentId: null, instructorId, vehicleId: null, branchId: br.id, pickup: null, capacity: 24, attendees, focus: null, note: null });
       }
     }
     for (const e of enrolments) {
@@ -300,16 +300,16 @@ export class DemoGenerator {
     for (const e of enrolments.filter((x) => x.instructorId === 'ins-02' && x.stage === 'training').slice(0, 4)) {
       if (!events.some((ev) => e.id === ev.enrolmentId && this.localDay(ev.start).equals(t0))) place(e, t0, 'scheduled');
     }
-    events.push({ id: `evt-${pad(++evN, 4)}`, schoolId: 'sch-03', type: 'simulator', title: 'Simulator — night driving', start: this.at(t0.plusDays(3), 18, 0), end: this.at(t0.plusDays(3), 19, 0), status: 'scheduled', studentId: 'stu-28', enrolmentId: 'enr-28', instructorId: null, vehicleId: null, branchId: 'br-04', pickup: null, capacity: null, attendees: null, focus: null, note: null });
+    events.push({ id: `evt-${pad(++evN, 4)}`, schoolId: 'sch-03', type: 'simulator', title: 'Simulator: night driving', start: this.at(t0.plusDays(3), 18, 0), end: this.at(t0.plusDays(3), 19, 0), status: 'scheduled', studentId: 'stu-28', enrolmentId: 'enr-28', instructorId: null, vehicleId: null, branchId: 'br-04', pickup: null, capacity: null, attendees: null, focus: null, note: null });
     for (const e of enrolments) {
       const branch = find(c.branches, (b) => b.id === e.branchId);
       if (e.stage === 'written') {
         const day = weekday(t0.plusDays(2 + r.floor(9)));
-        events.push({ id: `evt-${pad(++evN, 4)}`, schoolId: e.schoolId, type: 'written', title: 'DMT written exam', start: this.at(day, 9, 0), end: this.at(day, 10, 0), status: 'scheduled', studentId: e.studentId, enrolmentId: e.id, instructorId: null, vehicleId: null, branchId: branch.id, pickup: null, capacity: null, attendees: null, focus: null, note: 'DMT Werahera — bring NIC, medical and appointment slip' });
+        events.push({ id: `evt-${pad(++evN, 4)}`, schoolId: e.schoolId, type: 'written', title: 'DMT written exam', start: this.at(day, 9, 0), end: this.at(day, 10, 0), status: 'scheduled', studentId: e.studentId, enrolmentId: e.id, instructorId: null, vehicleId: null, branchId: branch.id, pickup: null, capacity: null, attendees: null, focus: null, note: 'DMT Werahera. Bring NIC, medical and appointment slip' });
       }
       if (e.stage === 'medical') {
         const day = weekday(t0.plusDays(1 + r.floor(6)));
-        events.push({ id: `evt-${pad(++evN, 4)}`, schoolId: e.schoolId, type: 'medical', title: 'NTMI medical', start: this.at(day, 8, 30), end: this.at(day, 9, 30), status: 'scheduled', studentId: e.studentId, enrolmentId: e.id, instructorId: null, vehicleId: null, branchId: null, pickup: null, capacity: null, attendees: null, focus: null, note: 'NTMI, Werahera — bring NIC and spectacles if you wear them' });
+        events.push({ id: `evt-${pad(++evN, 4)}`, schoolId: e.schoolId, type: 'medical', title: 'NTMI medical', start: this.at(day, 8, 30), end: this.at(day, 9, 30), status: 'scheduled', studentId: e.studentId, enrolmentId: e.id, instructorId: null, vehicleId: null, branchId: null, pickup: null, capacity: null, attendees: null, focus: null, note: 'NTMI, Werahera. Bring NIC and spectacles if you wear them' });
       }
       if (e.stage === 'trial') {
         const day = weekday(t0.plusDays(3 + r.floor(12)));

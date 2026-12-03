@@ -26,7 +26,7 @@ function prng(seed: number) {
 export const SCHOOLS: School[] = [
   {
     id: "sch-01", slug: "lanka-drive-academy", name: "Lanka Drive Academy", tagline: "Calm instructors, real Colombo roads.",
-    about: "Family-run since 2012. We teach on the roads you will actually drive — High Level Road at rush hour included — with dual-control cars and patient instructors who speak Sinhala, Tamil and English.",
+    about: "Family-run since 2012. We teach on the roads you will actually drive, High Level Road at rush hour included, with dual-control cars and patient instructors who speak Sinhala, Tamil and English.",
     town: "Nugegoda", district: "Colombo", dmtReg: "DMT/WP/DS/0412", verified: true, status: "active", rating: 4.8, reviewCount: 214,
     passRate: 86, yearsActive: 14, languages: ["si", "en", "ta"], classes: ["B", "A", "B1"], femaleInstructors: true,
     phone: "011 285 4412", monogram: "LD", hue: 45, photos: ["womanAtWheel", "whiteSedan", "cone"], plan: "growth",
@@ -128,25 +128,25 @@ const PKG = (schoolId: string, n: number, cls: VehicleClass, name: string, trans
 });
 
 export const PACKAGES: Package[] = [
-  PKG("sch-01", 1, "B", "Car — manual", "manual", 15, 8, 12, 38500),
-  PKG("sch-01", 2, "B", "Car — automatic", "auto", 20, 8, 12, 44000, true),
+  PKG("sch-01", 1, "B", "Car (manual)", "manual", 15, 8, 12, 38500),
+  PKG("sch-01", 2, "B", "Car (automatic)", "auto", 20, 8, 12, 44000, true),
   PKG("sch-01", 3, "A", "Motorcycle", "manual", 8, 4, 6, 18500),
   PKG("sch-01", 4, "B1", "Three-wheeler", "manual", 10, 4, 8, 24000),
-  PKG("sch-02", 1, "A", "Motorcycle — weekend", "manual", 9, 4, 6, 17500, true),
+  PKG("sch-02", 1, "A", "Motorcycle (weekend)", "manual", 9, 4, 6, 17500, true),
   PKG("sch-02", 2, "A", "Scooter (auto)", "auto", 7, 4, 4, 15500),
-  PKG("sch-02", 3, "B", "Car — automatic", "auto", 18, 8, 12, 41500),
-  PKG("sch-03", 1, "B", "Car — manual", "manual", 15, 8, 12, 36000),
+  PKG("sch-02", 3, "B", "Car (automatic)", "auto", 18, 8, 12, 41500),
+  PKG("sch-03", 1, "B", "Car (manual)", "manual", 15, 8, 12, 36000),
   PKG("sch-03", 2, "B1", "Three-wheeler", "manual", 10, 4, 8, 22500, true),
   PKG("sch-03", 3, "C", "Heavy vehicle (lorry)", "manual", 20, 10, 16, 68000),
   PKG("sch-03", 4, "A", "Motorcycle", "manual", 8, 4, 6, 17000),
-  PKG("sch-04", 1, "B", "Car — manual (hill)", "manual", 18, 8, 12, 42000, true),
+  PKG("sch-04", 1, "B", "Car (manual, hill)", "manual", 18, 8, 12, 42000, true),
   PKG("sch-04", 2, "A", "Motorcycle", "manual", 8, 4, 6, 19000),
-  PKG("sch-05", 1, "B", "Car — manual", "manual", 15, 8, 12, 34500),
+  PKG("sch-05", 1, "B", "Car (manual)", "manual", 15, 8, 12, 34500),
   PKG("sch-05", 2, "B1", "Three-wheeler", "manual", 10, 4, 8, 21000, true),
   PKG("sch-05", 3, "A", "Motorcycle", "manual", 8, 4, 6, 16000),
-  PKG("sch-06", 1, "B", "Car — automatic", "auto", 20, 8, 12, 45500, true),
+  PKG("sch-06", 1, "B", "Car (automatic)", "auto", 20, 8, 12, 45500, true),
   PKG("sch-06", 2, "A", "Scooter (auto)", "auto", 7, 4, 4, 16500),
-  PKG("sch-07", 1, "B", "Car — manual", "manual", 15, 8, 12, 35500),
+  PKG("sch-07", 1, "B", "Car (manual)", "manual", 15, 8, 12, 35500),
   PKG("sch-07", 2, "B1", "Three-wheeler", "manual", 10, 4, 8, 22000, true),
   PKG("sch-07", 3, "A", "Motorcycle", "manual", 8, 4, 6, 17000),
   PKG("sch-08", 1, "C", "Heavy vehicle (lorry)", "manual", 22, 10, 16, 72000),
@@ -363,7 +363,7 @@ export function buildSeed(today = new Date()): DemoData {
       if (day.getDay() !== 2 && day.getDay() !== 4) continue;
       const br = BRANCHES.find((b) => b.schoolId === s.id)!;
       events.push({
-        id: id(), schoolId: s.id, type: "theory", title: "Theory class — road signs and rules", start: atTime(day, 17).toISOString(),
+        id: id(), schoolId: s.id, type: "theory", title: "Theory class: road signs and rules", start: atTime(day, 17).toISOString(),
         end: atTime(day, 18, 30).toISOString(), status: d < 0 ? "completed" : "scheduled", branchId: br.id, capacity: 24,
         instructorId: INSTRUCTORS.find((x) => x.schoolId === s.id)?.id,
         attendees: enrolments.filter((e) => e.schoolId === s.id && e.stage !== "licensed").map((e) => e.studentId),
@@ -395,18 +395,18 @@ export function buildSeed(today = new Date()): DemoData {
   }
 
   // Simulator session (Kelani) and exam events
-  events.push({ id: id(), schoolId: "sch-03", type: "simulator", title: "Simulator — night driving", start: atTime(addDays(t0, 3), 18).toISOString(), end: atTime(addDays(t0, 3), 19).toISOString(), status: "scheduled", branchId: "br-04", studentId: "stu-28", enrolmentId: "enr-28" });
+  events.push({ id: id(), schoolId: "sch-03", type: "simulator", title: "Simulator: night driving", start: atTime(addDays(t0, 3), 18).toISOString(), end: atTime(addDays(t0, 3), 19).toISOString(), status: "scheduled", branchId: "br-04", studentId: "stu-28", enrolmentId: "enr-28" });
 
   for (const e of enrolments) {
     const branch = BRANCHES.find((b) => b.id === e.branchId)!;
     const weekday = (d: Date) => (d.getDay() === 0 ? addDays(d, 1) : d);
     if (e.stage === "written") {
       const day = weekday(addDays(t0, 2 + Math.floor(r() * 9)));
-      events.push({ id: id(), schoolId: e.schoolId, type: "written", title: "DMT written exam", start: atTime(day, 9).toISOString(), end: atTime(day, 10).toISOString(), status: "scheduled", studentId: e.studentId, enrolmentId: e.id, note: "DMT Werahera — bring NIC, medical and appointment slip", branchId: branch.id });
+      events.push({ id: id(), schoolId: e.schoolId, type: "written", title: "DMT written exam", start: atTime(day, 9).toISOString(), end: atTime(day, 10).toISOString(), status: "scheduled", studentId: e.studentId, enrolmentId: e.id, note: "DMT Werahera. Bring NIC, medical and appointment slip", branchId: branch.id });
     }
     if (e.stage === "medical") {
       const day = weekday(addDays(t0, 1 + Math.floor(r() * 6)));
-      events.push({ id: id(), schoolId: e.schoolId, type: "medical", title: "NTMI medical", start: atTime(day, 8, 30).toISOString(), end: atTime(day, 9, 30).toISOString(), status: "scheduled", studentId: e.studentId, enrolmentId: e.id, note: "NTMI, Werahera — bring NIC and spectacles if you wear them" });
+      events.push({ id: id(), schoolId: e.schoolId, type: "medical", title: "NTMI medical", start: atTime(day, 8, 30).toISOString(), end: atTime(day, 9, 30).toISOString(), status: "scheduled", studentId: e.studentId, enrolmentId: e.id, note: "NTMI, Werahera. Bring NIC and spectacles if you wear them" });
     }
     if (e.stage === "trial") {
       const day = weekday(addDays(t0, 3 + Math.floor(r() * 12)));
@@ -438,7 +438,7 @@ export function buildSeed(today = new Date()): DemoData {
     "Chandani miss never shouted once, even when I stalled at the Nugegoda junction three times. Passed on the first attempt.",
     "Booking lessons on the phone is so much easier than calling. I could see exactly when my permit wait ended.",
     "Good value. The three-wheeler package included the trial vehicle, which saved a lot of running around.",
-    "My father could see my progress and payments without asking me every day — that alone was worth it.",
+    "My father could see my progress and payments without asking me every day. That alone was worth it.",
     "They taught reverse parking with cones until it was automatic. The trial felt easy after that.",
     "Lessons in Tamil made a huge difference for my mother, who started at 46.",
     "Instructors were on time and the cars were clean. A few slots were full on weekends.",

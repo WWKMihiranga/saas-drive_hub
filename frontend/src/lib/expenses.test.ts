@@ -124,11 +124,11 @@ describe("salaries", () => {
   it("exports the salary sheet and the expenses list", () => {
     const sheet = salarySheet("2026-11", payees, events);
     const t = salaryTable(sheet, { school: "Lanka Drive Academy", generated: now });
-    expect(t.title).toBe("Salaries · November 2026");
+    expect(t.title).toBe("Salaries for November 2026");
     expect(t.rows[0]).toEqual(["Sunil", "Basic + per lesson", "3", 25000, 1500, 26500, 2120, 24380, 3975]);
     expect(toCsv(t).size).toBeGreaterThan(100);
     const e = expensesTable(rows, { school: "Lanka Drive Academy", scope: "All time", vehicles, generated: now });
-    expect(e.rows[3]).toEqual([{ date: "2026-11-14" }, "Maintenance", "WP CAB-4521 · Brake pads replaced", "", "Cash", "", 18500]);
+    expect(e.rows[3]).toEqual([{ date: "2026-11-14" }, "Maintenance", "WP CAB-4521, Brake pads replaced", "", "Cash", "", 18500]);
     expect(toXlsx(e).size).toBeGreaterThan(1000);
     expect(toPdf(e, (x) => `Rs ${x}`).size).toBeGreaterThan(1000);
   });

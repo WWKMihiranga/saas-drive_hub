@@ -20,7 +20,7 @@ import { AccountDialog } from "./AccountDialog";
 import { TransactionDialog } from "./TransactionDialog";
 
 const PERIODS: Period[] = ["thisMonth", "lastMonth", "all", "custom"];
-const day = (d: string) => (d.startsWith("0000") ? "—" : fmtDate(`${d}T00:00:00`));
+const day = (d: string) => (d.startsWith("0000") ? "Opening" : fmtDate(`${d}T00:00:00`));
 const entries = (n: number) => `${n} ${n === 1 ? "entry" : "entries"}`;
 const signed = (n: number) => (n < 0 ? `− ${rs(-n)}` : rs(n));
 
@@ -69,7 +69,7 @@ function CashBook() {
       const table = ledgerTable(account, view, { school: school.name, scope, generated: new Date() });
       const blob = kind === "csv" ? toCsv(table) : kind === "xlsx" ? toXlsx(table) : toPdf(table, signed);
       download(blob, `${school.slug}-${account.kind === "cash" ? "cash-book" : (account.bank ?? "bank").toLowerCase().replace(/[^a-z]+/g, "-")}-${isoDay(new Date())}.${kind}`);
-      toast("Export ready", `${view.rows.length} entries · ${kind === "xlsx" ? "Excel" : kind.toUpperCase()}`);
+      toast("Export ready", `${view.rows.length} entries as ${kind === "xlsx" ? "Excel" : kind.toUpperCase()}`);
     } catch {
       toast("Couldn't export", "Downloads may be blocked in this browser.", "warning");
     } finally {
@@ -112,7 +112,7 @@ function CashBook() {
   return (
     <>
       <PageHeader
-        eyebrow="Cash · banks · transfers"
+        eyebrow="Cash, banks and transfers"
         title="Cash book"
         sub={
           <>
@@ -150,11 +150,11 @@ function CashBook() {
                 </span>
                 <span className="min-w-0">
                   <span className="block truncate font-semibold">{a.kind === "cash" ? "Main cash book" : a.bank}</span>
-                  <span className="block truncate text-xs text-muted">{a.kind === "cash" ? "Cash in hand" : [a.branch, a.accountNo && `··${a.accountNo.replace(/\D/g, "").slice(-4)}`].filter(Boolean).join(" · ")}</span>
+                  <span className="block truncate text-xs text-muted">{a.kind === "cash" ? "Cash in hand" : [a.branch, a.accountNo && `A/C ending ${a.accountNo.replace(/\D/g, "").slice(-4)}`].filter(Boolean).join(", ")}</span>
                 </span>
               </span>
               <span>
-                <span className="block text-xs text-muted">Balance{!a.active && " · closed"}</span>
+                <span className="block text-xs text-muted">Balance{!a.active && " (closed)"}</span>
                 <span className={cn("block font-heading text-xl font-bold tnum", balances[a.id] < 0 && "text-error")}>{signed(balances[a.id])}</span>
               </span>
             </button>
@@ -264,7 +264,7 @@ function CashBook() {
                   <tbody className="divide-y divide-base-300">
                     {period !== "all" && paged.page === 1 && (
                       <tr className="bg-base-200/30 text-muted">
-                        <td className="py-2.5 pl-5 pr-3 tnum">{lo ? fmtDate(lo) : "—"}</td>
+                        <td className="py-2.5 pl-5 pr-3 tnum">{lo ? fmtDate(lo) : "Start"}</td>
                         <td className="px-3 py-2.5 italic" colSpan={3}>
                           Brought forward
                         </td>
@@ -295,7 +295,7 @@ function CashBook() {
                   <li key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 px-4 py-4">
                     <p className="line-clamp-2 text-sm leading-snug">{title(r)}</p>
                     <p className={"text-right text-sm font-semibold tnum"}>{r.in ? `+ ${rs(r.in)}` : `− ${rs(r.out)}`}</p>
-                    <p className="min-w-0 truncate text-xs text-muted">{[day(r.date), r.detail].filter(Boolean).join(" · ")}</p>
+                    <p className="min-w-0 truncate text-xs text-muted">{[day(r.date), r.detail].filter(Boolean).join(", ")}</p>
                     <p className={cn("text-right text-xs text-muted tnum", r.balance < 0 && "text-error")}>Bal. {signed(r.balance)}</p>
                     {action(r) && <div className="col-span-2 mt-1.5 flex justify-end">{action(r)}</div>}
                   </li>
@@ -313,11 +313,11 @@ function CashBook() {
         open={!!deleting}
         onClose={() => setDeleting(null)}
         title="Delete this transaction?"
-        description={deleting ? `${deleting.title} · ${rs(deleting.in || deleting.out)} on ${day(deleting.date)}. It's removed from both accounts, with any inter-bank fee.` : undefined}
+        description={deleting ? `${deleting.title}, ${rs(deleting.in || deleting.out)} on ${day(deleting.date)}. It's removed from both accounts, with any inter-bank fee.` : undefined}
         confirmLabel="Delete"
         onConfirm={async () => {
           const r = deleting!;
-          if (await attempt(() => removeTransfer(r.transferId!), "Couldn't delete the transaction")) toast("Transaction deleted", `${r.title} · ${rs(r.in || r.out)}`, "info");
+          if (await attempt(() => removeTransfer(r.transferId!), "Couldn't delete the transaction")) toast("Transaction deleted", `${r.title}, ${rs(r.in || r.out)}`, "info");
         }}
       />
     </>

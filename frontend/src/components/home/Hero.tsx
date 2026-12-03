@@ -89,7 +89,7 @@ export function Hero() {
           {/* Trust points as a calm checklist rather than one long line */}
           <ul className="mt-5 flex max-w-[34rem] flex-wrap gap-x-5 gap-y-2 text-sm text-muted md:max-w-none lg:max-w-[34rem]">
             {t("hero.trust")
-              .split(" · ")
+              .split(" | ")
               .map((x) => (
                 <li key={x} className="flex items-center gap-1.5">
                   <ShieldCheck className="size-4 shrink-0 text-success" aria-hidden /> {x}

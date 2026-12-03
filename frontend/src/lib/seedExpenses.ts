@@ -51,14 +51,14 @@ export function seedExpenses(today: Date): { expenses: Expense[]; payees: Payee[
     if (e.date > todayIso) return;
     const x: Expense = { id: id(), ...e, accountId: e.accountId ?? (e.method === "bank" || e.method === "card" ? BOC : undefined) };
     expenses.push(x);
-    if (x.interbank) expenses.push({ id: id(), category: "bank_charges", amount: INTERBANK_FEE, date: x.date, method: "bank", accountId: x.accountId, parentExpenseId: x.id, note: `Inter-bank transfer fee · ${x.vendor}` });
+    if (x.interbank) expenses.push({ id: id(), category: "bank_charges", amount: INTERBANK_FEE, date: x.date, method: "bank", accountId: x.accountId, parentExpenseId: x.id, note: `Inter-bank transfer fee: ${x.vendor}` });
   };
   const transfers: MoneyTransfer[] = [];
   const move = (t: Omit<MoneyTransfer, "id" | "interbank"> & { interbank?: boolean }) => {
     if (t.date > todayIso) return;
     const x: MoneyTransfer = { id: `trf-${String(transfers.length + 1).padStart(3, "0")}`, interbank: false, ...t };
     transfers.push(x);
-    if (x.interbank) expenses.push({ id: id(), category: "bank_charges", amount: INTERBANK_FEE, date: x.date, method: "bank", accountId: x.fromAccountId, transferId: x.id, note: `Inter-bank transfer fee · ${x.note}` });
+    if (x.interbank) expenses.push({ id: id(), category: "bank_charges", amount: INTERBANK_FEE, date: x.date, method: "bank", accountId: x.fromAccountId, transferId: x.id, note: `Inter-bank transfer fee: ${x.note}` });
   };
 
   for (let m = 3; m >= 0; m--) {

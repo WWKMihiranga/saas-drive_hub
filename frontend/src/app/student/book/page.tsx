@@ -178,7 +178,7 @@ function BookPageInner() {
             <dl className="mt-4 space-y-2 text-sm">
               <div className="flex justify-between gap-3">
                 <dt className="text-muted">Car</dt>
-                <dd className="text-right font-medium">{vehicle ? `${vehicle.model} (${vehicle.transmission})` : "—"}</dd>
+                <dd className="text-right font-medium">{vehicle ? `${vehicle.model} (${vehicle.transmission})` : "Not assigned yet"}</dd>
               </div>
               <div className="flex justify-between gap-3">
                 <dt className="text-muted">Length</dt>
@@ -236,7 +236,7 @@ function BookPageInner() {
               {fmtTime(pending.start)} – {fmtTime(pending.end)}
             </p>
             <p className="mt-2 text-sm text-muted">
-              {instructor?.name} · {vehicle?.model} · pickup at {student.town} junction
+              {instructor?.name}, {vehicle?.model}, pickup at {student.town} junction
             </p>
           </div>
         )}
