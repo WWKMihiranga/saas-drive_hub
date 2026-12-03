@@ -49,7 +49,7 @@ export function MockPayHere({
   const [busy, setBusy] = useState(false);
   return (
     <div className="overflow-hidden rounded-2xl border border-base-300">
-      <div className="flex items-center justify-between bg-[#161a2b] px-4 py-3 text-white">
+      <div className="flex items-center justify-between bg-band px-4 py-3 text-white">
         <div>
           <p className="text-xs text-white/60">Paying {merchant}</p>
           <p className="font-heading text-xl font-extrabold tnum">{rs(amount)}</p>

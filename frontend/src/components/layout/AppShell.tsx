@@ -381,11 +381,11 @@ function NotificationsBell({ area }: { area: Area }) {
         <div role="dialog" aria-label="Notifications" className="absolute right-0 top-full z-50 mt-2 w-[22rem] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl border border-base-300 bg-base-100 shadow-float">
           <div className="flex items-center justify-between gap-3 border-b border-base-300 px-4 py-3">
             <p className="text-sm font-semibold">Notifications</p>
-            {fresh.size > 0 && <span className="rounded-full bg-base-200 px-2 py-0.5 text-xs font-medium tnum">{fresh.size} new</span>}
+            {fresh.size > 0 && <span className="rounded-full bg-base-200 dark:bg-base-300 px-2 py-0.5 text-xs font-medium tnum">{fresh.size} new</span>}
           </div>
           {items.length === 0 ? (
             <div className="flex flex-col items-center gap-2 px-6 py-10 text-center">
-              <span className="flex size-11 items-center justify-center rounded-2xl bg-base-200">
+              <span className="flex size-11 items-center justify-center rounded-2xl bg-base-200 dark:bg-base-300">
                 <BellOff className="size-5 text-muted" aria-hidden />
               </span>
               <p className="text-sm font-semibold">You&apos;re all caught up</p>

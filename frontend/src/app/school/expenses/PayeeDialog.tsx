@@ -203,7 +203,7 @@ export function PayeeDialog({ open, onClose, payee }: { open: boolean; onClose: 
 
         {type !== "lessons" && form.basic > 0 && form.basic < MINIMUM_MONTHLY_WAGE && (
           <p className="flex items-start gap-2.5 rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-base-content">
-            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+            <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
             <span>
               Below the national minimum wage of {rs(MINIMUM_MONTHLY_WAGE)} a month for full-time work{type === "basic_lessons" ? ", unless lesson pay brings the month above it" : ""}.
             </span>

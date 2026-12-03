@@ -146,7 +146,7 @@ export default function SettingsPage() {
                   <span className="block truncate text-sm font-medium">{m.name}</span>
                   {m.phone && <span className="block text-xs text-muted tnum">{m.phone}</span>}
                 </span>
-                <span className="rounded-full bg-base-200 px-2.5 py-1 text-xs">{STAFF_ROLE_LABEL[m.role]}</span>
+                <span className="rounded-full bg-base-200 dark:bg-base-300 px-2.5 py-1 text-xs">{STAFF_ROLE_LABEL[m.role]}</span>
                 {m.role === "instructor" ? (
                   <Link href="/school/instructors/" className="btn btn-text btn-sm rounded-lg" aria-label={`Manage ${m.name} on the Instructors page`}>
                     Manage

@@ -21,7 +21,7 @@ export const EXPENSE_METHOD_ICON: Record<ExpenseMethod, typeof Fuel> = { cash: B
 export function CategoryChip({ category, className }: { category: ExpenseCategory; className?: string }) {
   const Icon = CATEGORY_ICON[category];
   return (
-    <span className={cn("inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full bg-base-200 px-2.5 text-xs font-medium text-base-content", className)}>
+    <span className={cn("inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full bg-base-200 dark:bg-base-300 px-2.5 text-xs font-medium text-base-content", className)}>
       <Icon className="size-3.5" aria-hidden />
       {CATEGORY_LABEL[category]}
     </span>
@@ -31,7 +31,7 @@ export function CategoryChip({ category, className }: { category: ExpenseCategor
 export function ExpenseMethodChip({ method }: { method: ExpenseMethod }) {
   const Icon = EXPENSE_METHOD_ICON[method];
   return (
-    <span className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full bg-base-200 px-2.5 text-xs font-medium text-base-content">
+    <span className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full bg-base-200 dark:bg-base-300 px-2.5 text-xs font-medium text-base-content">
       <Icon className="size-3.5" aria-hidden />
       {EXPENSE_METHOD_LABEL[method]}
     </span>
@@ -42,7 +42,7 @@ export function ExpenseMethodChip({ method }: { method: ExpenseMethod }) {
 export function CategoryIconTile({ category, className }: { category: ExpenseCategory; className?: string }) {
   const Icon = CATEGORY_ICON[category];
   return (
-    <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl bg-base-200 text-base-content", className)}>
+    <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl bg-base-200 dark:bg-base-300 text-base-content", className)}>
       <Icon className="size-[1.1rem]" aria-hidden />
     </span>
   );

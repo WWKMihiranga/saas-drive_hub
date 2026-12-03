@@ -47,7 +47,7 @@ export default function StudentHome() {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         {/* Next up */}
         <Reveal className="lg:col-span-2">
-          <div className="relative isolate overflow-hidden rounded-[1.25rem] bg-[#161a2b] p-6 text-white">
+          <div className="relative isolate overflow-hidden rounded-[1.25rem] bg-band p-6 text-white dark:ring-1 dark:ring-white/10">
             <span className="pointer-events-none absolute -right-16 -top-20 -z-10 size-56 rounded-full border-[18px] border-primary/25 sm:border-primary/60" aria-hidden />
             <p className="t-eyebrow text-primary">{t("student.next")}</p>
             {next ? (
@@ -123,7 +123,7 @@ export default function StudentHome() {
               <ul className="space-y-3">
                 {keyDates.map((d) => (
                     <li key={d.id} className="flex items-center gap-3">
-                      <span className={cn("flex size-10 shrink-0 flex-col items-center justify-center rounded-xl text-center leading-none", d.daysLeft <= 14 ? "bg-warning text-warning-content" : "bg-base-200")}>
+                      <span className={cn("flex size-10 shrink-0 flex-col items-center justify-center rounded-xl text-center leading-none", d.daysLeft <= 14 ? "bg-warning text-warning-content" : "bg-base-200 dark:bg-base-300")}>
                         <span className="font-heading text-sm font-extrabold">{d.daysLeft === 0 ? "Now" : d.daysLeft}</span>
                         {d.daysLeft > 0 && <span className="text-[0.55rem] uppercase">{d.daysLeft === 1 ? "day" : "days"}</span>}
                       </span>

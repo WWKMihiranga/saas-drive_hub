@@ -174,7 +174,7 @@ export function SchoolSearch({ schools }: { schools: SchoolSummary[] }) {
 
       {/* Map / list toggle on phones and tablets */}
       <div className="fixed inset-x-0 bottom-6 z-30 flex justify-center xl:hidden">
-        <button className="btn h-12 rounded-full border-0 bg-[#161a2b] px-5 text-white shadow-float" onClick={() => setView((v) => (v === "list" ? "map" : "list"))}>
+        <button className="btn h-12 rounded-full border-0 bg-band px-5 text-white shadow-float dark:border dark:border-white/15" onClick={() => setView((v) => (v === "list" ? "map" : "list"))}>
           {view === "list" ? <MapIcon className="size-4" aria-hidden /> : <List className="size-4" aria-hidden />}
           {view === "list" ? "Map" : "List"}
         </button>

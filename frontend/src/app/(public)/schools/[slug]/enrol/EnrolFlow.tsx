@@ -383,7 +383,7 @@ export function EnrolFlow({ school, packages }: { school: School; packages: Pack
           )}
           {alert && (
             <div role="alert" className="mb-5 flex items-start gap-3 rounded-2xl border border-error/30 bg-error/10 p-4 text-sm">
-              <CircleAlert className="mt-px size-4 shrink-0 text-error" aria-hidden />
+              <CircleAlert className="mt-px size-4 shrink-0" aria-hidden />
               <div className="min-w-0 flex-1">
                 <p>{alert}</p>
                 {alertLink && (
@@ -666,7 +666,7 @@ export function EnrolFlow({ school, packages }: { school: School; packages: Pack
           larger screens, so Continue is always in reach without scrolling. */}
       {step < 5 && (
         // Navy on the light theme; a raised slate with an edge on the dark one, so it never sinks into the cards.
-        <div className="on-band fixed inset-x-0 bottom-0 z-30 bg-[#161a2b] px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 text-white shadow-[0_-8px_24px_rgb(22_26_43/0.16)] dark:border-t dark:border-white/15 dark:bg-[#2c3352] dark:shadow-[0_-12px_32px_rgb(0_0_0/0.55)] sm:sticky sm:bottom-4 sm:mt-8 sm:rounded-2xl sm:px-5 sm:py-3 sm:shadow-float dark:sm:border dark:sm:shadow-[0_16px_40px_rgb(0_0_0/0.6)]">
+        <div className="on-band fixed inset-x-0 bottom-0 z-30 bg-band px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 text-white shadow-[0_-8px_24px_rgb(22_26_43/0.16)] dark:border-t dark:border-white/15 dark:shadow-[0_-12px_32px_rgb(0_0_0/0.55)] sm:sticky sm:bottom-4 sm:mt-8 sm:rounded-2xl sm:px-5 sm:py-3 sm:shadow-float dark:sm:border dark:sm:shadow-[0_16px_40px_rgb(0_0_0/0.6)]">
           <div className="flex items-center gap-3">
             {step > 0 && step < 4 && (
               <button type="button" className="btn btn-text h-12 shrink-0 rounded-xl px-3 text-white hover:bg-white/10 sm:px-4" onClick={() => setStep((s) => s - 1)} disabled={busy}>

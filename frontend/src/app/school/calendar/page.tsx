@@ -205,7 +205,7 @@ function SchoolCalendar() {
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold">
                 {picked.name}
-                {pickedEnrolment && <span className="ml-2 rounded-full bg-base-200 px-2 py-0.5 text-xs font-medium">{t(`stage.${pickedEnrolment.stage}` as I18nKey)}</span>}
+                {pickedEnrolment && <span className="ml-2 rounded-full bg-base-200 dark:bg-base-300 px-2 py-0.5 text-xs font-medium">{t(`stage.${pickedEnrolment.stage}` as I18nKey)}</span>}
               </p>
               <p className="text-xs text-muted sm:truncate">
                 {nextUp ? `Next: ${nextUp.type === "lesson" ? nextUp.title : EVENT_LABEL[nextUp.type]} · ${fmtDay(nextUp.start)}, ${fmtTime(nextUp.start)}` : "Nothing booked from today."} · {shown.length} {shown.length === 1 ? "booking" : "bookings"}

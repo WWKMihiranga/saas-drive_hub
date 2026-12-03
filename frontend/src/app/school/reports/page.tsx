@@ -253,7 +253,7 @@ function ReportsPage() {
                           {c.category ? (
                             <CategoryIconTile category={c.category} className="size-7 rounded-lg" />
                           ) : (
-                            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-base-200">
+                            <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-base-200 dark:bg-base-300">
                               <Ellipsis className="size-4" aria-hidden />
                             </span>
                           )}
@@ -302,7 +302,7 @@ function ReportsPage() {
                     hint: x.pkg.transmission === "auto" ? "auto" : "manual",
                     value: x.value,
                     icon: (
-                      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-base-200">
+                      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-base-200 dark:bg-base-300">
                         <CategoryIcon code={categoriesOf(x.pkg)[0]} className="size-4" />
                       </span>
                     ),
@@ -323,7 +323,7 @@ function ReportsPage() {
                       hint: `${x.share}%`,
                       value: x.value,
                       icon: (
-                        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-base-200">
+                        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-base-200 dark:bg-base-300">
                           <Icon className="size-4" aria-hidden />
                         </span>
                       ),
@@ -345,7 +345,7 @@ function ReportsPage() {
                         hint: `${x.count} instalment${x.count === 1 ? "" : "s"}`,
                         value: x.value,
                         icon: (
-                          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-base-200">
+                          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-base-200 dark:bg-base-300">
                             <Icon className="size-4" aria-hidden />
                           </span>
                         ),
@@ -478,7 +478,7 @@ function ReportsPage() {
                     hint: x.pkg.transmission === "auto" ? "auto" : "manual",
                     value: x.value,
                     icon: (
-                      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-base-200">
+                      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-base-200 dark:bg-base-300">
                         <CategoryIcon code={categoriesOf(x.pkg)[0]} className="size-4" />
                       </span>
                     ),

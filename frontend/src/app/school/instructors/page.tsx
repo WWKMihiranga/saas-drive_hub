@@ -123,7 +123,7 @@ export default function InstructorsPage() {
                   </dt>
                   <dd className="flex flex-wrap gap-1.5">
                     {i.classes.map((c) => (
-                      <span key={c} className="rounded-full bg-base-200 px-2.5 py-0.5 text-xs font-medium">
+                      <span key={c} className="rounded-full bg-base-200 dark:bg-base-300 px-2.5 py-0.5 text-xs font-medium">
                         {CLASS_LABEL[c]}
                       </span>
                     ))}

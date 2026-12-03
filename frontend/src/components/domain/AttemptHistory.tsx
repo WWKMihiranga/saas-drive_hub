@@ -16,7 +16,7 @@ export function AttemptHistory({ enrolment, className }: { enrolment: Pick<Enrol
         if (it.kind === "reapply")
           return (
             <li key={`r${it.i}`} className="flex items-center gap-3 rounded-xl border border-dashed border-base-300 px-3 py-2.5 text-sm">
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-base-200">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-base-200 dark:bg-base-300">
                 <RotateCcw className="size-4" aria-hidden />
               </span>
               <span className="min-w-0 flex-1">

@@ -137,7 +137,7 @@ export default function SchoolDashboard() {
       {/* ------------------------------ This month ------------------------------ */}
       <section aria-label="This month">
         {/* The month's money, and how it's tracking against last month day by day */}
-        <div className="on-band relative isolate overflow-hidden rounded-[1.25rem] bg-[#161a2b] p-5 text-white dark:shadow-card sm:p-8 lg:p-10">
+        <div className="on-band relative isolate overflow-hidden rounded-[1.25rem] bg-band p-5 text-white dark:ring-1 dark:ring-white/10 sm:p-8 lg:p-10">
           <span className="pointer-events-none absolute -right-20 -top-24 -z-10 size-64 rounded-full border-[20px] border-primary/25 sm:border-primary/50" aria-hidden />
           <div className="grid gap-7 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center lg:gap-12">
             <div className="min-w-0">
@@ -289,7 +289,7 @@ export default function SchoolDashboard() {
                     const Icon = a.kind === "cash" ? BookOpenText : Landmark;
                     return (
                       <li key={a.id} className="max-w-full">
-                        <Link href={`/school/cashbook/?account=${a.id}`} className="inline-flex h-9 max-w-full items-center gap-2 rounded-full bg-base-200 px-3.5 text-xs transition-colors hover:bg-base-300">
+                        <Link href={`/school/cashbook/?account=${a.id}`} className="inline-flex h-9 max-w-full items-center gap-2 rounded-full bg-base-200 dark:bg-base-300 px-3.5 text-xs transition-colors hover:bg-base-300 dark:hover:bg-[#30364f]">
                           <Icon className="size-3.5 shrink-0" aria-hidden />
                           <span className="truncate text-muted">{a.kind === "cash" ? "Cash book" : accountName(a)}</span>
                           <span className={cn("font-semibold tnum", balances[a.id] < 0 && "text-error")}>{signed(balances[a.id])}</span>
@@ -347,7 +347,7 @@ export default function SchoolDashboard() {
                   hint: `${x.share}%`,
                   value: x.value,
                   icon: (
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-base-200">
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-base-200 dark:bg-base-300">
                       <Icon className="size-4" aria-hidden />
                     </span>
                   ),
@@ -367,7 +367,7 @@ export default function SchoolDashboard() {
                 hint: x.pkg.transmission === "auto" ? "auto" : "manual",
                 value: x.value,
                 icon: (
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-base-200">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-base-200 dark:bg-base-300">
                     <CategoryIcon code={categoriesOf(x.pkg)[0]} className="size-4" />
                   </span>
                 ),
@@ -390,19 +390,21 @@ export default function SchoolDashboard() {
           </Card>
           <div className="flex min-w-0 flex-col gap-5 lg:gap-6">
             <Card roomy title="School at a glance">
+              {/* Each tile shares its row's three tracks (label, number, hint) through subgrid, so a label that
+                  wraps to two lines moves both numbers down together instead of knocking them out of line. */}
               <dl className="grid grid-cols-2 gap-3">
                 {glance.map(({ icon: Icon, label, value, hint, warn }) => (
-                  <div key={label} className="min-w-0 rounded-xl bg-base-200 p-3.5">
-                    <dt className="flex items-start gap-1.5 text-xs leading-tight text-muted">
-                      <Icon className="size-3.5 shrink-0" aria-hidden />
+                  <div key={label} className="row-span-3 grid min-w-0 grid-rows-subgrid gap-y-2 rounded-xl bg-base-200 p-4">
+                    <dt className="flex items-start gap-1.5 text-xs leading-snug text-muted">
+                      <Icon className="mt-px size-3.5 shrink-0" aria-hidden />
                       <span>{label}</span>
                     </dt>
-                    <dd className="mt-2 font-heading text-xl font-bold leading-none tnum">{value}</dd>
-                    <dd className={cn("mt-2 text-xs leading-tight", warn ? "font-semibold text-error" : "text-muted")}>{hint}</dd>
+                    <dd className="self-end font-heading text-2xl font-bold leading-none tnum">{value}</dd>
+                    <dd className={cn("text-xs leading-snug", warn ? "font-semibold text-error" : "text-muted")}>{hint}</dd>
                   </div>
                 ))}
-                <div className="col-span-2 rounded-xl bg-base-200 p-3.5">
-                  <div className="flex items-baseline justify-between gap-3">
+                <div className="col-span-2 rounded-xl bg-base-200 p-4">
+                  <div className="flex items-center justify-between gap-3">
                     <dt className="flex items-center gap-1.5 text-xs text-muted">
                       <UserPlus className="size-3.5 shrink-0" aria-hidden /> Novice intake this month
                     </dt>
@@ -410,7 +412,7 @@ export default function SchoolDashboard() {
                       {intake} <span className="font-normal text-muted">of {cap}</span>
                     </dd>
                   </div>
-                  <dd className="mt-2.5 h-2 overflow-hidden rounded-full bg-base-300" role="progressbar" aria-valuenow={intake} aria-valuemax={cap} aria-label="Monthly novice intake">
+                  <dd className="mt-3 h-2 overflow-hidden rounded-full bg-base-300" role="progressbar" aria-valuenow={intake} aria-valuemax={cap} aria-label="Monthly novice intake">
                     <span className={cn("block h-full rounded-full transition-[width] duration-700", intake >= 35 ? "bg-warning" : "bg-primary")} style={{ width: `${Math.min(100, (intake / cap) * 100)}%` }} />
                   </dd>
                   <dd className="mt-2 text-xs text-muted">The DMT limit; online enrolment pauses at {cap}.</dd>
@@ -418,22 +420,23 @@ export default function SchoolDashboard() {
               </dl>
             </Card>
             <Card roomy title="Needs attention">
+              {/* Neutral rows: the solid icon carries how urgent it is, never a tint of the same colour behind it */}
               <ul className="space-y-3">
                 {overdue.length > 0 && (
                   <li>
-                    <Link href="/school/payments/" className="flex items-start gap-3 rounded-xl bg-error/10 p-3.5 text-sm hover:bg-error/15">
+                    <Link href="/school/payments/" className="flex items-start gap-3 rounded-xl bg-base-200 p-3.5 text-sm transition-colors hover:bg-base-300">
                       <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-error text-error-content">
                         <AlertTriangle className="size-3.5" aria-hidden />
                       </span>
                       <span>
-                        <span className="font-semibold">{overdue.length} overdue instalments</span> · {rs(overdue.reduce((a, p) => a + p.amount, 0))}
+                        <span className="font-semibold">{overdue.length} overdue {overdue.length === 1 ? "instalment" : "instalments"}</span> · {rs(overdue.reduce((a, p) => a + p.amount, 0))}
                       </span>
                     </Link>
                   </li>
                 )}
                 {docAlerts.map((a) => (
                   <li key={a.id}>
-                    <Link href="/school/vehicles/" className="flex items-start gap-3 rounded-xl bg-warning/10 p-3.5 text-sm hover:bg-warning/15">
+                    <Link href="/school/vehicles/" className="flex items-start gap-3 rounded-xl bg-base-200 p-3.5 text-sm transition-colors hover:bg-base-300">
                       <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-warning text-warning-content">
                         <FileWarning className="size-3.5" aria-hidden />
                       </span>

@@ -82,7 +82,7 @@ function CashBook() {
       <>
         <PageHeader title="Cash book" />
         <div className="card-surface flex flex-col items-center gap-3 px-6 py-12 text-center">
-          <span className="flex size-12 items-center justify-center rounded-2xl bg-base-200">
+          <span className="flex size-12 items-center justify-center rounded-2xl bg-base-200 dark:bg-base-300">
             <Lock className="size-5" aria-hidden />
           </span>
           <p className="font-semibold">Only the owner and accountant see the cash book</p>
@@ -230,7 +230,7 @@ function CashBook() {
           <div id={paged.anchor} className="scroll-mt-24" />
           {view.rows.length === 0 ? (
             <div className="card-surface mt-4 flex flex-col items-center gap-2 px-6 py-12 text-center">
-              <span className="flex size-12 items-center justify-center rounded-2xl bg-base-200">
+              <span className="flex size-12 items-center justify-center rounded-2xl bg-base-200 dark:bg-base-300">
                 <ArrowLeftRight className="size-5" aria-hidden />
               </span>
               <p className="font-semibold">No entries in this period</p>

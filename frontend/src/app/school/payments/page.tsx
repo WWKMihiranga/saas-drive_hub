@@ -40,7 +40,7 @@ function MethodChip({ p }: { p: Payment }) {
   if (p.status !== "paid" && p.status !== "refunded") return <span className="text-muted">—</span>;
   const Icon = METHOD_ICON[p.method];
   return (
-    <span className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full bg-base-200 px-2.5 text-xs font-medium text-base-content">
+    <span className="inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full bg-base-200 dark:bg-base-300 px-2.5 text-xs font-medium text-base-content">
       <Icon className="size-3.5" aria-hidden />
       {METHOD_LABEL[p.method]}
     </span>
@@ -236,7 +236,7 @@ export default function SchoolPayments() {
 
       {rows.length === 0 ? (
         <div className="card-surface mt-3 flex flex-col items-center gap-2 px-6 py-12 text-center">
-          <span className="flex size-12 items-center justify-center rounded-2xl bg-base-200">
+          <span className="flex size-12 items-center justify-center rounded-2xl bg-base-200 dark:bg-base-300">
             <Wallet className="size-5 text-muted" aria-hidden />
           </span>
           <p className="font-semibold">No payments match</p>

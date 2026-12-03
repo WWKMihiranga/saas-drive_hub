@@ -25,7 +25,7 @@ export function VehicleCostsTab() {
   if (!fleet.length)
     return (
       <div className="card-surface flex flex-col items-center gap-2 px-6 py-12 text-center">
-        <span className="flex size-12 items-center justify-center rounded-2xl bg-base-200">
+        <span className="flex size-12 items-center justify-center rounded-2xl bg-base-200 dark:bg-base-300">
           <Car className="size-5" aria-hidden />
         </span>
         <p className="font-semibold">No vehicles yet</p>
@@ -41,7 +41,7 @@ export function VehicleCostsTab() {
           return (
             <section key={v.id} className="card-surface flex min-w-0 flex-col p-5" aria-label={`${v.reg} running costs`}>
               <div className="flex items-start gap-3">
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-base-200">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-base-200 dark:bg-base-300">
                   <ClassIcon cls={v.cls} className="size-5" />
                 </span>
                 <div className="min-w-0 flex-1">

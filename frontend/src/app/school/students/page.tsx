@@ -82,7 +82,7 @@ export default function StudentsPage() {
                   {packageTitle(p)} · {p.transmission}
                 </td>
                 <td className="px-4 py-3">
-                  <span className="whitespace-nowrap rounded-full bg-base-200 px-2.5 py-1 text-xs font-medium">{t(`stage.${e.stage}` as I18nKey)}</span>
+                  <span className="whitespace-nowrap rounded-full bg-base-200 dark:bg-base-300 px-2.5 py-1 text-xs font-medium">{t(`stage.${e.stage}` as I18nKey)}</span>
                 </td>
                 <td className="hidden px-4 py-3 lg:table-cell">{e.permitDate ? <ReadinessBadge skills={e.skills} licensed={e.stage === "licensed"} /> : <span className="text-xs text-muted">—</span>}</td>
                 <td className={cn("px-4 py-3 text-right font-semibold tnum", balance(e) > 0 && data.payments.some((x) => x.enrolmentId === e.id && x.status === "overdue") && "text-error")}>{rs(balance(e))}</td>

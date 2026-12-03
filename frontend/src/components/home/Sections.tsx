@@ -223,11 +223,11 @@ export function JourneyPreview() {
         </Reveal>
         <Reveal delay={120} className="flex justify-center">
           {/* phone frame built in HTML, not an image */}
-          <div className="w-[19rem] rounded-[2.6rem] border-[10px] border-[#161a2b] bg-base-100 p-4 shadow-float sm:w-[21rem]">
+          <div className="w-[19rem] rounded-[2.6rem] border-[10px] border-band bg-base-100 p-4 shadow-float sm:w-[21rem]">
             <div className="mx-auto mb-4 h-1.5 w-20 rounded-full bg-base-300" aria-hidden />
             <p className="text-xs text-muted">{t("student.hello")},</p>
             <p className="font-heading text-xl font-extrabold">Dilini</p>
-            <div className="mt-4 rounded-2xl bg-[#161a2b] p-4 text-white">
+            <div className="mt-4 rounded-2xl bg-band p-4 text-white">
               <p className="t-eyebrow text-primary">{t("student.next")}</p>
               <p className="mt-1 font-semibold">Car lesson · Tomorrow 7.30 am</p>
               <p className="text-sm text-white/70">Chandani P. · Toyota Vitz (auto)</p>

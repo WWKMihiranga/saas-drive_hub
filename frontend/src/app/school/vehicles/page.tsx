@@ -45,7 +45,7 @@ export default function VehiclesPage() {
       />
       {vehicles.length === 0 && (
         <Card className="flex flex-col items-center gap-3 py-12 text-center">
-          <span className="flex size-12 items-center justify-center rounded-2xl bg-base-200">
+          <span className="flex size-12 items-center justify-center rounded-2xl bg-base-200 dark:bg-base-300">
             <Car className="size-6" aria-hidden />
           </span>
           <p className="font-semibold">No vehicles yet</p>
@@ -66,7 +66,7 @@ export default function VehiclesPage() {
           return (
             <Card key={v.id} className={cn(v.status === "maintenance" && "shadow-card ring-2 ring-warning/50")}>
               <div className="flex flex-wrap items-start gap-3">
-                <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-base-200">
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-base-200 dark:bg-base-300">
                   <ClassIcon cls={v.cls} className="size-6" />
                 </span>
                 <div className="min-w-[8.5rem] flex-1">

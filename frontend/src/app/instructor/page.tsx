@@ -66,7 +66,7 @@ export default function InstructorToday() {
                   {ev.focus && ev.focus.length > 0 && (
                     <div className="mt-3 flex flex-wrap gap-1.5">
                       {ev.focus.map((f) => (
-                        <span key={f} className="rounded-full bg-base-200 px-2.5 py-1 text-xs">
+                        <span key={f} className="rounded-full bg-base-200 dark:bg-base-300 px-2.5 py-1 text-xs">
                           {SKILL_LABEL[f]}
                         </span>
                       ))}

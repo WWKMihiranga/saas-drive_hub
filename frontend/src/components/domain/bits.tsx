@@ -82,14 +82,14 @@ export function SchoolCard({ school, n, active, onHover, cls }: { school: School
             {/* inline, so it stays right after the name even when the name wraps */}
             {school.verified && <BadgeCheck className="ml-1.5 inline-block size-4 -translate-y-px align-middle text-success" aria-label={t("common.verified")} />}
           </h3>
-          <p className="mt-0.5 flex items-center gap-1 text-sm text-muted">
+          <p className="mt-1 flex items-center gap-1 text-sm text-muted">
             <MapPin className="size-3.5 shrink-0" aria-hidden />
             <span className="truncate">
               {school.town}
               {school.district !== school.town && `, ${school.district}`}
             </span>
           </p>
-          <p className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-0.5 text-sm">
+          <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm">
             <span className="inline-flex items-center gap-1 font-semibold">
               <Star className="size-3.5 fill-primary text-primary" aria-hidden /> {school.rating.toFixed(1)}
               <span className="font-normal text-muted">({school.reviewCount})</span>
@@ -97,25 +97,26 @@ export function SchoolCard({ school, n, active, onHover, cls }: { school: School
             <span className="whitespace-nowrap">
               <span className="font-semibold">{school.passRate}%</span> <span className="text-muted">pass first try</span>
             </span>
+            {/* A fact about the school, so it sits with the others rather than among the vehicle classes */}
+            {school.femaleInstructors && (
+              <span className="inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-full bg-base-200 px-2 text-xs font-medium dark:bg-base-300">
+                <Venus className="size-3.5 text-accent-text" aria-hidden /> Female instructors
+              </span>
+            )}
           </p>
         </div>
       </div>
 
       {/* What they teach | price and next step. Price shows at every width (phones included). */}
-      <div className="mt-4 flex items-end justify-between gap-3 border-t border-base-300 pt-3">
+      <div className="mt-4 flex items-center justify-between gap-3 border-t border-base-300 pt-4">
         <ul className="flex min-w-0 flex-wrap items-center gap-1.5" aria-label="Teaches">
           {school.classes.map((c) => (
-            <li key={c} title={t(`class.${c}` as I18nKey)} className="inline-flex h-7 items-center gap-1 rounded-full bg-base-200 px-2 text-xs font-medium">
-              <ClassIcon cls={c} className="size-3.5" />
+            <li key={c} title={t(`class.${c}` as I18nKey)} className="inline-flex h-8 min-w-8 items-center justify-center gap-1 rounded-full bg-base-200 px-2 text-xs font-medium dark:bg-base-300">
+              <ClassIcon cls={c} className="size-4" />
               {/* narrow cards: icon only (label still read out); wider cards: icon + label */}
               <span className="sr-only @[26rem]:not-sr-only">{t(`class.${c}` as I18nKey)}</span>
             </li>
           ))}
-          {school.femaleInstructors && (
-            <li className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-primary px-2 text-xs font-medium text-primary-content">
-              <Venus className="size-3.5" aria-hidden /> Female instructors
-            </li>
-          )}
         </ul>
         <div className="flex shrink-0 items-center gap-2.5">
           <div className="text-right leading-tight">

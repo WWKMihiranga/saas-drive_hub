@@ -95,7 +95,7 @@ export function SalariesTab() {
                 <Check className="size-3.5" aria-hidden /> Paid {day(run.paidOn)} · {EXPENSE_METHOD_LABEL[run.method]}
               </span>
             ) : (
-              <span className="inline-flex h-8 items-center rounded-full bg-base-200 px-3 text-xs font-semibold text-base-content">{current ? "Month in progress" : "Not recorded yet"}</span>
+              <span className="inline-flex h-8 items-center rounded-full bg-base-200 dark:bg-base-300 px-3 text-xs font-semibold text-base-content">{current ? "Month in progress" : "Not recorded yet"}</span>
             ))}
         </div>
         <div className="grid grid-cols-2 gap-2 sm:flex">
@@ -162,7 +162,7 @@ export function SalariesTab() {
 
           {sheet.lines.length === 0 ? (
             <div className="card-surface mt-4 flex flex-col items-center gap-2 px-6 py-12 text-center">
-              <span className="flex size-12 items-center justify-center rounded-2xl bg-base-200">
+              <span className="flex size-12 items-center justify-center rounded-2xl bg-base-200 dark:bg-base-300">
                 <Users className="size-5" aria-hidden />
               </span>
               <p className="font-semibold">No one on the payroll yet</p>

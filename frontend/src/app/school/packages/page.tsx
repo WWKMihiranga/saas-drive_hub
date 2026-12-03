@@ -33,7 +33,7 @@ export default function PackagesPage() {
       />
       {packages.length === 0 && (
         <Card className="flex flex-col items-center gap-3 py-12 text-center">
-          <span className="flex size-12 items-center justify-center rounded-2xl bg-base-200">
+          <span className="flex size-12 items-center justify-center rounded-2xl bg-base-200 dark:bg-base-300">
             <ClipboardList className="size-6" aria-hidden />
           </span>
           <p className="font-semibold">No packages yet</p>

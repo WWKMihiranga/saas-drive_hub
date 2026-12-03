@@ -81,7 +81,7 @@ export function PackageCard({
         <div className="absolute -left-10 -top-24 size-72 rounded-full dark:hidden" style={{ background: `oklch(0.9 0.08 ${hue})` }} aria-hidden />
         <div className="absolute -left-10 -top-24 hidden size-72 rounded-full dark:block" style={{ background: `oklch(0.36 0.07 ${hue})` }} aria-hidden />
         <div className="relative flex items-start justify-between gap-3">
-          {pkg.popular ? <span className="rounded-[4px] bg-[#161a2b] px-2 py-0.5 text-[0.65rem] font-bold uppercase tracking-wider text-primary">Most chosen</span> : <span aria-hidden />}
+          {pkg.popular ? <span className="rounded-[4px] bg-band px-2 py-0.5 text-[0.65rem] font-bold uppercase tracking-wider text-primary">Most chosen</span> : <span aria-hidden />}
           {/* Heavy courses show what they are (lorry, bus) rather than a generic heavy vehicle */}
           {isHeavy(pkg) ? (
             <CategoryIcon code={categoriesOf(pkg).find((c) => HEAVY.includes(c)) ?? "C1"} className="size-14 shrink-0 text-[#161a2b]/80 @[17rem]:size-16 dark:text-white/80" />

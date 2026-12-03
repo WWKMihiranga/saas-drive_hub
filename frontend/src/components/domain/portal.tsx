@@ -137,7 +137,7 @@ export function eventStyle(type: EventType): React.CSSProperties {
   return { "--ev": c.light, "--ev-dark": c.dark } as React.CSSProperties;
 }
 
-/** Event row: tinted fill + 3px left border + icon + label (colour never the only cue). */
+/** Event row: neutral fill + 3px coloured left border + coloured icon chip + label (colour never the only cue). */
 export function EventRow({ ev, sub, right, onClick, showDay }: { ev: CalEvent; sub?: string; right?: React.ReactNode; onClick?: () => void; showDay?: boolean }) {
   const Tag = onClick ? "button" : "div";
   return (
@@ -145,7 +145,7 @@ export function EventRow({ ev, sub, right, onClick, showDay }: { ev: CalEvent; s
       onClick={onClick}
       style={eventStyle(ev.type)}
       className={cn(
-        "ev-tint flex w-full items-center gap-3 rounded-xl border-l-[3px] p-3 text-left",
+        "ev-row flex w-full items-center gap-3 rounded-xl border-l-[3px] p-3 text-left",
         onClick && "transition-transform active:scale-[0.99]",
         ev.status === "completed" && "opacity-70",
         ev.status === "no_show" && "opacity-60",

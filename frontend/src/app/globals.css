@@ -103,7 +103,8 @@
   --muted-fg: #a3a9bc;
   --input-border: #767e9c;
   --ink: #e8eaf0;
-  --band: #161a2b;
+  /* Navy highlight surfaces (hero bands, the enrol step bar) lift to slate, so they still stand out on dark cards and pages. */
+  --band: #2c3352;
   --band-fg: #e8eaf0;
   --accent-text: #ff8a3d;
   --shadow-card: 0 0 0 1px #262b40;
@@ -614,18 +615,8 @@ input.input[type="month"]::-webkit-date-and-time-value {
   background: color-mix(in oklab, var(--ev) 12%, var(--color-base-100));
   border-color: var(--ev);
 }
-/* An icon never sits on a tint of its own colour: on the tinted card it takes the text colour
-   (the coloured left border carries the type), or it gets a solid chip of the event colour (.ev-chip). */
 .ev-tint .ev-icon {
   color: var(--color-base-content);
-}
-.ev-chip {
-  background: var(--ev);
-  color: #ffffff;
-}
-.ev-chip .ev-icon,
-.ev-tint .ev-chip .ev-icon {
-  color: inherit;
 }
 [data-theme="drivehub-dark"] .ev-tint {
   background: color-mix(in oklab, var(--ev-dark) 16%, var(--color-base-100));
@@ -634,15 +625,42 @@ input.input[type="month"]::-webkit-date-and-time-value {
 [data-theme="drivehub-dark"] .ev-tint .ev-icon {
   color: var(--color-base-content);
 }
+/* List rows (EventRow): the type's colour lives in the icon chip, so the row itself stays neutral and only
+   keeps the coloured left edge. A coloured chip never sits on a tint of its own colour. */
+.ev-row {
+  background: var(--color-base-200);
+  border-color: var(--ev);
+}
+.ev-chip {
+  background: var(--ev);
+  color: #fff;
+}
+.ev-chip .ev-icon {
+  color: inherit;
+}
+[data-theme="drivehub-dark"] .ev-row {
+  background: color-mix(in oklab, var(--color-base-content) 5%, var(--color-base-100));
+  border-color: var(--ev-dark);
+}
 [data-theme="drivehub-dark"] .ev-chip {
   background: var(--ev-dark);
   color: #0e111b;
 }
-[data-theme="drivehub-dark"] .ev-tint .ev-chip .ev-icon {
-  color: inherit;
-}
 .ev-legend .ev-icon { color: var(--ev); }
 [data-theme="drivehub-dark"] .ev-legend .ev-icon { color: var(--ev-dark); }
+
+/* Dark mode: the secondary button is the navy highlight, so it takes the band slate with a faint edge instead of
+   sinking into the card (FlyonUI's dark secondary is almost the card colour). */
+[data-theme="drivehub-dark"] .btn-secondary {
+  --btn-color: var(--band);
+  --btn-fg: var(--band-fg);
+  background-color: var(--band);
+  border-color: rgb(255 255 255 / 0.15);
+  color: var(--band-fg);
+}
+[data-theme="drivehub-dark"] .btn-secondary:hover {
+  background-color: #363e62;
+}
 
 /* Neutral buttons on surface colour: FlyonUI's default .btn foreground is light */
 .btn.bg-base-100,

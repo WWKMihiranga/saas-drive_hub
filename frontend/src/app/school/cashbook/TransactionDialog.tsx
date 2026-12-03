@@ -172,7 +172,7 @@ export function TransactionDialog({ open, onClose, account, balances }: { open: 
         )}
         {from && amount > 0 && after < 0 && (
           <p className="flex items-start gap-2.5 rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
-            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+            <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
             <span>
               This takes {accountName(from)} below zero ({rs(balances[from.id] ?? 0)} now). Check the amount, or record the money coming in first.
             </span>

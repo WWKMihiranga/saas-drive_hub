@@ -23,7 +23,7 @@ export function FailDetailsForm({ enrolment, test, on, value, onChange }: { enro
     <div className="space-y-5">
       {last ? (
         <p className="flex items-start gap-2.5 rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-base-content">
-          <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+          <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
           <span>
             <span className="font-semibold">Last attempt on this application</span> (attempt {fails} of {before.allowed}). For another {test === "written" ? "written test" : "trial"}, the student needs a new DMT application.
           </span>

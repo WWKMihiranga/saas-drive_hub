@@ -194,7 +194,7 @@ export function SchoolProfile({ data, reviews }: { data: SchoolProfileData; revi
                 </div>
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   {ins.classes.map((c) => (
-                    <span key={c} className="rounded-full bg-base-200 px-2 py-0.5 text-xs font-medium">
+                    <span key={c} className="rounded-full bg-base-200 dark:bg-base-300 px-2 py-0.5 text-xs font-medium">
                       {t(`class.${c}` as I18nKey)}
                     </span>
                   ))}
@@ -260,7 +260,7 @@ export function SchoolProfile({ data, reviews }: { data: SchoolProfileData; revi
                           <p className="truncate text-sm font-semibold">{r.author}</p>
                           <p className="truncate text-xs text-muted">{r.town}</p>
                         </div>
-                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-base-200 px-2.5 py-1 text-xs font-medium">
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-base-200 dark:bg-base-300 px-2.5 py-1 text-xs font-medium">
                           <ClassIcon cls={r.cls} className="size-3.5" /> {t(`class.${r.cls}` as I18nKey)}
                         </span>
                       </div>

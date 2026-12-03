@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { cn } from "@/lib/format";
 
@@ -21,7 +21,28 @@ export function Menu({
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const id = useId();
+  // Keep the open menu inside the screen: anchored to one edge of its button, it can run off the other
+  // side when the button sits near a screen edge (an "end"-aligned Export button at the left on a phone).
+  useLayoutEffect(() => {
+    const el = menuRef.current;
+    if (!open || !el) return;
+    const fit = () => {
+      el.style.translate = "";
+      const r = el.getBoundingClientRect();
+      const b = ref.current!.getBoundingClientRect();
+      const gap = 8;
+      const vw = document.documentElement.clientWidth;
+      // Off one side: flip to the button's other edge, then nudge in if it still doesn't fit.
+      const left = r.left < gap ? Math.max(gap, Math.min(b.left, vw - gap - r.width)) : r.right > vw - gap ? Math.max(gap, Math.min(b.right - r.width, vw - gap - r.width)) : r.left;
+      const dx = left - r.left;
+      if (dx) el.style.translate = `${Math.round(dx)}px 0`;
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const onDoc = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
@@ -48,6 +69,7 @@ export function Menu({
       </button>
       {open && (
         <div
+          ref={menuRef}
           id={id}
           role="menu"
           className={cn(

@@ -199,7 +199,7 @@ export function ExpensesTab() {
 
       {rows.length === 0 ? (
         <div className="card-surface mt-3 flex flex-col items-center gap-2 px-6 py-12 text-center">
-          <span className="flex size-12 items-center justify-center rounded-2xl bg-base-200">
+          <span className="flex size-12 items-center justify-center rounded-2xl bg-base-200 dark:bg-base-300">
             <ReceiptText className="size-5" aria-hidden />
           </span>
           <p className="font-semibold">{all.length ? "No expenses match" : "No expenses yet"}</p>
