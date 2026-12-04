@@ -404,7 +404,7 @@ export function EnrolFlow({ school, packages }: { school: School; packages: Pack
             >
               {packages.map((p) => (
                 <div key={p.id} className="flex w-[85%] shrink-0 snap-start sm:w-auto">
-                  <PackageCard pkg={p} hue={school.hue} selected={p.id === pkgId} onSelect={() => setPkgId(p.id)} />
+                  <PackageCard pkg={p} selected={p.id === pkgId} onSelect={() => setPkgId(p.id)} />
                 </div>
               ))}
             </div>
@@ -657,7 +657,7 @@ export function EnrolFlow({ school, packages }: { school: School; packages: Pack
                 Change
               </button>
             </div>
-            <PackageCard pkg={pkg} hue={school.hue} />
+            <PackageCard pkg={pkg} />
           </aside>
         )}
       </div>

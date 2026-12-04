@@ -8,8 +8,34 @@ import { CATEGORY_LABEL, describe } from "./expenses";
 import type { ExportTable } from "./export";
 import type { Expense, MoneyAccount, MoneyTransfer, Payment, TransferInput, TransferKind, Vehicle } from "./types";
 
-/** The fee for a transfer between two different banks, logged as its own bank-charges expense. */
+/** The usual inter-bank (CEFTS) fee. The school can enter its bank's actual charge on each transfer. */
 export const INTERBANK_FEE = 25;
+/** The most a fee can be (the API's limit). */
+export const MAX_FEE = 10_000;
+
+/** The fee to suggest: the school's most recent inter-bank fee, so a bank's new charge carries forward. */
+export function lastFee(expenses: Pick<Expense, "date" | "amount" | "transferId" | "parentExpenseId">[] | undefined): number {
+  const fees = (expenses ?? []).filter((e) => e.transferId || e.parentExpenseId);
+  return fees.length ? fees.reduce((a, b) => (b.date > a.date ? b : a)).amount : INTERBANK_FEE;
+}
+
+/** A fee amount the API accepts: more than 0, up to Rs 10,000, in cents. */
+export const feeOk = (fee: number) => fee > 0 && fee <= MAX_FEE && Math.round(fee * 100) === fee * 100;
+
+/** Common reasons for each kind of transaction ("Record transaction" note); "Other" lets the user type their own. */
+export const TRANSFER_REASONS: Record<TransferKind, string[]> = {
+  deposit: ["Day's cash collections banked", "Cash float returned to the bank", "Moved between our own accounts", "Cheque deposited"],
+  withdrawal: ["Petty cash for the office", "Cash for fuel", "Cash for vehicle repairs", "Cash for salaries", "Moved between our own accounts"],
+  other: ["Owner's capital", "Loan received", "Refund from a supplier", "Bank interest", "Grant or subsidy"],
+};
+export const OTHER_REASON = "other";
+
+/** The note saved with a transaction: the chosen reason, with any extra detail after it; "Other": what was typed. */
+export function transferNote(reason: string, text: string): string {
+  const t = text.replace(/\s+/g, " ").trim();
+  if (!reason || reason === OTHER_REASON) return t;
+  return t ? `${reason}: ${t}` : reason;
+}
 
 /** Banks a Sri Lankan school is likely to use (the account dialog's list; any name can be typed too). */
 export const SL_BANKS = [
@@ -194,10 +220,11 @@ export function checkTransfer(t: TransferInput, accounts: MoneyAccount[], today 
 
 /** The transfer and, between two different banks, its separate fee expense (as the API stores them). */
 export function transferOf(input: TransferInput, accounts: MoneyAccount[], id: string, feeId: string): { transfer: MoneyTransfer; fee?: Expense } {
-  const interbank = input.interbank && feeApplies(input, accounts);
-  const transfer: MoneyTransfer = { ...input, id, note: input.note.replace(/\s+/g, " ").trim(), fromAccountId: input.kind === "other" ? undefined : input.fromAccountId, interbank };
+  const { fee: amount, ...move } = input;
+  const interbank = move.interbank && feeApplies(move, accounts);
+  const transfer: MoneyTransfer = { ...move, id, note: move.note.replace(/\s+/g, " ").trim(), fromAccountId: move.kind === "other" ? undefined : move.fromAccountId, interbank };
   if (!interbank) return { transfer };
-  return { transfer, fee: { id: feeId, category: "bank_charges", amount: INTERBANK_FEE, date: input.date, method: "bank", accountId: input.fromAccountId, transferId: id, note: `Inter-bank transfer fee: ${transfer.note}` } };
+  return { transfer, fee: { id: feeId, category: "bank_charges", amount: amount ?? INTERBANK_FEE, date: input.date, method: "bank", accountId: input.fromAccountId, transferId: id, note: `Inter-bank transfer fee: ${transfer.note}` } };
 }
 
 /* ------------------------------ Export ------------------------------ */

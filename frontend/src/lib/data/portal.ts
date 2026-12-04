@@ -166,7 +166,7 @@ export function apiActions(set: Set, get: Get) {
     },
     async saveExpense(input: ExpenseInput, expenseId?: string): Promise<Expense> {
       const path = expenseId ? `/schools/${school()}/expenses/${expenseId}` : `/schools/${school()}/expenses`;
-      const e = await apiFetch<Expense>(path, { method: expenseId ? "PUT" : "POST", body: JSON.stringify(cleanExpense(input)) });
+      const e = await apiFetch<Expense>(path, { method: expenseId ? "PUT" : "POST", body: JSON.stringify({ ...cleanExpense(input), fee: input.interbank ? input.fee : undefined }) });
       await reload();
       return e;
     },

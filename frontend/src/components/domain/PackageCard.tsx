@@ -20,7 +20,6 @@ const TABS = [
  */
 export function PackageCard({
   pkg,
-  hue,
   onEnrol,
   onSelect,
   name = "package",
@@ -28,7 +27,6 @@ export function PackageCard({
   cta = "Enrol",
 }: {
   pkg: Package;
-  hue: number;
   onEnrol?: () => void;
   onSelect?: () => void;
   name?: string;
@@ -77,16 +75,15 @@ export function PackageCard({
       )}
       {/* Flow layout (not absolute corners) so long class names like "Three-wheeler" never run under the icon. */}
       <div className="@container relative flex h-44 flex-col justify-between gap-2 overflow-hidden p-5">
-        {/* The school's colour: a light tint behind navy text, a deep tint behind light text in dark mode */}
-        <div className="absolute -left-10 -top-24 size-72 rounded-full dark:hidden" style={{ background: `oklch(0.9 0.08 ${hue})` }} aria-hidden />
-        <div className="absolute -left-10 -top-24 hidden size-72 rounded-full dark:block" style={{ background: `oklch(0.36 0.07 ${hue})` }} aria-hidden />
+        {/* Brand tint: soft amber behind navy (light), the slate band behind light text and a yellow icon (dark). */}
+        <div className="absolute -left-10 -top-24 size-72 rounded-full bg-pkg-tint" aria-hidden />
         <div className="relative flex items-start justify-between gap-3">
-          {pkg.popular ? <span className="rounded-[4px] bg-band px-2 py-0.5 text-[0.65rem] font-bold uppercase tracking-wider text-primary">Most chosen</span> : <span aria-hidden />}
+          {pkg.popular ? <span className="rounded-[4px] bg-[#161a2b] px-2 py-0.5 text-[0.65rem] font-bold uppercase tracking-wider text-primary dark:bg-primary dark:text-[#0e111b]">Most chosen</span> : <span aria-hidden />}
           {/* Heavy courses show what they are (lorry, bus) rather than a generic heavy vehicle */}
           {isHeavy(pkg) ? (
-            <CategoryIcon code={categoriesOf(pkg).find((c) => HEAVY.includes(c)) ?? "C1"} className="size-14 shrink-0 text-[#161a2b]/80 @[17rem]:size-16 dark:text-white/80" />
+            <CategoryIcon code={categoriesOf(pkg).find((c) => HEAVY.includes(c)) ?? "C1"} className="size-14 shrink-0 text-pkg-ink @[17rem]:size-16" />
           ) : (
-            <ClassIcon cls={pkg.cls} className="size-14 shrink-0 text-[#161a2b]/80 @[17rem]:size-16 dark:text-white/80" />
+            <ClassIcon cls={pkg.cls} className="size-14 shrink-0 text-pkg-ink @[17rem]:size-16" />
           )}
         </div>
         <div className="relative min-w-0">
@@ -114,10 +111,9 @@ export function PackageCard({
               title={tb.label}
               className={cn(
                 "flex size-11 items-center justify-center rounded-full border transition-colors",
-                tab === tb.key ? "border-transparent text-[#161a2b]" : "border-base-300 text-muted hover:text-base-content",
+                tab === tb.key ? "border-transparent bg-pkg-on text-pkg-on-ink" : "border-base-300 text-muted hover:text-base-content",
               )}
-              style={tab === tb.key ? { background: `oklch(0.9 0.08 ${hue})` } : undefined}
-            >
+                          >
               <tb.icon className="size-[1.1rem]" aria-hidden />
               <span className="sr-only">{tb.label}</span>
             </button>

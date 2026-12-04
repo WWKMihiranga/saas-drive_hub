@@ -119,7 +119,7 @@ export function PackageDialog({ open, onClose, pkg }: { open: boolean; onClose: 
         <div className="hidden md:block">
           <p className="t-eyebrow mb-2 text-muted">Preview</p>
           <div className="pointer-events-none" aria-hidden>
-            <PackageCard pkg={preview} hue={school.hue} />
+            <PackageCard pkg={preview} />
           </div>
         </div>
       </div>

@@ -38,16 +38,39 @@ export function LocaleSwitcher({ compact }: { compact?: boolean }) {
 
 const THEME_ICON = { system: Laptop, light: Sun, dark: Moon };
 const THEME_LABEL = { system: "Match my device", light: "Light", dark: "Dark" };
+/** The desktop theme button's rotation: device, then light, then dark, then back to device. */
+const THEME_NEXT: Record<ThemePref, ThemePref> = { system: "light", light: "dark", dark: "system" };
 
 /**
- * Header theme switch: three icons in one pill, the current one raised.
- * One tap, no dropdown; same raised-segment style as the vehicle picker and the mobile menu settings.
+ * Header theme switch. Desktop: a single button that rotates device → light → dark → device.
+ * Tablets: three icons in one pill, the current one raised (same style as the mobile menu settings).
  */
 export function ThemeToggle() {
   const theme = useDemo((s) => s.theme);
   const setTheme = useDemo((s) => s.setTheme);
+  const next = THEME_NEXT[theme];
+  const I = THEME_ICON[theme];
   return (
-    <div role="radiogroup" aria-label="Theme" className="inline-flex h-9 items-center gap-0.5 rounded-full border border-base-300 bg-base-200 p-0.5">
+    <>
+      {/* Desktop: one button that steps through device, light and dark (its icon shows the current one). */}
+      <button
+        type="button"
+        onClick={() => setTheme(next)}
+        aria-label={`Theme: ${THEME_LABEL[theme]}. Switch to ${THEME_LABEL[next].toLowerCase()}`}
+        title={`Theme: ${THEME_LABEL[theme]} (click for ${THEME_LABEL[next].toLowerCase()})`}
+        className="btn btn-text btn-circle hidden size-10 lg:inline-flex"
+      >
+        <I key={theme} className="theme-cycle-icon size-5" aria-hidden />
+      </button>
+      <ThemeSegments theme={theme} setTheme={setTheme} />
+    </>
+  );
+}
+
+/** Tablets: the three icons in one pill, the current one raised. */
+function ThemeSegments({ theme, setTheme }: { theme: ThemePref; setTheme: (t: ThemePref) => void }) {
+  return (
+    <div role="radiogroup" aria-label="Theme" className="inline-flex h-9 items-center gap-0.5 rounded-full border border-base-300 bg-base-200 p-0.5 lg:hidden">
       {(["system", "light", "dark"] as ThemePref[]).map((t) => {
         const I = THEME_ICON[t];
         const on = t === theme;

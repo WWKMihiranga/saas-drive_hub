@@ -158,7 +158,8 @@ export function AppointmentDialog({ open, onClose, enrolmentId, type = "written"
           </Field>
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label={theory ? "Teacher (optional)" : "Instructor going with them (optional)"} id="ap-instructorId">
+          {/* Full width when nothing sits beside it (medical, written test); trials and theory pair it with the vehicle or branch. */}
+          <Field label={theory ? "Teacher (optional)" : "Instructor going with them (optional)"} id="ap-instructorId" className={cn(!theory && f.type !== "trial" && "sm:col-span-2")}>
             <Select
               id="ap-instructorId"
               label={theory ? "Teacher" : "Instructor going with them"}

@@ -11,7 +11,7 @@ import { CATEGORIES, CATEGORY_HINT, CATEGORY_LABEL, EXPENSE_METHOD_LABEL, checkE
 import { useSchoolView } from "@/lib/hooks";
 import { useDemo } from "@/lib/store";
 import { isoDay } from "@/lib/dates";
-import { INTERBANK_FEE, accountName } from "@/lib/cashbook";
+import { MAX_FEE, accountName, feeOk, lastFee } from "@/lib/cashbook";
 import { cn, rs } from "@/lib/format";
 import type { Expense, ExpenseCategory, ExpenseInput, ExpenseMethod } from "@/lib/types";
 
@@ -49,6 +49,10 @@ export function ExpenseDialog({
   const accounts = useDemo((s) => s.data.accounts);
   const banks = (accounts ?? []).filter((a) => a.kind === "bank" && (a.active || a.id === form.accountId));
   const fromBank = banks.find((a) => a.id === form.accountId);
+  // The inter-bank fee: this expense's own when editing, else the school's last one (Rs 25 at first).
+  const expenses = useDemo((s) => s.data.expenses);
+  const [fee, setFee] = useState(() => (expense && expenses?.find((x) => x.parentExpenseId === expense.id)?.amount) || lastFee(expenses));
+  const feeOn = !!fromBank && form.method === "bank" && form.category !== "bank_charges" && !!form.interbank;
 
   const set = <K extends keyof ExpenseInput>(k: K, v: ExpenseInput[K]) => {
     setForm((f) => ({ ...f, [k]: v }));
@@ -59,8 +63,9 @@ export function ExpenseDialog({
   const submit = async () => {
     const problem = checkExpense(form, today);
     if (problem) return setErrors({ [problem.field]: problem.message });
+    if (feeOn && !feeOk(fee)) return setErrors({ fee: `Enter the fee: more than Rs 0, up to ${rs(MAX_FEE)}.` });
     setBusy(true);
-    const ok = await attemptForm(() => save(form, expense?.id), (field, message) => setErrors((e) => ({ ...e, [field]: message })), "Couldn't save the expense");
+    const ok = await attemptForm(() => save({ ...form, fee: feeOn ? fee : undefined }, expense?.id), (field, message) => setErrors((e) => ({ ...e, [field]: message })), "Couldn't save the expense");
     setBusy(false);
     if (!ok) return;
     onClose();
@@ -226,13 +231,32 @@ export function ExpenseDialog({
               </Field>
             )}
             {fromBank && form.method === "bank" && c !== "bank_charges" && (
-              <label className="flex items-start gap-3 rounded-xl bg-base-200 px-4 py-3 text-sm sm:col-span-2">
-                <input type="checkbox" className="checkbox checkbox-primary mt-0.5 size-5" checked={!!form.interbank} onChange={(e) => set("interbank", e.target.checked)} />
-                <span>
-                  <span className="block font-medium">To an account at another bank</span>
-                  <span className="text-muted">Logs a separate Rs {INTERBANK_FEE} inter-bank fee from {accountName(fromBank)}.</span>
-                </span>
-              </label>
+              <div className="space-y-3 rounded-xl bg-base-200 px-4 py-3 text-sm sm:col-span-2">
+                <label className="flex items-start gap-3">
+                  <input type="checkbox" className="checkbox checkbox-primary mt-0.5 size-5" checked={!!form.interbank} onChange={(e) => (set("interbank", e.target.checked), setErrors((x) => ({ ...x, fee: undefined })))} />
+                  <span>
+                    <span className="block font-medium">To an account at another bank</span>
+                    <span className="text-muted">Logs the bank&apos;s inter-bank fee as a separate entry from {accountName(fromBank)}.</span>
+                  </span>
+                </label>
+                {form.interbank && (
+                  <Field required label="Fee (LKR)" id="exp-fee" error={errors.fee} className="pl-8" hint="Change it if your bank charged a different amount.">
+                    <input
+                      id="exp-fee"
+                      type="number"
+                      inputMode="decimal"
+                      min={0}
+                      max={MAX_FEE}
+                      step="0.01"
+                      className="input field-border h-11 w-36 bg-base-100 tnum"
+                      value={Number.isNaN(fee) ? "" : fee}
+                      aria-invalid={!!errors.fee || undefined}
+                      aria-describedby={describedBy("exp-fee", errors.fee)}
+                      onChange={(e) => (setFee(e.target.valueAsNumber), setErrors((x) => ({ ...x, fee: undefined })))}
+                    />
+                  </Field>
+                )}
+              </div>
             )}
             <Field label="Receipt no. (optional)" id="exp-reference" error={errors.reference}>
               <input id="exp-reference" className="input field-border h-12" maxLength={60} value={form.reference ?? ""} onChange={(e) => set("reference", e.target.value)} />

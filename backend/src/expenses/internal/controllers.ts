@@ -21,6 +21,7 @@ const EXPENSE_BODY = {
   note: F.string(),
   accountId: F.uuid(),
   interbank: F.booleanObj(),
+  fee: F.decimal(),
 };
 
 const ACCOUNT_BODY = {
@@ -40,6 +41,7 @@ const TRANSFER_BODY = {
   date: F.localDate(),
   note: F.string(),
   interbank: F.booleanObj(),
+  fee: F.decimal(),
 };
 
 const PAYEE_BODY = {

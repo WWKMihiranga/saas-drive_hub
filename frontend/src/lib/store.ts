@@ -79,7 +79,7 @@ interface Actions {
   recordSalaries: (month: string, paidOn: string, method: ExpenseMethod, accountId?: string) => MaybePromise<SalaryRun>;
   /** Cash book: add (no id) or edit a bank account, or the main cash book's opening balance. */
   saveAccount: (input: MoneyAccountInput, accountId?: string) => MaybePromise<MoneyAccount>;
-  /** "Record transaction": deposit, withdrawal or other; between two banks, the Rs 25 fee is its own expense. */
+  /** "Record transaction": deposit, withdrawal or other; between two banks, the fee is its own expense. */
   recordTransfer: (input: TransferInput) => MaybePromise<MoneyTransfer>;
   deleteTransfer: (transferId: string) => MaybePromise<void>;
   undoSalaries: (runId: string) => MaybePromise<void>;
@@ -267,9 +267,10 @@ export const useDemo = create<State & Actions>()(
         if (old?.salaryRunId) throw new Error("This is part of a salary run. Undo the run on the Salaries tab to change it.");
         if (old?.transferId || old?.parentExpenseId) throw new Error("This inter-bank fee goes with its transaction. Change or delete that instead.");
         const e: Expense = { ...cleanExpense(input), id: old?.id ?? uid("exp") };
-        // The Rs 25 fee follows the expense: removed, and added again if it still applies.
+        // The fee follows the expense: removed, and added again if it still applies (same amount unless a new one is given).
         const rest = (old ? list.map((x) => (x.id === old.id ? e : x)) : [e, ...list]).filter((x) => x.parentExpenseId !== e.id);
-        if (e.interbank) rest.push({ id: uid("exp"), category: "bank_charges", amount: INTERBANK_FEE, date: e.date, method: "bank", accountId: e.accountId, parentExpenseId: e.id, note: `Inter-bank transfer fee: ${e.vendor ?? e.category}` });
+        const was = old ? list.find((x) => x.parentExpenseId === old.id)?.amount : undefined;
+        if (e.interbank) rest.push({ id: uid("exp"), category: "bank_charges", amount: input.fee ?? was ?? INTERBANK_FEE, date: e.date, method: "bank", accountId: e.accountId, parentExpenseId: e.id, note: `Inter-bank transfer fee: ${e.vendor ?? e.category}` });
         const expenses = rest.sort((a, b) => b.date.localeCompare(a.date));
         set({ data: { ...data, expenses } });
         return e;

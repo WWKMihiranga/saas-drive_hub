@@ -235,8 +235,9 @@ export function AppShell({ area, children }: { area: Area; children: React.React
             <Link href="/" className="md:hidden" aria-label="DriveHub LK home">
               <Logo />
             </Link>
+            {/* Desktop: notifications first and the account menu at the far right; phones and tablets keep account, then bell. */}
             <div className="ml-auto flex shrink-0 items-center gap-0.5 min-[380px]:gap-1">
-              <RoleSwitcher />
+              <RoleSwitcher className="lg:order-last" />
               <span className="hidden sm:contents">
                 <LocaleSwitcher compact />
                 <ThemeToggle />
@@ -372,7 +373,7 @@ function NotificationsBell({ area }: { area: Area }) {
   const isNew = (n: Notice) => (open ? fresh.has(n.id) : !n.read);
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="relative lg:order-first">
       <button className="btn btn-text btn-circle relative size-10" aria-label={unread ? `Notifications, ${unread} new` : "Notifications"} aria-expanded={open} aria-haspopup="dialog" onClick={toggle}>
         <Bell className="icon-hover-wiggle size-5" aria-hidden />
         {unread > 0 && <span className="absolute right-2 top-2 size-2 rounded-full bg-accent ring-2 ring-base-100" aria-hidden />}

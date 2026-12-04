@@ -30,7 +30,7 @@ export interface ExpenseView {
   parentExpenseId: string | null;
 }
 
-/** The fee for a transfer between different banks (CEFTS), logged as its own bank-charges expense. */
+/** The usual fee for a transfer between different banks (CEFTS), logged as its own bank-charges expense. The school can enter the bank's actual charge. */
 export const INTERBANK_FEE = 25;
 
 export const TRANSFER_KINDS = ['deposit', 'withdrawal', 'other'] as const;

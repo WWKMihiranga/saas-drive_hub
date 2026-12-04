@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountName, bankToBank, checkTransfer, feeApplies, ledger, ledgerFor, ledgerTable, sameBank, transferFor, transferOf } from "./cashbook";
+import { INTERBANK_FEE, OTHER_REASON, accountName, bankToBank, checkTransfer, feeApplies, feeOk, lastFee, ledger, ledgerFor, ledgerTable, sameBank, transferFor, transferNote, transferOf } from "./cashbook";
 import { buildSeed } from "./seed";
 import { toCsv, toPdf } from "./export";
 import type { Expense, MoneyAccount, MoneyTransfer, Payment } from "./types";
@@ -117,5 +117,30 @@ describe("demo cash book", () => {
       const s = { accounts: seed.accounts!, payments: seed.payments.filter((p) => p.schoolId === "sch-01"), expenses: seed.expenses!, transfers: seed.transfers!, nameOf: () => "x" };
       for (const a of seed.accounts!) expect(Math.min(...ledger(a, s).map((r) => r.balance)), `${a.id} on ${d}`).toBeGreaterThanOrEqual(0);
     }
+  });
+});
+
+describe("transaction reason and fee", () => {
+  it("a listed reason is the note, with any extra detail after it; Other is what was typed", () => {
+    expect(transferNote("Cash for fuel", "")).toBe("Cash for fuel");
+    expect(transferNote("Cheque deposited", "  slip  20431 ")).toBe("Cheque deposited: slip 20431");
+    expect(transferNote(OTHER_REASON, " Sold the old van ")).toBe("Sold the old van");
+    expect(transferNote(OTHER_REASON, "  ")).toBe("");
+  });
+
+  it("the fee suggested is the latest one used, Rs 25 before any", () => {
+    expect(lastFee([])).toBe(INTERBANK_FEE);
+    expect(lastFee([{ date: "2026-11-02", amount: 30, transferId: "t1" }, { date: "2026-11-20", amount: 35, parentExpenseId: "e1" }, { date: "2026-12-01", amount: 999 }])).toBe(35);
+  });
+
+  it("a fee must be over 0, at most Rs 10,000, in cents", () => {
+    expect([25, 32.5, 10000].every(feeOk)).toBe(true);
+    expect([0, -5, 10000.01, 25.555, NaN].some(feeOk)).toBe(false);
+  });
+
+  it("a ticked transfer logs the fee given, and the fee is not kept on the transfer", () => {
+    const { transfer, fee } = transferOf({ kind: "withdrawal", fromAccountId: "boc", toAccountId: "sam", amount: 1000, date: "2026-11-05", note: "x", interbank: true, fee: 40 }, accounts, "t9", "f9");
+    expect(fee?.amount).toBe(40);
+    expect("fee" in transfer).toBe(false);
   });
 });

@@ -95,6 +95,11 @@
   /* Charts: money in (amber) and money out (indigo), validated for colour-blind separation and 3:1 on the card. */
   --viz-in: #c98200;
   --viz-out: #4560c9;
+  /* Package cards: a soft tint of the brand amber behind a navy icon; the chosen info tab uses the same tint. */
+  --pkg-tint: #ffe9a3;
+  --pkg-ink: #161a2b;
+  --pkg-on: #ffe9a3;
+  --pkg-on-ink: #161a2b;
 }
 [data-theme="drivehub-dark"] {
   --viz-in: #c98d1c;
@@ -109,6 +114,11 @@
   --accent-text: #ff8a3d;
   --shadow-card: 0 0 0 1px #262b40;
   --shadow-float: 0 0 0 1px #262b40, 0 24px 48px rgb(0 0 0 / 0.4);
+  /* Dark: the slate band surface with the icon in brand yellow; the chosen tab is solid yellow. */
+  --pkg-tint: #2c3352;
+  --pkg-ink: #ffc233;
+  --pkg-on: #ffc233;
+  --pkg-on-ink: #0e111b;
 }
 
 @theme inline {
@@ -122,6 +132,10 @@
   --color-viz-in: var(--viz-in);
   --color-viz-out: var(--viz-out);
   --color-accent-text: var(--accent-text);
+  --color-pkg-tint: var(--pkg-tint);
+  --color-pkg-ink: var(--pkg-ink);
+  --color-pkg-on: var(--pkg-on);
+  --color-pkg-on-ink: var(--pkg-on-ink);
   --color-field: var(--input-border);
   --shadow-card: var(--shadow-card);
   --shadow-float: var(--shadow-float);
@@ -723,3 +737,8 @@ input.input[type="month"]::-webkit-date-and-time-value {
   --color-base-content: #ffffff;
   --muted-fg: rgb(255 255 255 / 0.62);
 }
+
+/* Desktop theme button: the new mode's icon turns in, so the click reads as a change. */
+.theme-cycle-icon { animation: theme-cycle 0.3s ease-out; }
+@keyframes theme-cycle { from { transform: rotate(-90deg) scale(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .theme-cycle-icon { animation: none; } }

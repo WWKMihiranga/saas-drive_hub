@@ -326,13 +326,14 @@ export interface Expense {
   payeeId?: string;
   /** Paid from this bank account (none: the main cash book). */
   accountId?: string;
-  /** Paid by bank transfer to another bank: the Rs 25 fee is logged as its own expense. */
+  /** Paid by bank transfer to another bank: the fee is logged as its own expense. */
   interbank?: boolean;
-  /** A Rs 25 inter-bank fee: the transaction or expense it came with (changes only with that). */
+  /** An inter-bank fee: the transaction or expense it came with (changes only with that). */
   transferId?: string;
   parentExpenseId?: string;
 }
-export type ExpenseInput = Omit<Expense, "id" | "salaryRunId" | "payeeId" | "transferId" | "parentExpenseId">;
+/** `fee`: the inter-bank fee's amount when `interbank` (the bank's charge; Rs 25 when not given). */
+export type ExpenseInput = Omit<Expense, "id" | "salaryRunId" | "payeeId" | "transferId" | "parentExpenseId"> & { fee?: number };
 
 /** The main cash book (one per school) or one of the school's bank accounts. */
 export interface MoneyAccount {
@@ -359,10 +360,11 @@ export interface MoneyTransfer {
   amount: number;
   date: string;
   note: string;
-  /** Between two different banks: a separate Rs 25 fee from the sending bank. */
+  /** Between two different banks: a separate fee from the sending bank. */
   interbank: boolean;
 }
-export type TransferInput = Omit<MoneyTransfer, "id">;
+/** `fee`: the inter-bank fee's amount when `interbank` (the bank's charge; Rs 25 when not given). */
+export type TransferInput = Omit<MoneyTransfer, "id"> & { fee?: number };
 
 /**
  * How someone is paid: basic + per lesson, per lesson only (freelance instructor, no EPF/ETF), or a

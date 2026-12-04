@@ -67,6 +67,10 @@ describe('cash book', () => {
     const same = await move({ kind: 'withdrawal', fromAccountId: sampath.id, toAccountId: sampath2.id, interbank: true });
     expect(same.body.interbank).toBe(false);
     expect((await fees()).some((e) => e.transferId === same.body.id)).toBe(false);
+    // The bank's actual charge can be entered; a nonsense amount is refused.
+    const priced = await move({ kind: 'withdrawal', fromAccountId: boc.id, toAccountId: sampath.id, amount: 1000, interbank: true, fee: 30 });
+    expect((await fees()).find((e) => e.transferId === priced.body.id)).toMatchObject({ amount: 30 });
+    expect((await move({ kind: 'withdrawal', fromAccountId: boc.id, toAccountId: sampath.id, interbank: true, fee: -5 })).body.parameter).toBe('fee');
     // The fee can't be edited on its own; deleting the transfer removes it.
     expect((await t.http.delete(`${base}/expenses/${(fee as unknown as { id: string }).id}`).set(await as(OWNER))).body.code).toBe('linked-fee');
     expect((await t.http.delete(`${base}/transfers/${tr.body.id}`).set(await as(OWNER))).status).toBe(204);
@@ -79,6 +83,10 @@ describe('cash book', () => {
     const rent = await t.http.post(`${base}/expenses`).set(o).send({ category: 'rent', amount: 85000, date: today(), method: 'bank', accountId: boc.id, interbank: true, vendor: 'Perera Holdings' }).expect(201);
     expect(rent.body).toMatchObject({ accountId: boc.id, interbank: true, amount: 85000 });
     expect((await fees()).filter((e) => e.parentExpenseId === rent.body.id)).toHaveLength(1);
+    // A different fee amount; an edit that doesn't send one keeps it.
+    await t.http.put(`${base}/expenses/${rent.body.id}`).set(o).send({ category: 'rent', amount: 85000, date: today(), method: 'bank', accountId: boc.id, interbank: true, fee: 40 }).expect(200);
+    await t.http.put(`${base}/expenses/${rent.body.id}`).set(o).send({ category: 'rent', amount: 86000, date: today(), method: 'bank', accountId: boc.id, interbank: true }).expect(200);
+    expect((await fees()).filter((e) => e.parentExpenseId === rent.body.id).map((e) => e.amount)).toEqual([40]);
     // Untick: the fee goes. Cash book: no account, no fee.
     await t.http.put(`${base}/expenses/${rent.body.id}`).set(o).send({ category: 'rent', amount: 85000, date: today(), method: 'bank', accountId: boc.id, interbank: false }).expect(200);
     expect((await fees()).filter((e) => e.parentExpenseId === rent.body.id)).toHaveLength(0);

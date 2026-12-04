@@ -6,6 +6,7 @@ import type { Instructor } from "@/lib/types";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { InstructorDialog } from "./InstructorDialog";
 import { Card, EmptyState, PageHeader } from "@/components/domain/portal";
+import { ROW_BTN, RowActions, ViewBar, ViewTable, useViewMode } from "@/components/domain/ViewToggle";
 import { PersonAvatar, Stars } from "@/components/ui/Brand";
 import { LOCALE_LABEL } from "@/lib/i18n";
 import { daysBetween, isoDay, sameDay } from "@/lib/dates";
@@ -23,6 +24,7 @@ export default function InstructorsPage() {
   const [dialog, setDialog] = useState<{ open: boolean; instructor?: Instructor; n: number }>({ open: false, n: 0 });
   const openDialog = (instructor?: Instructor) => setDialog((d) => ({ open: true, instructor, n: d.n + 1 }));
   const [removing, setRemoving] = useState<Instructor | null>(null);
+  const [view, setView] = useViewMode("instructors");
   const lessonsOn = (instructorId: string, day: string) =>
     events.filter((e) => e.instructorId === instructorId && e.type === "lesson" && e.status === "scheduled" && isoDay(e.start) === day).length;
   return (
@@ -90,7 +92,118 @@ export default function InstructorsPage() {
           Add the people who teach. Learners are matched to them, and lessons are booked around their hours and leave.
         </EmptyState>
       )}
-      {/* Three across on laptops so the cards have room; four only on wide screens. */}
+      {instructors.length > 0 && (
+        <ViewBar mode={view} onChange={setView} label="Instructors view">
+          {(() => {
+            const expired = instructors.filter((i) => daysBetween(now, i.licenceExpiry) < 0).length;
+            const soon = instructors.filter((i) => { const d = daysBetween(now, i.licenceExpiry); return d >= 0 && d < 90; }).length;
+            if (!expired && !soon) return "All DMT licences valid for at least 90 days";
+            return [expired && `${expired} licence${expired === 1 ? "" : "s"} expired`, soon && `${soon} licence${soon === 1 ? "" : "s"} expiring within 90 days`].filter(Boolean).join(", ");
+          })()}
+        </ViewBar>
+      )}
+      {view === "grid" ? (
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
+          {instructors.map((i) => {
+            const today = events.filter((e) => e.instructorId === i.id && sameDay(e.start, now) && e.status !== "cancelled").length;
+            const students = enrolments.filter((e) => e.instructorId === i.id && e.status === "active").length;
+            const days = daysBetween(now, i.licenceExpiry);
+            return (
+              <li key={i.id}>
+                {/* Grid view: who, rating, today's load and the licence warning; the full card has the rest. */}
+                <article className="card-surface flex h-full flex-col items-center p-4 text-center">
+                  <PersonAvatar name={i.name} size="lg" />
+                  <p className="mt-2.5 w-full truncate text-sm font-semibold" title={i.name}>
+                    {i.name}
+                  </p>
+                  <div className="mt-1 flex items-center gap-1.5">
+                    <Stars value={i.rating} />
+                    <span className="text-xs text-muted tnum">{i.rating > 0 ? i.rating.toFixed(1) : "New"}</span>
+                  </div>
+                  <p className="mt-2 text-xs text-muted tnum">
+                    {today} today, {students} students
+                  </p>
+                  {days < 90 && <span className={cn("mt-2 rounded-full px-2.5 py-1 text-xs font-semibold leading-none", days < 0 ? "bg-error text-error-content" : "bg-warning text-warning-content")}>{days < 0 ? "Licence expired" : "Licence expires soon"}</span>}
+                  <div className="min-h-3 flex-1" aria-hidden />
+                  <div className="flex w-full justify-center gap-1 border-t border-base-300 pt-2.5">
+                    <button className="btn btn-text btn-square btn-sm size-9 rounded-lg" onClick={() => openDialog(i)} aria-label={`Edit ${i.name}`} title="Edit">
+                      <Pencil className="size-4" aria-hidden />
+                    </button>
+                    <button className="btn btn-text btn-square btn-sm size-9 rounded-lg text-error" onClick={() => setRemoving(i)} aria-label={`Remove ${i.name}`} title="Remove">
+                      <UserMinus className="size-4" aria-hidden />
+                    </button>
+                  </div>
+                </article>
+              </li>
+            );
+          })}
+        </ul>
+      ) : view === "table" && instructors.length > 0 ? (
+        <ViewTable
+          label="Instructors"
+          head={
+            <>
+              <th>Instructor</th>
+              <th className="hidden sm:table-cell">Rating</th>
+              <th className="hidden 2xl:table-cell">Teaches</th>
+              <th className="hidden xl:table-cell">Branch</th>
+              <th className="hidden text-right lg:table-cell">Today</th>
+              <th className="hidden text-right lg:table-cell">Students</th>
+              <th className="hidden md:table-cell">DMT licence</th>
+              <th>
+                <span className="sr-only">Actions</span>
+              </th>
+            </>
+          }
+        >
+          {instructors.map((i) => {
+            const today = events.filter((e) => e.instructorId === i.id && sameDay(e.start, now) && e.status !== "cancelled").length;
+            const students = enrolments.filter((e) => e.instructorId === i.id && e.status === "active").length;
+            const days = daysBetween(now, i.licenceExpiry);
+            return (
+              <tr key={i.id}>
+                <td>
+                  <div className="flex items-center gap-3">
+                    <PersonAvatar name={i.name} size="sm" />
+                    <span className="min-w-0">
+                      <span className="block whitespace-nowrap font-semibold">{i.name}</span>
+                      <span className="block whitespace-nowrap text-xs text-muted tnum">{i.phone ?? i.languages.map((l) => LOCALE_LABEL[l]).join(", ")}</span>
+                    </span>
+                  </div>
+                </td>
+                <td className="hidden sm:table-cell">
+                  <span className="flex items-center gap-1.5 whitespace-nowrap">
+                    <Stars value={i.rating} />
+                    <span className="text-xs text-muted tnum">{i.rating > 0 ? i.rating.toFixed(1) : "New"}</span>
+                  </span>
+                </td>
+                <td className="hidden 2xl:table-cell">{i.classes.map((c) => CLASS_LABEL[c]).join(", ")}</td>
+                <td className="hidden xl:table-cell">{data.branches.find((b) => b.id === i.branchId)?.name}</td>
+                <td className="hidden text-right lg:table-cell tnum">{today}</td>
+                <td className="hidden text-right lg:table-cell tnum">{students}</td>
+                <td className="hidden md:table-cell">
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1 whitespace-nowrap">
+                    <span className="tnum">{fmtDate(i.licenceExpiry)}</span>
+                    {days < 90 && <span className={cn("rounded-full px-2.5 py-1 text-xs font-semibold leading-none", days < 0 ? "bg-error text-error-content" : "bg-warning text-warning-content")}>{days < 0 ? "Expired" : "Expires soon"}</span>}
+                  </span>
+                  <span className="block font-mono text-xs text-muted">{i.licenceNo}</span>
+                </td>
+                <td>
+                  <RowActions>
+                    <button className={ROW_BTN} onClick={() => openDialog(i)} aria-label={`Edit ${i.name}`} title="Edit">
+                      <Pencil className="size-4" aria-hidden />
+                    </button>
+                    <button className={cn(ROW_BTN, "text-error")} onClick={() => setRemoving(i)} aria-label={`Remove ${i.name}`} title="Remove">
+                      <UserMinus className="size-4" aria-hidden />
+                    </button>
+                  </RowActions>
+                </td>
+              </tr>
+            );
+          })}
+        </ViewTable>
+      ) : (
+      /* Three across on laptops so the cards have room; four only on wide screens. */
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         {instructors.map((i) => {
           const today = events.filter((e) => e.instructorId === i.id && sameDay(e.start, now) && e.status !== "cancelled").length;
@@ -197,6 +310,7 @@ export default function InstructorsPage() {
           );
         })}
       </div>
+      )}
       <InstructorDialog key={dialog.n} open={dialog.open} instructor={dialog.instructor} onClose={() => setDialog((d) => ({ ...d, open: false }))} />
       <ConfirmDialog
         open={!!removing}

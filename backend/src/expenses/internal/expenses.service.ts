@@ -30,8 +30,10 @@ export interface ExpenseInput {
   note: string | null;
   /** The bank account it was paid from (null or the cash book's id: the main cash book). */
   accountId: string | null;
-  /** Paid by bank transfer to another bank: adds the Rs 25 fee as its own expense. */
+  /** Paid by bank transfer to another bank: adds the fee as its own expense. */
   interbank: boolean | null;
+  /** That fee's amount (the bank's charge); Rs 25 when not given. */
+  fee?: Decimal | null;
 }
 
 export interface AccountInput {
@@ -51,6 +53,8 @@ export interface TransferInput {
   date: LocalDate | null;
   note: string | null;
   interbank: boolean | null;
+  /** The inter-bank fee's amount (the bank's charge); Rs 25 when not given. */
+  fee?: Decimal | null;
 }
 
 export interface PayeeInput {
@@ -198,7 +202,7 @@ export class ExpensesService extends Expenses {
          VALUES (?::uuid, ?::uuid, ?, ?, ?, ?, ?::uuid, ?, ?, ?, ?, ?, ?, ?::uuid, ?, ?::uuid, ?, ?)`,
         [id, schoolId, e.category, e.amount, e.date, e.method, e.vehicleId, e.reason, e.litres, e.odometer, e.vendor, e.reference, e.note, e.accountId, e.interbank === true, user.userId, now, now],
       );
-      if (e.interbank) await this.fee(schoolId, e.accountId!, e.date!, `Inter-bank transfer fee: ${e.vendor ?? e.category}`, { parentExpenseId: id }, user.userId);
+      if (e.interbank) await this.fee(schoolId, e.accountId!, e.date!, e.fee ?? new Decimal(INTERBANK_FEE), `Inter-bank transfer fee: ${e.vendor ?? e.category}`, { parentExpenseId: id }, user.userId);
       await this.audit.record('expense.create', 'expense', id, schoolId, { category: e.category, amount: e.amount!.toFixed() });
       return this.expense(schoolId, id);
     });
@@ -214,9 +218,11 @@ export class ExpensesService extends Expenses {
          WHERE id = ?::uuid`,
         [e.category, e.amount, e.date, e.method, e.vehicleId, e.reason, e.litres, e.odometer, e.vendor, e.reference, e.note, e.accountId, e.interbank === true, this.clock.instant(), expenseId],
       );
-      // The fee follows the expense: removed, and added again if it still applies.
+      // The fee follows the expense: removed, and added again if it still applies (same amount unless a new one is given).
+      const [was] = await this.db.query<Row>('SELECT amount FROM expense WHERE parent_expense_id = ?::uuid', [expenseId]);
       await this.db.update('DELETE FROM expense WHERE parent_expense_id = ?::uuid', [expenseId]);
-      if (e.interbank) await this.fee(schoolId, e.accountId!, e.date!, `Inter-bank transfer fee: ${e.vendor ?? e.category}`, { parentExpenseId: expenseId }, user.userId);
+      const fee = e.fee ?? (was ? new Decimal(String(was.amount)) : new Decimal(INTERBANK_FEE));
+      if (e.interbank) await this.fee(schoolId, e.accountId!, e.date!, fee, `Inter-bank transfer fee: ${e.vendor ?? e.category}`, { parentExpenseId: expenseId }, user.userId);
       await this.audit.record('expense.update', 'expense', expenseId, schoolId, { category: e.category, amount: e.amount!.toFixed() });
       return this.expense(schoolId, expenseId);
     });
@@ -274,6 +280,7 @@ export class ExpensesService extends Expenses {
     }
     const note = text('note', d.note, 300, 'note');
     if (d.category === 'other' && note == null) throw new InvalidParameterException('note', 'Say what it was for.');
+    const paid = await this.paidFrom(schoolId, d.accountId, d.method === 'bank' && d.interbank === true);
     return {
       category: d.category,
       amount: d.amount,
@@ -286,7 +293,8 @@ export class ExpensesService extends Expenses {
       vendor: text('vendor', d.vendor, 80, 'paid to name'),
       reference: text('reference', d.reference, 60, 'receipt number'),
       note,
-      ...(await this.paidFrom(schoolId, d.accountId, d.method === 'bank' && d.interbank === true)),
+      ...paid,
+      fee: paid.interbank ? feeOf(d.fee) : null,
     };
   }
 
@@ -302,12 +310,12 @@ export class ExpensesService extends Expenses {
   }
 
   /** The Rs 25 inter-bank fee: its own bank-charges expense from the sending bank account. */
-  private async fee(schoolId: string, accountId: string, on: LocalDate, note: string, link: { parentExpenseId?: string; transferId?: string }, userId: string) {
+  private async fee(schoolId: string, accountId: string, on: LocalDate, amount: Decimal, note: string, link: { parentExpenseId?: string; transferId?: string }, userId: string) {
     const now = this.clock.instant();
     await this.db.update(
       `INSERT INTO expense (id, school_id, category, amount, spent_on, method, note, account_id, parent_expense_id, transfer_id, created_by, created_at, updated_at)
        VALUES (?::uuid, ?::uuid, 'bank_charges', ?, ?, 'bank', ?, ?::uuid, ?::uuid, ?::uuid, ?::uuid, ?, ?)`,
-      [uuidv7(), schoolId, INTERBANK_FEE, on, note.slice(0, 300), accountId, link.parentExpenseId ?? null, link.transferId ?? null, userId, now, now],
+      [uuidv7(), schoolId, amount, on, note.slice(0, 300), accountId, link.parentExpenseId ?? null, link.transferId ?? null, userId, now, now],
     );
   }
 
@@ -420,7 +428,7 @@ export class ExpensesService extends Expenses {
          VALUES (?::uuid, ?::uuid, ?, ?::uuid, ?::uuid, ?, ?, ?, ?, ?::uuid, ?)`,
         [id, schoolId, d.kind, from?.id ?? null, to.id, d.amount, d.date, note, interbank, user.userId, this.clock.instant()],
       );
-      if (interbank) await this.fee(schoolId, from!.id, d.date, `Inter-bank transfer fee: ${note}`, { transferId: id }, user.userId);
+      if (interbank) await this.fee(schoolId, from!.id, d.date, feeOf(d.fee) ?? new Decimal(INTERBANK_FEE), `Inter-bank transfer fee: ${note}`, { transferId: id }, user.userId);
       await this.audit.record('transfer.create', 'money_transfer', id, schoolId, { kind: d.kind, amount: d.amount.toFixed() });
       const [r] = await this.db.query<Row>(`SELECT ${TRANSFER_COLUMNS} FROM money_transfer WHERE id = ?::uuid`, [id]);
       return transferJson(r);
@@ -610,4 +618,11 @@ export class ExpensesService extends Expenses {
       await this.audit.record('salary.undo', 'salary_run', runId, schoolId, {});
     });
   }
+}
+
+/** The inter-bank fee's amount as given (null: not given, use the usual Rs 25). Banks charge a few hundred at most. */
+function feeOf(fee: Decimal | null | undefined): Decimal | null {
+  if (fee == null) return null;
+  if (fee.lte(0) || fee.gt(10_000) || fee.decimalPlaces() > 2) throw new InvalidParameterException('fee', 'Enter the fee: more than Rs 0, up to Rs 10,000.');
+  return fee;
 }

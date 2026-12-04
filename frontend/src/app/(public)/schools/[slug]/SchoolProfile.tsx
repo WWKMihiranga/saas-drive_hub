@@ -151,7 +151,7 @@ export function SchoolProfile({ data, reviews }: { data: SchoolProfileData; revi
           <div className="no-scrollbar -mx-4 mt-6 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-3">
             {packages.map((p, i) => (
               <Reveal key={p.id} delay={i * 70} className="w-[85%] shrink-0 snap-start sm:w-auto">
-                <PackageCard pkg={p} hue={school.hue} onEnrol={() => router.push(`/schools/${school.slug}/enrol/?pkg=${p.id}`)} />
+                <PackageCard pkg={p} onEnrol={() => router.push(`/schools/${school.slug}/enrol/?pkg=${p.id}`)} />
               </Reveal>
             ))}
           </div>
