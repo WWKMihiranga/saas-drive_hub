@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, LayoutList, CalendarRange } from "lucide-rea
 import type { CalEvent } from "@/lib/types";
 import { addDays, isoDay, sameDay, startOfWeek } from "@/lib/dates";
 import { EVENT_LABEL, cn, fmtTime } from "@/lib/format";
-import { EVENT_ICON, EventIcon, EventRow, eventStyle } from "./portal";
+import { EVENT_ICON, EmptyState, EventIcon, EventRow, eventStyle } from "./portal";
 
 /** The usual day: 6 am to 8 pm. */
 const START_H = 6;
@@ -105,7 +105,15 @@ export function CalendarView({
       </div>
 
       {view === "week" ? (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
+          {/* An empty week still shows the grid, with a note on top so it doesn't read as broken. */}
+          {inWeek.length === 0 && (
+            <div className="pointer-events-none absolute inset-x-0 top-28 z-20 flex justify-center px-4">
+              <EmptyState icon={CalendarRange} title="Nothing booked this week" className="w-full max-w-sm py-7 shadow-card">
+                Use the arrows to look at other weeks. Bookings show here as soon as they&apos;re made.
+              </EmptyState>
+            </div>
+          )}
           <div className="grid min-w-[760px] grid-cols-[3.5rem_repeat(7,minmax(0,1fr))]">
             <div />
             {days.map((d) => (

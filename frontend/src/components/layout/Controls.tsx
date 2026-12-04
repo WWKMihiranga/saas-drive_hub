@@ -7,7 +7,7 @@ import type { Locale, Role } from "@/lib/types";
 import { Menu, MenuItem } from "@/components/ui/Popover";
 import { cn } from "@/lib/format";
 import { USE_API } from "@/lib/data/config";
-import { areasOf, signOut, useAuth } from "@/lib/data/auth";
+import { areaLabel, areasOf, signOut, useAuth } from "@/lib/data/auth";
 import { AREA_HOME } from "@/lib/data/usePortalSync";
 import { PersonAvatar } from "@/components/ui/Brand";
 
@@ -166,7 +166,7 @@ function AccountMenu({ className }: { className?: string }) {
               const M = ROLE_META[r];
               return (
                 <MenuItem key={r} active={r === role} icon={<M.icon className="size-4" aria-hidden />} onClick={() => (close(), router.push(AREA_HOME[r]))}>
-                  {M.label}
+                  {areaLabel(r, me) ?? M.label}
                 </MenuItem>
               );
             })}

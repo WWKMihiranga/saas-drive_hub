@@ -45,6 +45,24 @@ export function Card({ children, className, title, sub, action, roomy }: { child
 }
 
 /** The closing figure of a card (a total), pinned to the card's foot so cards in a row end level. Give the card `flex flex-col`. */
+/**
+ * What a list or page shows before there is anything in it (a new learner, a new school): what will
+ * appear here and, where there is one, the next step. Same look as "No packages yet". `inCard` drops
+ * the card surface for use inside an existing Card.
+ */
+export function EmptyState({ icon: Icon, title, children, action, inCard, className }: { icon: typeof Car; title: string; children?: React.ReactNode; action?: React.ReactNode; inCard?: boolean; className?: string }) {
+  return (
+    <div className={cn("flex flex-col items-center gap-2 text-center", inCard ? "px-2 py-8" : "card-surface px-6 py-12", className)}>
+      <span className="flex size-12 items-center justify-center rounded-2xl bg-base-200 dark:bg-base-300">
+        <Icon className="size-5" aria-hidden />
+      </span>
+      <p className="font-semibold">{title}</p>
+      {children && <p className="max-w-sm text-sm text-muted">{children}</p>}
+      {action && <div className="mt-2">{action}</div>}
+    </div>
+  );
+}
+
 export function CardTotal({ label, value, tone }: { label: string; value: string; tone?: "error" }) {
   return (
     <div className="mt-auto pt-6">

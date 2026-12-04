@@ -46,6 +46,17 @@ export const AREA_OF: Record<ApiRole, Exclude<Role, "visitor"> | null> = {
   PLATFORM_ADMIN: "admin",
 };
 
+/** What a portal is called for this person: the school office says which job they do there. */
+const OFFICE_LABEL: Partial<Record<ApiRole, string>> = { SCHOOL_OWNER: "School owner", FRONT_DESK: "Front desk", ACCOUNTANT: "Accountant" };
+export function areaLabel(area: Exclude<Role, "visitor">, me: Me | null): string | undefined {
+  if (area === "owner") {
+    const g = me?.grants.find((x) => OFFICE_LABEL[x.role]);
+    return g && OFFICE_LABEL[g.role];
+  }
+  if (area === "student" && isGuardianOnly(me)) return "Parent or guardian";
+  return undefined;
+}
+
 export const areasOf = (me: Me | null) => [...new Set((me?.grants ?? []).map((g) => AREA_OF[g.role]).filter(Boolean))] as Exclude<Role, "visitor">[];
 
 interface AuthState {

@@ -239,8 +239,8 @@ export default function SchoolPayments() {
           <span className="flex size-12 items-center justify-center rounded-2xl bg-base-200 dark:bg-base-300">
             <Wallet className="size-5 text-muted" aria-hidden />
           </span>
-          <p className="font-semibold">No payments match</p>
-          <p className="max-w-sm text-sm text-muted">Try another period or method, or clear the search.</p>
+          <p className="font-semibold">{payments.length ? "No payments match" : "No payments yet"}</p>
+          <p className="max-w-sm text-sm text-muted">{payments.length ? "Try another period or method, or clear the search." : "Deposits and instalments show here once students enrol, with what's paid, due and overdue."}</p>
         </div>
       ) : (
         <>

@@ -2,9 +2,9 @@
 import { packageTitle } from "@/lib/licence";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ChevronRight, Search, UserPlus } from "lucide-react";
+import { ChevronRight, Search, UserPlus, Users } from "lucide-react";
 import { useSchoolView } from "@/lib/hooks";
-import { PageHeader, ReadinessBadge } from "@/components/domain/portal";
+import { EmptyState, PageHeader, ReadinessBadge } from "@/components/domain/portal";
 import { PersonAvatar } from "@/components/ui/Brand";
 import { PAGE_SIZE, Pagination, usePaged } from "@/components/ui/Pagination";
 import { STAGES, balance } from "@/lib/rules";
@@ -54,7 +54,7 @@ export default function StudentsPage() {
       </div>
 
       {/* Table on tablet/desktop */}
-      <div className="card-surface hidden overflow-hidden md:block">
+      <div className={cn("card-surface hidden overflow-hidden", rows.length > 0 && "md:block")}>
         <table className="w-full text-sm">
           <thead className="bg-base-200 text-left text-xs uppercase tracking-wide text-muted">
             <tr>
@@ -118,7 +118,24 @@ export default function StudentsPage() {
         ))}
       </ul>
       <Pagination paged={paged} noun="students" />
-      {rows.length === 0 && <p className="py-10 text-center text-muted">No students match.</p>}
+      {rows.length === 0 &&
+        (enrolments.length ? (
+          <EmptyState icon={Search} title="No students match">
+            Try another name, phone number or stage.
+          </EmptyState>
+        ) : (
+          <EmptyState
+            icon={Users}
+            title="No students yet"
+            action={
+              <Link href="/school/enrol/" className="btn btn-primary h-11 rounded-xl">
+                <UserPlus className="size-4" aria-hidden /> Enrol walk-in
+              </Link>
+            }
+          >
+            Learners who enrol online from your public profile, and walk-ins you add here, show up in this list.
+          </EmptyState>
+        ))}
     </>
   );
 }

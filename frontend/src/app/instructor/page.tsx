@@ -1,9 +1,9 @@
 "use client";
 import Link from "next/link";
 import { useMemo } from "react";
-import { ArrowRight, MapPin, WifiOff } from "lucide-react";
+import { ArrowRight, CalendarCheck, MapPin, WifiOff } from "lucide-react";
 import { useDemo } from "@/lib/store";
-import { EventIcon, eventStyle, PageHeader } from "@/components/domain/portal";
+import { EmptyState, EventIcon, eventStyle, PageHeader } from "@/components/domain/portal";
 import { PersonAvatar } from "@/components/ui/Brand";
 import { sameDay } from "@/lib/dates";
 import { SKILL_LABEL, cn, fmtTime, greeting } from "@/lib/format";
@@ -26,7 +26,19 @@ export default function InstructorToday() {
       <p className="mb-4 flex items-center gap-2 rounded-2xl bg-base-100 px-4 py-3 text-sm text-muted shadow-card">
         <WifiOff className="size-4 shrink-0" aria-hidden /> Works without signal in the car. Ratings sync when you're back online.
       </p>
-      {today.length === 0 && <p className="py-12 text-center text-muted">No lessons today. Enjoy the day off.</p>}
+      {today.length === 0 && (
+        <EmptyState
+          icon={CalendarCheck}
+          title="No lessons today"
+          action={
+            <Link href="/instructor/week/" className="btn h-11 rounded-xl border-base-300 bg-base-100 px-5">
+              See your week
+            </Link>
+          }
+        >
+          Lessons the school or your students book with you show here on the day, in order, with pickup points.
+        </EmptyState>
+      )}
       <ol className="relative space-y-3">
         {today.map((ev, i) => {
           const st = data.students.find((s) => s.id === ev.studentId);

@@ -1,11 +1,11 @@
 "use client";
 import { useState } from "react";
-import { Car, IdCard, Languages, MapPin, Pencil, Phone, Plus, UserMinus } from "lucide-react";
+import { Car, GraduationCap, IdCard, Languages, MapPin, Pencil, Phone, Plus, UserMinus } from "lucide-react";
 import { useSchoolView } from "@/lib/hooks";
 import type { Instructor } from "@/lib/types";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { InstructorDialog } from "./InstructorDialog";
-import { Card, PageHeader } from "@/components/domain/portal";
+import { Card, EmptyState, PageHeader } from "@/components/domain/portal";
 import { PersonAvatar, Stars } from "@/components/ui/Brand";
 import { LOCALE_LABEL } from "@/lib/i18n";
 import { daysBetween, isoDay, sameDay } from "@/lib/dates";
@@ -76,6 +76,19 @@ export default function InstructorsPage() {
             })}
           </ul>
         </Card>
+      )}
+      {instructors.length === 0 && (
+        <EmptyState
+          icon={GraduationCap}
+          title="No instructors yet"
+          action={
+            <button className="btn btn-primary h-11 rounded-xl" onClick={() => openDialog()}>
+              <Plus className="size-4" aria-hidden /> Add instructor
+            </button>
+          }
+        >
+          Add the people who teach. Learners are matched to them, and lessons are booked around their hours and leave.
+        </EmptyState>
       )}
       {/* Three across on laptops so the cards have room; four only on wide screens. */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">

@@ -2,12 +2,12 @@
 import { packageTitle } from "@/lib/licence";
 import Link from "next/link";
 import { useMemo } from "react";
-import { AlarmClock, ArrowRight, CalendarPlus, MapPin, Wallet } from "lucide-react";
+import { AlarmClock, ArrowRight, CalendarClock, CalendarPlus, MapPin, Wallet } from "lucide-react";
 import { useStudentView } from "@/lib/hooks";
 import { ReviewPrompt } from "@/components/domain/ReviewPrompt";
 import { useT } from "@/lib/i18n";
 import { StageTracker } from "@/components/domain/StageTracker";
-import { Card, EventRow, PageHeader, ProgressRing, ReadinessBadge } from "@/components/domain/portal";
+import { Card, EmptyState, EventRow, PageHeader, ProgressRing, ReadinessBadge } from "@/components/domain/portal";
 import { SchoolMark } from "@/components/ui/Brand";
 import { Reveal } from "@/components/motion/Reveal";
 import { skillScore, balance } from "@/lib/rules";
@@ -79,7 +79,23 @@ export default function StudentHome() {
                 </div>
               </>
             ) : (
-              <p className="mt-2 text-white/80">Nothing booked yet.</p>
+              <>
+                <p className="mt-2 font-heading text-2xl font-extrabold">Nothing booked yet</p>
+                <p className="mt-1 max-w-lg text-white/80">
+                  {primary.permitDate ? "Pick a free slot with your instructor to book your first lesson." : "Your school books your medical and written test. Practical lessons open once you have your learner's permit."}
+                </p>
+                <div className="relative mt-6 flex flex-wrap gap-2">
+                  {primary.permitDate ? (
+                    <Link href="/student/book/" className="btn btn-primary btn-sm h-10 rounded-xl px-4">
+                      <CalendarPlus className="size-4" aria-hidden /> Book a lesson
+                    </Link>
+                  ) : (
+                    <Link href="/student/journey/" className="btn btn-primary btn-sm h-10 rounded-xl px-4">
+                      See your next steps
+                    </Link>
+                  )}
+                </div>
+              </>
             )}
           </div>
         </Reveal>
@@ -114,6 +130,11 @@ export default function StudentHome() {
               {upcoming.map((ev) => (
                 <EventRow key={ev.id} ev={ev} showDay sub={ev.instructorId ? nameOf(ev.instructorId) : ev.note} />
               ))}
+              {upcoming.length === 0 && (
+                <EmptyState inCard icon={CalendarClock} title="Nothing coming up yet">
+                  Your medical, written test, lessons and theory classes show here as soon as they&apos;re booked.
+                </EmptyState>
+              )}
             </div>
           </Card>
         </Reveal>

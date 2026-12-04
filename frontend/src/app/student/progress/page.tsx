@@ -1,18 +1,33 @@
 "use client";
 import { useStudentView } from "@/lib/hooks";
-import { Card, EventRow, PageHeader, ProgressRing, ReadinessBadge, SkillBars } from "@/components/domain/portal";
+import Link from "next/link";
+import { Gauge } from "lucide-react";
+import { Card, EmptyState, EventRow, PageHeader, ProgressRing, ReadinessBadge, SkillBars } from "@/components/domain/portal";
 import { skillScore, SKILL_KEYS } from "@/lib/rules";
 import { SKILL_LABEL } from "@/lib/format";
 
 export default function ProgressPage() {
   const { data, enrolments } = useStudentView();
+  // Skills are rated in practical lessons, which start after the learner's permit.
+  const rated = enrolments.filter((e) => e.permitDate && e.status !== "cancelled");
   return (
     <>
       <PageHeader eyebrow="Rated by your instructor after each lesson" title="Progress" sub="Skills match what DMT examiners score at the practical trial." />
+      {rated.length === 0 && (
+        <EmptyState
+          icon={Gauge}
+          title="Your progress will show here"
+          action={
+            <Link href="/student/journey/" className="btn btn-primary h-11 rounded-xl px-5">
+              See your next steps
+            </Link>
+          }
+        >
+          Once you have your learner&apos;s permit and start practical lessons, your instructor rates 8 driving skills after each one. Your scores and lesson history appear here.
+        </EmptyState>
+      )}
       <div className="space-y-6">
-        {enrolments
-          .filter((e) => e.permitDate && e.status !== "cancelled")
-          .map((e) => {
+        {rated.map((e) => {
             const s = data.schools.find((x) => x.id === e.schoolId)!;
             const p = data.packages.find((x) => x.id === e.packageId)!;
             const past = data.events.filter((x) => x.enrolmentId === e.id && x.type === "lesson" && (x.status === "completed" || x.status === "no_show")).reverse();

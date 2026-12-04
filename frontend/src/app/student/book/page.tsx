@@ -3,12 +3,12 @@ import { packageTitle } from "@/lib/licence";
 import { GuardianGate } from "@/components/domain/GuardianGate";
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Info, Sunrise, Sun, Sunset } from "lucide-react";
+import { IdCard, Info, Sunrise, Sun, Sunset } from "lucide-react";
 import { useStudentView } from "@/lib/hooks";
 import { useDemo } from "@/lib/store";
 import { checkSlot, type SlotProblem } from "@/lib/rules";
 import { addDays, atTime, isoDay, startOfDay } from "@/lib/dates";
-import { Card, PageHeader } from "@/components/domain/portal";
+import { Card, EmptyState, PageHeader } from "@/components/domain/portal";
 import { Dialog } from "@/components/ui/Dialog";
 import { Lottie } from "@/components/lottie/Lottie";
 import { successAnimation } from "@/components/lottie/animations";
@@ -77,10 +77,17 @@ function BookPageInner() {
     return (
       <>
         <PageHeader title="Book a lesson" />
-        <Card>
-          <p className="text-muted">Practical lessons open once you have your learner's permit. Your school will add your written test date.</p>
-          <Link href="/student/journey/" className="btn btn-primary mt-4 rounded-xl">See your next steps</Link>
-        </Card>
+        <EmptyState
+          icon={IdCard}
+          title="Lessons open after your learner's permit"
+          action={
+            <Link href="/student/journey/" className="btn btn-primary h-11 rounded-xl px-5">
+              See your next steps
+            </Link>
+          }
+        >
+          Your school will add your written test date. Once you pass and get your permit, you can book practical lessons here.
+        </EmptyState>
       </>
     );
   }
@@ -117,7 +124,18 @@ function BookPageInner() {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <Card className="min-w-0">
           {noPermit ? (
-            <p className="text-muted">You can book practical lessons after you receive your learner's permit.</p>
+            <EmptyState
+              inCard
+              icon={IdCard}
+              title="Lessons open after your learner's permit"
+              action={
+                <Link href="/student/journey/" className="btn btn-primary h-11 rounded-xl px-5">
+                  See your next steps
+                </Link>
+              }
+            >
+              You&apos;ll pick free slots with your instructor here once you have your permit. Your licence journey shows what comes first.
+            </EmptyState>
           ) : (
             <>
               <p className="mb-3 text-sm font-semibold">Pick a day</p>
