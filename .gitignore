@@ -1,0 +1,27 @@
+# Documents are kept locally only and never pushed.
+# Exceptions: the two READMEs at the repository root.
+*.md
+*.MD
+*.markdown
+*.pdf
+*.doc
+*.docx
+*.odt
+*.rtf
+*.txt
+*.ppt
+*.pptx
+*.key
+*.pages
+*.xls
+*.xlsx
+*.numbers
+/docs/
+
+!/README.md
+!/README-TECH.md
+# Files a website needs to serve stay in the repository.
+!**/public/**/*.txt
+
+# macOS folder metadata
+.DS_Store
